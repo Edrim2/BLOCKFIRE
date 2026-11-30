@@ -1,5 +1,3 @@
-
-
 export function createWorld(THREE, scene) {
   const colliders = [];
   const targets = [];
@@ -15,7 +13,7 @@ export function createWorld(THREE, scene) {
     return materials.get(color);
   };
 
-  // Bloco com posição e tamanho. Se collide for true, vira colisor AABB.
+  // Bloco com posição e tamanho. Se collide for true, vira colisor AABB (X/Z).
   const block = (x, y, z, sx, sy, sz, color, collide = false) => {
     const mesh = new THREE.Mesh(BOX, mat(color));
     mesh.position.set(x, y, z);
@@ -41,19 +39,178 @@ export function createWorld(THREE, scene) {
     scene.add(mesh);
   };
 
-  // Chão e cruzamento
+  // ---------- Chão e ruas ----------
   block(0, -0.1, 0, 200, 0.2, 200, 0x59636b);
   block(0, 0.02, 0, 14, 0.04, 140, 0x30343a); // rua norte-sul
   block(0, 0.03, 0, 140, 0.04, 14, 0x30343a); // rua leste-oeste
 
-  // Faixas centrais da rua norte-sul (só decoração)
+  // Faixa central tracejada e linhas de borda da rua norte-sul
   for (let z = -56; z <= 56; z += 8) {
     block(0, 0.05, z, 0.3, 0.02, 3, 0xf2f2f2);
   }
+  for (const x of [-6.5, 6.5]) {
+    block(x, 0.05, 0, 0.2, 0.02, 140, 0xd9c26a);
+  }
 
-  // Casa com interior: paredes, porta, divisória, piso, teto, cama e mesa.
-  // door: 'z-', 'z+', 'x-' ou 'x+' indica a parede que tem a porta.
+  // ---------- Casa com interior ----------
+  // door: 'z-', 'z+', 'x-' ou 'x+' indica a parede com a porta.
   const house = ({ x, z, w, d, h, color, door, furniture = true }) => {
     const t = 0.3;
     const gap = 1.8;
     const hw = w / 2;
+    const hd = d / 2;
+    const glass = 0xbfe6f2;
+    const winY = h * 0.6;
+
+    // Parede reta entre a e b. Se opening é true, deixa a porta no meio.
+    const wall = (a, b, fixed, horizontal, opening) => {
+      const pieces = opening
+        ? [[a, (a + b) / 2 - gap / 2], [(a + b) / 2 + gap / 2, b]]
+        : [[a, b]];
+
+      for (const [s, e] of pieces) {
+        const len = e - s;
+        const c = (s + e) / 2;
+        if (horizontal) {
+          block(c, h / 2, fixed, len, h, t, color, true);
+        } else {
+          block(fixed, h / 2, c, t, h, len, color, true);
+        }
+      }
+    };
+
+    // Paredes externas
+    wall(x - hw, x + hw, z - hd, true, door === 'z-');
+    wall(x - hw, x + hw, z + hd, true, door === 'z+');
+    wall(z - hd, z + hd, x - hw, false, door === 'x-');
+    wall(z - hd, z + hd, x + hw, false, door === 'x+');
+
+    // Divisória interna com passagem
+    wall(x - hw + t, x + hw - t, z, true, true);
+
+    // Janelas: duas em cada parede externa, logo fora da superfície
+    for (const side of [-1, 1]) {
+      for (const off of [-0.3, 0.3]) {
+        block(x + off * w, winY, z + side * (hd + 0.16), 1.2, 1.0, 0.04, glass);
+        block(x + side * (hw + 0.16), winY, z + off * d, 0.04, 1.0, 1.2, glass);
+      }
+    }
+
+    // Degrau da porta
+    if (door === 'z+') block(x, 0.08, z + hd + 0.7, 2.2, 0.16, 1.2, 0x9a9a9a);
+    if (door === 'z-') block(x, 0.08, z - hd - 0.7, 2.2, 0.16, 1.2, 0x9a9a9a);
+    if (door === 'x+') block(x + hw + 0.7, 0.08, z, 1.2, 0.16, 2.2, 0x9a9a9a);
+    if (door === 'x-') block(x - hw - 0.7, 0.08, z, 1.2, 0.16, 2.2, 0x9a9a9a);
+
+    // Piso, teto e tapete
+    block(x, 0.03, z, w - t * 2, 0.06, d - t * 2, 0x8a6d4f);
+    block(x, h + 0.1, z, w + 0.5, 0.2, d + 0.5, 0x5a3b33);
+    block(x, 0.08, z + hd / 2, w * 0.4, 0.02, d * 0.4, 0x9b4d4d);
+
+    if (furniture) {
+      // Quarto (fundo): cama, estante e abajur
+      block(x - hw / 2, 0.35, z - hd / 2, 1.4, 0.7, 2.2, 0x3d6b9e, true);
+      block(x + hw - 0.55, 1.0, z - hd / 2, 0.5, 2.0, 1.8, 0x6b4a2e, true);
+      block(x - hw + 0.5, 0.6, z - hd + 0.6, 0.1, 1.2, 0.1, 0x333333);
+      block(x - hw + 0.5, 1.3, z - hd + 0.6, 0.4, 0.3, 0.4, 0xffe9a8);
+
+      // Sala (frente): sofá, mesa e luminária
+      block(x - hw / 2, 0.3, z + hd / 2, 1.8, 0.6, 0.8, 0x4a5d3a, true);
+      block(x + hw / 2, 0.4, z + hd / 2, 1.3, 0.8, 1.3, 0x7a5230, true);
+      block(x - hw + 0.5, 0.8, z + hd - 0.6, 0.1, 1.6, 0.1, 0x333333);
+      block(x - hw + 0.5, 1.7, z + hd - 0.6, 0.4, 0.3, 0.4, 0xffe9a8);
+    }
+  };
+
+  // Árvore: tronco com colisor e copa em cone
+  const tree = (x, z, s = 1) => {
+    block(x, s, z, 0.4 * s, 2 * s, 0.4 * s, 0x5d4632, true);
+    cone(x, 3.6 * s, z, 1.3 * s, 3.2 * s, 0x2f6b3a);
+  };
+
+  // Arbusto sólido
+  const bush = (x, z) => block(x, 0.5, z, 1.4, 1.0, 1.4, 0x3d7a3d, true);
+
+  // Poste de luz: haste com colisor e lâmpada sem colisor
+  const lamp = (x, z) => {
+    block(x, 2.5, z, 0.2, 5, 0.2, 0x2b2b2b, true);
+    block(x, 5.0, z, 0.8, 0.2, 0.8, 0xfff2c0);
+  };
+
+  // Carro estacionado (ao longo do eixo Z)
+  const car = (x, z, color) => {
+    block(x, 0.6, z, 1.9, 1.0, 4.2, color, true);
+    block(x, 1.45, z - 0.2, 1.7, 0.7, 2.2, 0x20262e);
+  };
+
+  // Caixa de cobertura
+  const crate = (x, z) => block(x, 0.6, z, 1.2, 1.2, 1.2, 0x8b6b3e, true);
+
+  // Alvo de treino (sem colisor, para o tiro atingir)
+  const target = (x, z) => {
+    targets.push(block(x, 1, z, 1.2, 2, 1.2, 0xe34d4d));
+  };
+
+  // ---------- Casas ----------
+  house({ x: 14, z: -14, w: 8, d: 7, h: 3.4, color: 0x9c755b, door: 'x-' });
+  house({ x: 28, z: -14, w: 7, d: 6, h: 3.4, color: 0x647d91, door: 'z+' });
+  house({ x: -14, z: -14, w: 9, d: 8, h: 3.6, color: 0xb1a17c, door: 'x+' });
+  house({ x: -30, z: -18, w: 7, d: 7, h: 4.2, color: 0x8b695b, door: 'z+' });
+  house({ x: 14, z: 14, w: 8, d: 8, h: 3.4, color: 0x777b87, door: 'x-' });
+  house({ x: -14, z: 14, w: 10, d: 6, h: 3.2, color: 0x9a8b75, door: 'x+' });
+
+  // Galpão com estantes de carga
+  house({ x: -30, z: 30, w: 12, d: 9, h: 4.5, color: 0x637b70, door: 'z-', furniture: false });
+  block(-33, 1.0, 27.5, 3.0, 2.0, 0.6, 0x4d5a66, true); // estante
+  block(-27, 1.0, 27.5, 3.0, 2.0, 0.6, 0x4d5a66, true); // estante
+  block(-33, 1.0, 32.5, 3.0, 2.0, 0.6, 0x4d5a66, true); // estante
+  block(-33, 2.6, 27.5, 0.9, 0.9, 0.9, 0xa8844f); // caixa em cima da estante
+  crate(-26, 33);
+  block(-26, 1.8, 33, 1.2, 1.2, 1.2, 0x8b6b3e); // caixa empilhada
+
+  // ---------- Árvores, arbustos, postes e carros ----------
+  const trees = [
+    [11, -24], [22, -22], [-10, -26], [-24, -24], [-40, -10], [-42, 8],
+    [-8, 24], [-20, 38], [-42, 30], [12, 28], [50, 12], [50, -12],
+    [-50, -40], [40, -40], [44, 40], [-50, 50], [-44, -30, 1.2], [46, -30, 1.1]
+  ];
+  for (const [x, z, s] of trees) tree(x, z, s);
+
+  for (const [x, z] of [[20, -22], [36, -20], [-22, -22], [-40, -30],
+    [22, 22], [36, 18], [-24, 10], [-42, -4]]) {
+    bush(x, z);
+  }
+
+  for (const z of [-40, -20, 20, 40]) {
+    lamp(-8, z);
+    lamp(8, z);
+  }
+
+  car(-4.2, 40, 0xb03a2e);
+  car(4.4, -44, 0x3a6fb0);
+
+  // Caixas de cobertura nas ruas
+  crate(-4, -3);
+  crate(3.5, -2);
+  crate(-9.5, 4);
+  crate(9.5, -4);
+
+  // Banco de praça
+  block(9.5, 0.4, 20, 2.0, 0.8, 0.5, 0x7a5a3a, true);
+
+  // ---------- Alvos ----------
+  // Treino na rua central (mesma área de sempre)
+  for (let i = 0; i < 6; i++) {
+    target(-5 + (i % 3) * 5, -25 - Math.floor(i / 3) * 7);
+  }
+
+  // Estande de tiro: barreira e alvos em várias distâncias
+  block(31, 0.6, 9, 22, 1.2, 0.4, 0x6b6f75, true);
+  for (const z of [16, 22, 28, 34]) {
+    for (const x of [24, 30, 36]) {
+      target(x, z);
+    }
+  }
+
+  return { colliders, targets };
+}
