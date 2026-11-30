@@ -1,5 +1,6 @@
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
 import { createWorld } from './world.js';
 import { Player } from './player.js';
 import { Controls } from './controls.js';
@@ -12,15 +13,17 @@ import { loadProgress, saveProgress } from './save.js';
 import { showLogin } from './login.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
 
-// Física (escombros). Se o CDN falhar, o jogo continua sem física.
+// Física opcional.
 let CANNON = null;
+
 try {
-  CANNON = await import('https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js');
+  CANNON = await import(
+    'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js'
+  );
 } catch (err) {
   console.warn('Física indisponível:', err);
 }
 
-// Restaura o progresso salvo no celular antes de montar o jogo.
 await loadProgress();
 
 const game = document.querySelector('#game');
@@ -29,7 +32,12 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc4d5);
 scene.fog = new THREE.Fog(0x9bc4d5, 45, 140);
 
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(
+  75,
+  innerWidth / innerHeight,
+  0.1,
+  200
+);
 
 const renderer = new THREE.WebGLRenderer({
   antialias: false,
@@ -38,15 +46,21 @@ const renderer = new THREE.WebGLRenderer({
 
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
+
 game.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x657080, 2.0));
+scene.add(
+  new THREE.HemisphereLight(0xffffff, 0x657080, 2.0)
+);
 
 const sun = new THREE.DirectionalLight(0xffffff, 1.5);
 sun.position.set(-20, 35, 15);
 scene.add(sun);
 
-const state = { hp: 100, kills: 0 };
+const state = {
+  hp: 100,
+  kills: 0
+};
 
 // Qualidade gráfica.
 const QUALITY = {
@@ -57,11 +71,44 @@ const QUALITY = {
 
 const settings = loadSettings();
 
+const world = createWorld(THREE, scene);
+const player = new Player(THREE, camera);
+const controls = new Controls(
+  renderer.domElement,
+  camera,
+  player
+);
+
+const enemies = new Enemies(
+  THREE,
+  scene,
+  state,
+  world.colliders
+);
+
+const weapon = new Weapon(
+  THREE,
+  camera,
+  scene,
+  world.targets,
+  world.windows,
+  enemies
+);
+
+const squad = createSquad(
+  THREE,
+  scene,
+  world,
+  state,
+  camera
+);
+
 function applySettings(s) {
   const q = QUALITY[s.quality] || QUALITY.alto;
   const view = s.view || 200;
 
   controls.sensitivity = s.sens;
+
   setVolume(s.volume / 100);
 
   camera.far = view;
@@ -79,16 +126,11 @@ function applySettings(s) {
   renderer.setSize(innerWidth, innerHeight);
 }
 
-const world = createWorld(THREE, scene);
-const player = new Player(THREE, camera);
-const controls = new Controls(renderer.domElement, camera, player);
-const enemies = new Enemies(THREE, scene, state, world.colliders);
-const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, enemies);
-const squad = createSquad(THREE, scene, world, state, camera);
-
 // Mundo físico.
 const physics = CANNON
-  ? new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) })
+  ? new CANNON.World({
+      gravity: new CANNON.Vec3(0, -18, 0)
+    })
   : null;
 
 if (physics) {
@@ -121,9 +163,13 @@ const debrisMat = (color) => {
 function removeDebris(i) {
   const d = debris[i];
 
+  if (!d) return;
+
   scene.remove(d.mesh);
 
-  if (physics) physics.removeBody(d.body);
+  if (physics) {
+    physics.removeBody(d.body);
+  }
 
   debris.splice(i, 1);
 }
@@ -132,7 +178,10 @@ function spawnDebris(pieces, ex, ez) {
   if (!physics) return;
 
   for (const p of pieces) {
-    const mesh = new THREE.Mesh(debrisGeo, debrisMat(p.color));
+    const mesh = new THREE.Mesh(
+      debrisGeo,
+      debrisMat(p.color)
+    );
 
     mesh.scale.set(p.sx, p.sy, p.sz);
     mesh.position.set(p.x, p.y, p.z);
@@ -142,7 +191,11 @@ function spawnDebris(pieces, ex, ez) {
     const body = new CANNON.Body({
       mass: Math.max(1, p.sx * p.sy * p.sz),
       shape: new CANNON.Box(
-        new CANNON.Vec3(p.sx / 2, p.sy / 2, p.sz / 2)
+        new CANNON.Vec3(
+          p.sx / 2,
+          p.sy / 2,
+          p.sz / 2
+        )
       )
     });
 
@@ -193,7 +246,10 @@ function updatePhysics(dt) {
 
     d.life -= dt;
 
-    if (d.life <= 0 || d.body.position.y < -10) {
+    if (
+      d.life <= 0 ||
+      d.body.position.y < -10
+    ) {
       removeDebris(i);
     }
   }
@@ -203,7 +259,12 @@ function updatePhysics(dt) {
 weapon.onExplode = (x, z, radius, damage) => {
   shake = Math.max(shake, 0.3);
 
-  const pieces = world.explode(x, z, radius, damage);
+  const pieces = world.explode(
+    x,
+    z,
+    radius,
+    damage
+  );
 
   spawnDebris(pieces, x, z);
   enemies.damageArea(x, z, radius, damage);
@@ -228,7 +289,9 @@ applyHudLayout();
 const hudEditor = createHudEditor({
   onOpen: () => {
     paused = true;
+    weapon.clearTriggers();
   },
+
   onClose: () => {
     paused = false;
   }
@@ -243,6 +306,8 @@ const settingsMenu = createSettings({
 
   onOpen: () => {
     paused = true;
+    weapon.clearTriggers();
+
     document.exitPointerLock?.();
   },
 
@@ -266,6 +331,7 @@ let enemiesSpawned = false;
 let matchStart = 0;
 
 mainMenu.hide();
+
 showLogin(() => mainMenu.show());
 
 function startGame(chosen, diff) {
@@ -273,10 +339,17 @@ function startGame(chosen, diff) {
 
   matchStart = performance.now();
 
+  weapon.clearTriggers();
+
   enemies.noRevive = mode === 'squad';
 
   if (mode !== 'squad') {
-    enemies.tuning = { hp: 1, aim: 1, cd: 1 };
+    enemies.tuning = {
+      hp: 1,
+      aim: 1,
+      cd: 1
+    };
+
     enemies.arena = null;
     enemies.playerUnit = null;
   }
@@ -285,7 +358,10 @@ function startGame(chosen, diff) {
     squad.enter(enemies, player, diff);
   }
 
-  if (mode === 'sobrevivencia' && !enemiesSpawned) {
+  if (
+    mode === 'sobrevivencia' &&
+    !enemiesSpawned
+  ) {
     enemies.spawnAll(world.spawns);
     enemiesSpawned = true;
   }
@@ -296,6 +372,7 @@ function startGame(chosen, diff) {
   message.textContent = '';
 
   mainMenu.hide();
+
   controls.activate();
 }
 
@@ -319,79 +396,152 @@ function updateTargets(dt) {
   }
 }
 
+// Estado de incapacitação.
+const incapacitated = () =>
+  mode === 'squad' &&
+  squad.isPlayerIncapacitated();
+
+// Morte do jogador.
 enemies.onPlayerDeath = () => {
   if (mode === 'squad') return;
 
   started = false;
 
+  weapon.clearTriggers();
+
   recordGame(state.kills);
   saveProgress();
 
-  message.textContent = 'Você morreu. Toque para jogar de novo';
+  message.textContent =
+    'Você morreu. Toque para jogar de novo';
+
   message.style.pointerEvents = 'auto';
   message.style.cursor = 'pointer';
 
   message.onclick = () => location.reload();
 };
 
-// Estado de incapacitação.
-const incapacitated = () =>
-  mode === 'squad' && squad.isPlayerIncapacitated();
+// Recarga.
+document.querySelector('#reload')?.addEventListener(
+  'pointerdown',
+  e => {
+    e.preventDefault();
+    e.stopPropagation();
 
-document.querySelector('#reload')?.addEventListener('pointerdown', e => {
-  e.preventDefault();
+    if (!started || paused || incapacitated()) return;
 
-  if (incapacitated()) return;
-
-  weapon.startReload();
-});
-
-document.querySelector('#dash')?.addEventListener('pointerdown', e => {
-  e.preventDefault();
-
-  if (started && !paused && !incapacitated()) {
-    player.dash();
+    weapon.startReload();
   }
-});
+);
 
-document.querySelector('#jump').addEventListener('pointerdown', e => {
-  e.preventDefault();
+// Dash.
+document.querySelector('#dash')?.addEventListener(
+  'pointerdown',
+  e => {
+    e.preventDefault();
+    e.stopPropagation();
 
-  if (incapacitated()) return;
+    if (
+      started &&
+      !paused &&
+      !incapacitated()
+    ) {
+      player.dash();
+    }
+  }
+);
 
-  player.jump();
-});
+// Pulo.
+document.querySelector('#jump')?.addEventListener(
+  'pointerdown',
+  e => {
+    e.preventDefault();
+    e.stopPropagation();
 
-document.querySelector('#fire').addEventListener('pointerdown', e => {
-  e.preventDefault();
+    if (
+      started &&
+      !paused &&
+      !incapacitated()
+    ) {
+      player.jump();
+    }
+  }
+);
 
-  if (started && !paused) shoot();
-});
+// Disparo pelo botão de toque.
+// O weapons.js controla o estado de pressionamento
+// e libera o gatilho quando o dedo sai do botão.
+document.querySelector('#fire')?.addEventListener(
+  'pointerdown',
+  e => {
+    e.preventDefault();
 
+    if (
+      !started ||
+      paused ||
+      incapacitated()
+    ) {
+      return;
+    }
+
+    shoot();
+  }
+);
+
+// Teclas do PC.
 window.addEventListener('keydown', e => {
-  if (incapacitated()) return;
+  if (!started || paused || incapacitated()) return;
 
-  if (e.code === 'Space' && !paused) {
+  if (e.code === 'Space') {
+    e.preventDefault();
     player.jump();
   }
 
-  if (e.code === 'ShiftLeft' && !paused) {
+  if (e.code === 'ShiftLeft') {
     player.dash();
   }
 });
 
-renderer.domElement.addEventListener('click', () => {
-  if (started && !paused && !controls.isTouch) {
+// Disparo pelo mouse no PC.
+// Não interfere nos toques da tela.
+renderer.domElement.addEventListener(
+  'pointerdown',
+  e => {
+    if (
+      e.pointerType !== 'mouse' ||
+      e.button !== 0
+    ) {
+      return;
+    }
+
+    if (
+      !started ||
+      paused ||
+      incapacitated()
+    ) {
+      return;
+    }
+
+    weapon.beginTrigger(e.pointerId);
+
     shoot();
   }
-});
+);
 
+// Função central de disparo.
 function shoot() {
-  if (incapacitated()) return;
+  if (
+    !started ||
+    paused ||
+    incapacitated()
+  ) {
+    return;
+  }
 
   weapon.fire();
 }
 
+// Mensagens.
 let msgTimer = null;
 
 function showMsg(text) {
@@ -400,7 +550,9 @@ function showMsg(text) {
   clearTimeout(msgTimer);
 
   msgTimer = setTimeout(() => {
-    if (started) message.textContent = '';
+    if (started) {
+      message.textContent = '';
+    }
   }, 2200);
 }
 
@@ -434,28 +586,34 @@ const downBarEl = downHud.querySelector('#down-bar');
 const downSubEl = downHud.querySelector('#down-sub');
 
 function updateDownHud() {
-  const info = started && mode === 'squad'
-    ? squad.getPlayerDown()
-    : null;
+  const info =
+    started && mode === 'squad'
+      ? squad.getPlayerDown()
+      : null;
 
   if (info && info.downed) {
     downHud.style.display = 'block';
     downVignette.style.opacity = '1';
 
-    downTimeEl.textContent = Math.max(0, Math.ceil(info.downT));
+    downTimeEl.textContent = Math.max(
+      0,
+      Math.ceil(info.downT)
+    );
 
     downBarEl.style.width =
       `${Math.round(info.progress * 100)}%`;
 
-    downSubEl.textContent = info.progress > 0
-      ? 'SENDO REVIVIDO...'
-      : 'AGUARDE UM ALIADO TE REVIVER';
+    downSubEl.textContent =
+      info.progress > 0
+        ? 'SENDO REVIVIDO...'
+        : 'AGUARDE UM ALIADO TE REVIVER';
   } else {
     downHud.style.display = 'none';
     downVignette.style.opacity = '0';
   }
 }
 
+// HUD principal.
 const hpFill = document.querySelector('#hp-fill');
 const redScore = document.querySelector('#score-red');
 const timerEl = document.querySelector('#timer');
@@ -464,10 +622,13 @@ function updateHud() {
   const hp = Math.max(0, state.hp);
 
   healthEl.textContent = hp;
+
   hpFill.style.width = `${hp}%`;
 
   hpFill.style.background =
-    hp > 40 ? '#7bd88f' : '#e35d5d';
+    hp > 40
+      ? '#7bd88f'
+      : '#e35d5d';
 
   if (mode === 'squad') {
     const sc = squad.getScore();
@@ -476,7 +637,9 @@ function updateHud() {
     redScore.textContent = sc.theirs;
   } else {
     scoreDisplay.textContent =
-      mode === 'treino' ? weapon.hits : state.kills;
+      mode === 'treino'
+        ? weapon.hits
+        : state.kills;
 
     redScore.textContent =
       mode === 'treino'
@@ -484,12 +647,20 @@ function updateHud() {
         : enemies.list.filter(e => e.alive).length;
   }
 
-  const secs = started && matchStart
-    ? Math.floor((performance.now() - matchStart) / 1000)
-    : 0;
+  const secs =
+    started && matchStart
+      ? Math.floor(
+          (performance.now() - matchStart) / 1000
+        )
+      : 0;
 
-  const mm = String(Math.floor(secs / 60)).padStart(2, '0');
-  const ss = String(secs % 60).padStart(2, '0');
+  const mm = String(
+    Math.floor(secs / 60)
+  ).padStart(2, '0');
+
+  const ss = String(
+    secs % 60
+  ).padStart(2, '0');
 
   timerEl.textContent = `${mm}:${ss}`;
 
@@ -506,7 +677,7 @@ const camOffset = new THREE.Vector3();
 const lastBase = camera.position.clone();
 
 // ==========================================
-// CONTADOR DE FPS - BLOCKFIRE
+// CONTADOR DE FPS
 // ==========================================
 
 const fpsCounter = document.createElement('div');
@@ -543,14 +714,18 @@ function updateFPS(now) {
   const elapsed = now - fpsLastUpdate;
 
   if (elapsed >= 500) {
-    const fps = Math.round((fpsFrames * 1000) / elapsed);
+    const fps = Math.round(
+      (fpsFrames * 1000) / elapsed
+    );
 
     fpsCounter.textContent = `FPS: ${fps}`;
 
     fpsCounter.style.color =
-      fps >= 50 ? '#7bd88f' :
-      fps >= 30 ? '#ffd166' :
-      '#ff6262';
+      fps >= 50
+        ? '#7bd88f'
+        : fps >= 30
+          ? '#ffd166'
+          : '#ff6262';
 
     fpsFrames = 0;
     fpsLastUpdate = now;
@@ -564,10 +739,13 @@ function updateFPS(now) {
 function loop(now) {
   requestAnimationFrame(loop);
 
-  // Atualiza o contador sem criar outro loop.
   updateFPS(now);
 
-  const dt = Math.min((now - last) / 1000, 0.04);
+  const dt = Math.min(
+    (now - last) / 1000,
+    0.04
+  );
+
   last = now;
 
   // Remove o balanço do quadro anterior.
@@ -582,18 +760,31 @@ function loop(now) {
     if (down) {
       player.inputX = 0;
       player.inputZ = 0;
-      weapon.trigger = false;
+
+      // Impede disparo enquanto estiver caído.
+      weapon.clearTriggers();
     }
 
     player.update(dt, world.colliders);
+
     weapon.update(dt);
 
     if (down) {
-      weapon.cooldown = Math.max(weapon.cooldown, 0.5);
-      weapon.iceCd = Math.max(weapon.iceCd, 1);
+      weapon.cooldown = Math.max(
+        weapon.cooldown,
+        0.5
+      );
+
+      weapon.iceCd = Math.max(
+        weapon.iceCd,
+        1
+      );
     }
 
-    if (mode === 'sobrevivencia' || mode === 'squad') {
+    if (
+      mode === 'sobrevivencia' ||
+      mode === 'squad'
+    ) {
       enemies.update(dt, camera.position);
     }
 
@@ -609,11 +800,15 @@ function loop(now) {
       const sc = squad.getScore();
 
       if (st === 'won_round') {
-        showMsg(`VOCÊ VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
+        showMsg(
+          `VOCÊ VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`
+        );
       }
 
       if (st === 'lost_round') {
-        showMsg(`TIME ADVERSÁRIO VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
+        showMsg(
+          `TIME ADVERSÁRIO VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`
+        );
       }
 
       if (st === 'respawn') {
@@ -621,21 +816,29 @@ function loop(now) {
       }
 
       if (st === 'down') {
-        showMsg('VOCÊ CAIU! UM ALIADO PODE TE REVIVER');
+        showMsg(
+          'VOCÊ CAIU! UM ALIADO PODE TE REVIVER'
+        );
       }
 
       if (st === 'revived') {
         showMsg('VOCÊ FOI REVIVIDO');
       }
 
-      if (st === 'match_won' || st === 'match_lost') {
+      if (
+        st === 'match_won' ||
+        st === 'match_lost'
+      ) {
         started = false;
+
+        weapon.clearTriggers();
 
         saveProgress();
 
-        const title = st === 'match_won'
-          ? 'VITÓRIA DA PARTIDA'
-          : 'DERROTA NA PARTIDA';
+        const title =
+          st === 'match_won'
+            ? 'VITÓRIA DA PARTIDA'
+            : 'DERROTA NA PARTIDA';
 
         message.textContent =
           `${title} · ${sc.ours} x ${sc.theirs} · Toque para voltar`;
@@ -653,25 +856,36 @@ function loop(now) {
 
   // Câmera desce quando o jogador está caído.
   const downNow =
-    started && mode === 'squad' && squad.getPlayerDown().downed
+    started &&
+    mode === 'squad' &&
+    squad.getPlayerDown().downed
       ? 1
       : 0;
 
-  crouch += (downNow - crouch) * Math.min(1, dt * 6);
+  crouch +=
+    (downNow - crouch) *
+    Math.min(1, dt * 6);
 
   // Balanço da cabeça.
-  const speed = dt > 0
-    ? camera.position.distanceTo(lastBase) / dt
-    : 0;
+  const speed =
+    dt > 0
+      ? camera.position.distanceTo(lastBase) / dt
+      : 0;
 
   lastBase.copy(camera.position);
 
   const moving =
-    started && !paused && speed > 1.5 ? 1 : 0;
+    started &&
+    !paused &&
+    speed > 1.5
+      ? 1
+      : 0;
 
   bobPhase += dt * 10 * moving;
 
-  camOffset.y = Math.sin(bobPhase) * 0.04 * moving;
+  camOffset.y =
+    Math.sin(bobPhase) * 0.04 * moving;
+
   camOffset.y -= 1.1 * crouch;
 
   if (state.hp < lastHp) {
@@ -681,17 +895,23 @@ function loop(now) {
   lastHp = state.hp;
 
   if (shake > 0) {
-    camOffset.x += (Math.random() - 0.5) * shake;
-    camOffset.y += (Math.random() - 0.5) * shake;
+    camOffset.x +=
+      (Math.random() - 0.5) * shake;
+
+    camOffset.y +=
+      (Math.random() - 0.5) * shake;
 
     shake *= Math.exp(-dt * 6);
 
-    if (shake < 0.002) shake = 0;
+    if (shake < 0.002) {
+      shake = 0;
+    }
   }
 
   camera.position.add(camOffset);
 
   updateHud();
+
   renderer.render(scene, camera);
 }
 
@@ -700,14 +920,20 @@ requestAnimationFrame(loop);
 // Redimensionamento.
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
+
   camera.updateProjectionMatrix();
 
   renderer.setSize(innerWidth, innerHeight);
 });
 
 // Salvamento automático.
-setInterval(() => saveProgress(), 20000);
+setInterval(() => {
+  saveProgress();
+}, 20000);
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) saveProgress();
+  if (document.hidden) {
+    weapon.clearTriggers();
+    saveProgress();
+  }
 });
