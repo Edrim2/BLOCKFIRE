@@ -234,6 +234,7 @@ function updateTargets(dt) {
 }
 
 enemies.onPlayerDeath = () => {
+  if (mode === 'squad') return;
   started = false;
   recordGame(state.kills);
   message.textContent = 'Você morreu. Toque para jogar de novo';
@@ -275,6 +276,15 @@ function shoot() {
   weapon.fire();
 }
 
+let msgTimer = null;
+function showMsg(text) {
+  message.textContent = text;
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => {
+    if (started) message.textContent = '';
+  }, 2200);
+}
+
 const hpFill = document.querySelector('#hp-fill');
 const redScore = document.querySelector('#score-red');
 const timerEl = document.querySelector('#timer');
@@ -286,8 +296,14 @@ function updateHud() {
   hpFill.style.background = hp > 40 ? '#7bd88f' : '#e35d5d';
 
   // Azul: seus abates (ou acertos no treino). Vermelho: inimigos vivos.
-  scoreDisplay.textContent = mode === 'treino' ? weapon.hits : state.kills;
-  redScore.textContent = mode === 'treino' ? '—' : enemies.list.filter(e => e.alive).length;
+  if (mode === 'squad') {
+    const sc = squad.getScore();
+    scoreDisplay.textContent = sc.ours;
+    redScore.textContent = sc.theirs;
+  } else {
+    scoreDisplay.textContent = mode === 'treino' ? weapon.hits : state.kills;
+    redScore.textContent = mode === 'treino' ? '—' : enemies.list.filter(e => e.alive).length;
+  }
 
   const secs = started && matchStart ? Math.floor((performance.now() - matchStart) / 1000) : 0;
   const mm = String(Math.floor(secs / 60)).padStart(2, '0');
@@ -317,15 +333,19 @@ function loop(now) {
     weapon.update(dt);
     if (mode === 'sobrevivencia' || mode === 'squad') enemies.update(dt, camera.position);
     if (mode === 'squad') {
-      const st = squad.update(dt, camera.position, enemies, weapon);
-      if (st === 'won') {
+      const st = squad.update(dt, camera.position, enemies, weapon, player);
+      const sc = squad.getScore();
+      if (st === 'won_round') showMsg(`VOCÊ VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
+      if (st === 'lost_round') showMsg(`TIME ADVERSÁRIO VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
+      if (st === 'respawn') showMsg('VOCÊ RENASCEU');
+      if (st === 'match_won' || st === 'match_lost') {
         started = false;
-        message.textContent = 'VITÓRIA! Toque para jogar de novo';
+        const title = st === 'match_won' ? 'VITÓRIA DA PARTIDA' : 'DERROTA NA PARTIDA';
+        message.textContent = `${title} · ${sc.ours} x ${sc.theirs} · Toque para voltar`;
         message.style.pointerEvents = 'auto';
         message.style.cursor = 'pointer';
         message.onclick = () => location.reload();
       }
-      if (st === 'dead') enemies.onPlayerDeath?.();
     }
     updateTargets(dt);
     updatePhysics(dt);
