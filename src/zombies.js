@@ -10,7 +10,7 @@ export class Zombies {
     this.hitboxes = [];
     this.hitboxMap = new Map();
 
-    this.spawnTimer = 0;
+    this.spawnTimer = 5;
     this.maxZombies = 18;
     this.attackCooldown = 0;
     this.onPlayerDeath = null;
@@ -33,51 +33,27 @@ export class Zombies {
     const T = this.THREE;
     const group = new T.Group();
 
-    const body = new T.Mesh(
-      this.geometry.body,
-      this.materials.body
-    );
-
+    const body = new T.Mesh(this.geometry.body, this.materials.body);
     body.position.y = 1.15;
     group.add(body);
 
-    const head = new T.Mesh(
-      this.geometry.head,
-      this.materials.head
-    );
-
+    const head = new T.Mesh(this.geometry.head, this.materials.head);
     head.position.y = 1.85;
     group.add(head);
 
-    const leftArm = new T.Mesh(
-      this.geometry.arm,
-      this.materials.body
-    );
-
+    const leftArm = new T.Mesh(this.geometry.arm, this.materials.body);
     leftArm.position.set(-0.42, 1.15, 0);
     group.add(leftArm);
 
-    const rightArm = new T.Mesh(
-      this.geometry.arm,
-      this.materials.body
-    );
-
+    const rightArm = new T.Mesh(this.geometry.arm, this.materials.body);
     rightArm.position.set(0.42, 1.15, 0);
     group.add(rightArm);
 
-    const leftLeg = new T.Mesh(
-      this.geometry.leg,
-      this.materials.dark
-    );
-
+    const leftLeg = new T.Mesh(this.geometry.leg, this.materials.dark);
     leftLeg.position.set(-0.17, 0.45, 0);
     group.add(leftLeg);
 
-    const rightLeg = new T.Mesh(
-      this.geometry.leg,
-      this.materials.dark
-    );
-
+    const rightLeg = new T.Mesh(this.geometry.leg, this.materials.dark);
     rightLeg.position.set(0.17, 0.45, 0);
     group.add(rightLeg);
 
@@ -88,25 +64,23 @@ export class Zombies {
       group,
       hp: 100,
       alive: true,
-      speed: 1.7 + Math.random() * 0.5,
+      speed: 1.8 + Math.random() * 0.6,
       phase: Math.random() * Math.PI * 2,
-      attackTimer: Math.random(),
-      direction: new T.Vector3(),
+      attackTimer: 0,
       legs: [leftLeg, rightLeg],
       arms: [leftArm, rightArm],
       bodyHitbox: body,
       headHitbox: head,
-      stuckTime: 0
+      stuckTime: 0,
+      wanderAngle: Math.random() * Math.PI * 2
     };
 
     body.userData.zombie = zombie;
     head.userData.zombie = zombie;
 
     this.hitboxes.push(body, head);
-
     this.hitboxMap.set(body, zombie);
     this.hitboxMap.set(head, zombie);
-
     this.list.push(zombie);
 
     return zombie;
@@ -122,25 +96,28 @@ export class Zombies {
       const z = Array.isArray(point) ? point[1] : point.z;
 
       if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
-      if (this.collides(x, z)) continue;
+
+      if (this.collides(x, z, 0.55)) continue;
 
       this.createZombie(x, z);
     }
+
+    this.spawnTimer = 8;
   }
 
   spawnNearPlayer(position) {
-    if (
-      this.list.filter(z => z.alive).length >= this.maxZombies
-    ) return;
+    const aliveCount = this.list.filter(z => z.alive).length;
+    if (aliveCount >= this.maxZombies) return;
 
-    for (let attempt = 0; attempt < 12; attempt++) {
+    for (let attempt = 0; attempt < 24; attempt++) {
       const angle = Math.random() * Math.PI * 2;
-      const distance = 25 + Math.random() * 12;
+      const distance = 22 + Math.random() * 15;
 
       const x = position.x + Math.cos(angle) * distance;
       const z = position.z + Math.sin(angle) * distance;
 
-      if (this.collides(x, z)) continue;
+      if (Math.abs(x) > 185 || Math.abs(z) > 185) continue;
+      if (this.collides(x, z, 0.55)) continue;
 
       this.createZombie(x, z);
       return;
@@ -152,9 +129,7 @@ export class Zombies {
 
     if (!zombie || !zombie.alive) return;
 
-    const multiplier =
-      object === zombie.headHitbox ? 2 : 1;
-
+    const multiplier = object === zombie.headHitbox ? 2 : 1;
     zombie.hp -= damage * multiplier;
 
     if (zombie.hp <= 0) {
@@ -163,10 +138,9 @@ export class Zombies {
   }
 
   kill(zombie) {
-    if (!zombie.alive) return;
+    if (!zombie || !zombie.alive) return;
 
     zombie.alive = false;
-
     this.scene.remove(zombie.group);
 
     this.hitboxes = this.hitboxes.filter(
@@ -176,7 +150,7 @@ export class Zombies {
     this.hitboxMap.delete(zombie.bodyHitbox);
     this.hitboxMap.delete(zombie.headHitbox);
 
-    this.state.kills++;
+    this.state.kills = (this.state.kills || 0) + 1;
   }
 
   damageArea(x, z, radius, damage) {
@@ -199,9 +173,7 @@ export class Zombies {
     }
   }
 
-  collides(x, z) {
-    const radius = 0.45;
-
+  collides(x, z, radius = 0.4) {
     return this.colliders.some(c =>
       x + radius > c.minX &&
       x - radius < c.maxX &&
@@ -210,154 +182,179 @@ export class Zombies {
     );
   }
 
+  canMove(x, z) {
+    if (Math.abs(x) > 195 || Math.abs(z) > 195) return false;
+    return !this.collides(x, z, 0.4);
+  }
+
   findMovement(position, direction, step) {
-    const candidates = [];
-
-    // Caminho direto
-    candidates.push({
-      x: direction.x,
-      z: direction.z
-    });
-
-    // Desvio pela esquerda
-    candidates.push({
-      x: -direction.z,
-      z: direction.x
-    });
-
-    // Desvio pela direita
-    candidates.push({
-      x: direction.z,
-      z: -direction.x
-    });
-
-    // Pequenas diagonais para contornar cantos
-    candidates.push({
-      x: direction.x - direction.z,
-      z: direction.z + direction.x
-    });
-
-    candidates.push({
-      x: direction.x + direction.z,
-      z: direction.z - direction.x
-    });
+    const angles = [
+      0,
+      Math.PI / 4,
+      -Math.PI / 4,
+      Math.PI / 2,
+      -Math.PI / 2,
+      Math.PI * 3 / 4,
+      -Math.PI * 3 / 4,
+      Math.PI
+    ];
 
     let best = null;
-    let bestDistance = Infinity;
+    let bestScore = Infinity;
 
-    for (const candidate of candidates) {
-      const length = Math.hypot(candidate.x, candidate.z);
+    for (const angle of angles) {
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
 
-      if (length < 0.001) continue;
+      const dx = direction.x * cos - direction.z * sin;
+      const dz = direction.x * sin + direction.z * cos;
 
-      const nx = candidate.x / length;
-      const nz = candidate.z / length;
+      const nextX = position.x + dx * step;
+      const nextZ = position.z + dz * step;
 
-      const nextX = position.x + nx * step;
-      const nextZ = position.z + nz * step;
-
-      if (this.collides(nextX, position.z)) continue;
-      if (this.collides(position.x, nextZ)) continue;
+      if (!this.canMove(nextX, position.z)) continue;
+      if (!this.canMove(position.x, nextZ)) continue;
+      if (!this.canMove(nextX, nextZ)) continue;
 
       const distance = Math.hypot(
-        nextX - position.targetX,
-        nextZ - position.targetZ
+        position.targetX - nextX,
+        position.targetZ - nextZ
       );
 
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = { x: nx, z: nz };
+      const progress = (
+        dx * direction.x + dz * direction.z
+      );
+
+      const score = distance - progress * 0.35;
+
+      if (score < bestScore) {
+        bestScore = score;
+        best = { x: dx, z: dz };
       }
     }
 
     return best;
   }
 
-  update(dt, playerPosition) {
-    if (this.state.hp <= 0) return;
+  moveZombie(zombie, playerPosition, dt) {
+    const position = zombie.group.position;
 
-    this.spawnTimer -= dt;
+    const dx = playerPosition.x - position.x;
+    const dz = playerPosition.z - position.z;
+    const distance = Math.hypot(dx, dz);
+
+    if (distance <= 1.5) return distance;
+
+    const direction = {
+      x: dx / (distance || 1),
+      z: dz / (distance || 1)
+    };
+
+    const step = Math.min(zombie.speed * dt, 0.08);
+
+    const target = {
+      x: position.x,
+      z: position.z,
+      targetX: playerPosition.x,
+      targetZ: playerPosition.z
+    };
+
+    let movement = this.findMovement(target, direction, step);
+
+    if (!movement) {
+      zombie.stuckTime += dt;
+
+      // Tenta sair de obstáculos mudando o ângulo de aproximação.
+      zombie.wanderAngle += dt * 2.5;
+
+      const alternate = [
+        zombie.wanderAngle,
+        zombie.wanderAngle + Math.PI / 2,
+        zombie.wanderAngle - Math.PI / 2,
+        zombie.wanderAngle + Math.PI
+      ];
+
+      for (const angle of alternate) {
+        const nx = Math.cos(angle);
+        const nz = Math.sin(angle);
+
+        const nextX = position.x + nx * step;
+        const nextZ = position.z + nz * step;
+
+        if (
+          this.canMove(nextX, position.z) &&
+          this.canMove(position.x, nextZ) &&
+          this.canMove(nextX, nextZ)
+        ) {
+          movement = { x: nx, z: nz };
+          break;
+        }
+      }
+    } else {
+      zombie.stuckTime = 0;
+    }
+
+    if (movement) {
+      position.x += movement.x * step;
+      position.z += movement.z * step;
+
+      zombie.group.rotation.y = Math.atan2(
+        movement.x,
+        movement.z
+      );
+
+      zombie.phase += dt * 7;
+
+      zombie.legs[0].rotation.x = Math.sin(zombie.phase) * 0.55;
+      zombie.legs[1].rotation.x = -Math.sin(zombie.phase) * 0.55;
+
+      zombie.arms[0].rotation.x =
+        -0.7 + Math.sin(zombie.phase) * 0.2;
+
+      zombie.arms[1].rotation.x =
+        -0.7 - Math.sin(zombie.phase) * 0.2;
+    }
+
+    return distance;
+  }
+
+  update(dt, playerPosition) {
+    if (!playerPosition || this.state.hp <= 0) return;
 
     this.attackCooldown = Math.max(
       0,
       this.attackCooldown - dt
     );
 
+    this.spawnTimer -= dt;
+
     if (this.spawnTimer <= 0) {
       this.spawnNearPlayer(playerPosition);
-      this.spawnTimer = 10 + Math.random() * 4;
+      this.spawnTimer = 10 + Math.random() * 5;
     }
+
+    let playerAttacked = false;
 
     for (const zombie of this.list) {
       if (!zombie.alive) continue;
 
-      const position = zombie.group.position;
+      const distance = this.moveZombie(
+        zombie,
+        playerPosition,
+        dt
+      );
 
-      const dx = playerPosition.x - position.x;
-      const dz = playerPosition.z - position.z;
+      if (distance <= 1.5) {
+        playerAttacked = true;
+      }
+    }
 
-      const distance = Math.hypot(dx, dz);
+    if (playerAttacked && this.attackCooldown <= 0) {
+      this.state.hp = Math.max(0, this.state.hp - 8);
+      this.attackCooldown = 0.9;
 
-      if (distance > 1.5) {
-        const direction = new this.THREE.Vector3(
-          dx / (distance || 1),
-          0,
-          dz / (distance || 1)
-        );
-
-        const step = zombie.speed * dt;
-
-        const targetPosition = {
-          x: position.x,
-          z: position.z,
-          targetX: playerPosition.x,
-          targetZ: playerPosition.z
-        };
-
-        const movement = this.findMovement(
-          targetPosition,
-          direction,
-          step
-        );
-
-        if (movement) {
-          position.x += movement.x * step;
-          position.z += movement.z * step;
-          zombie.stuckTime = 0;
-
-          zombie.group.rotation.y = Math.atan2(
-            movement.x,
-            movement.z
-          );
-
-          zombie.phase += dt * 7;
-
-          zombie.legs[0].rotation.x =
-            Math.sin(zombie.phase) * 0.55;
-
-          zombie.legs[1].rotation.x =
-            -Math.sin(zombie.phase) * 0.55;
-
-          zombie.arms[0].rotation.x =
-            -0.7 + Math.sin(zombie.phase) * 0.2;
-
-          zombie.arms[1].rotation.x =
-            -0.7 - Math.sin(zombie.phase) * 0.2;
-        } else {
-          zombie.stuckTime += dt;
-        }
-      } else if (this.attackCooldown <= 0) {
-        this.state.hp = Math.max(
-          0,
-          this.state.hp - 8
-        );
-
-        this.attackCooldown = 0.9;
-
-        if (this.state.hp <= 0) {
-          this.onPlayerDeath?.();
-          return;
-        }
+      if (this.state.hp <= 0) {
+        this.onPlayerDeath?.();
       }
     }
 
@@ -372,6 +369,8 @@ export class Zombies {
     this.list = [];
     this.hitboxes = [];
     this.hitboxMap.clear();
-    this.spawnTimer = 0;
+
+    this.spawnTimer = 8;
+    this.attackCooldown = 0;
   }
 }
