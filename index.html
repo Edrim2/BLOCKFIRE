@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#101820">
+  <title>BLOCKFIRE</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="game"></div>
+  <div id="hud">
+    <div class="topbar"><strong>BLOCKFIRE</strong><span id="status">PROTÓTIPO 0.1</span></div>
+    <div class="stats"><span>VIDA <b id="health">100</b></span><span>ALVOS <b id="score">0</b></span></div>
+    <div id="crosshair">+</div>
+    <div id="message">Toque em INICIAR para jogar</div>
+    <button id="start">INICIAR PARTIDA</button>
+    <div id="desktop-help">WASD mover · Mouse olhar · Espaço pular · Clique atirar · Esc liberar mouse</div>
+    <div id="mobile-controls">
+      <div id="stick-zone"><div id="stick"></div></div>
+      <button id="jump">PULAR</button><button id="fire">ATIRAR</button>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
