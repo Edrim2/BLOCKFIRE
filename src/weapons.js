@@ -4,9 +4,13 @@
 // Troca: teclas 1, 2 e 3, ou tocando no nome da arma. Recarga: tecla R ou automática.
 // Tiro bloqueado por paredes: o rastro para na parede. Vidro quebra com tiro.
 
+// ---------- Áudio ----------
+// Sons sintetizados no navegador (sem arquivos): estampido em camadas,
+// mecânica da arma e eco de sala gerado por código.
 let audioCtx = null;
-let noiseBuffer = null;
+let bus = null;
 let masterGain = null;
+let noiseBuffer = null;
 let masterVol = 0.8;
 
 // Volume geral dos efeitos, de 0 a 1
@@ -15,12 +19,36 @@ export function setVolume(v) {
   if (masterGain) masterGain.gain.value = v;
 }
 
+// Resposta de sala sintética: ruído que decai, para o eco do ambiente
+function makeRoomIR(ctx) {
+  const len = Math.floor(ctx.sampleRate * 1.4);
+  const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const data = ir.getChannelData(c);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+  }
+  return ir;
+}
+
 function ac() {
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     masterGain = audioCtx.createGain();
     masterGain.gain.value = masterVol;
     masterGain.connect(audioCtx.destination);
+
+    // Caminho seco e caminho com eco de sala
+    bus = audioCtx.createGain();
+    bus.connect(masterGain);
+    const reverb = audioCtx.createConvolver();
+    reverb.buffer = makeRoomIR(audioCtx);
+    const wet = audioCtx.createGain();
+    wet.gain.value = 0.3;
+    bus.connect(reverb);
+    reverb.connect(wet);
+    wet.connect(masterGain);
 
     noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.5, audioCtx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
@@ -32,83 +60,105 @@ function ac() {
 
 const now = () => ac().currentTime;
 
-function noise(t, dur, { type = 'bandpass', freq = 1000, q = 1, gain = 0.5 }) {
+// Ruído filtrado com ataque curto e cauda
+function burst(t, dur, type, freq, q, gain, attack = 0.001) {
   const ctx = ac();
   const src = ctx.createBufferSource();
   src.buffer = noiseBuffer;
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(bus);
+  src.start(t, Math.random() * 0.3);
+  src.stop(t + dur + 0.02);
+}
 
-  const filter = ctx.createBiquadFilter();
-  filter.type = type;
-  filter.frequency.value = freq;
-  filter.Q.value = q;
-
+// Tom que cai de f0 para f1 (o corpo grave do tiro)
+function sweep(t, dur, f0, f1, gain, type = 'sine') {
+  const ctx = ac();
+  const osc = ctx.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(f0, t);
+  osc.frequency.exponentialRampToValueAtTime(f1, t + dur);
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + 0.002);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-  src.connect(filter).connect(g).connect(masterGain);
-  src.start(t, Math.random() * 0.3);
-  src.stop(t + dur);
-}
-
-function tone(t, dur, { freq = 100, endFreq = 40, gain = 0.5, type = 'sine' }) {
-  const ctx = ac();
-  const osc = ctx.createOscillator();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, t);
-  osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
-
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(gain, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-  osc.connect(g).connect(masterGain);
+  osc.connect(g).connect(bus);
   osc.start(t);
-  osc.stop(t + dur);
+  osc.stop(t + dur + 0.02);
 }
+
+// Clique mecânico curto (ferrolho, carregador, trilho)
+const click = (t, freq, gain) => burst(t, 0.025, 'bandpass', freq, 3, gain, 0.0005);
 
 function pistolSound() {
   const t = now();
-  noise(t, 0.12, { type: 'bandpass', freq: 2200, q: 1.2, gain: 0.6 });
-  tone(t, 0.1, { freq: 300, endFreq: 120, gain: 0.25 });
+  burst(t, 0.05, 'highpass', 2500, 0.7, 0.9, 0.0008); // estalo seco
+  burst(t, 0.12, 'bandpass', 900, 0.8, 0.6, 0.002);   // corpo do tiro
+  sweep(t, 0.18, 160, 55, 0.7);                       // grave
+  click(t + 0.07, 3500, 0.25);                        // ferrolho
 }
 
 function rifleSound() {
   const t = now();
-  noise(t, 0.09, { type: 'highpass', freq: 1500, q: 0.7, gain: 0.7 });
-  tone(t, 0.18, { freq: 180, endFreq: 60, gain: 0.4 });
+  burst(t, 0.035, 'highpass', 3200, 0.6, 1.0, 0.0005); // crack de alta velocidade
+  burst(t, 0.1, 'bandpass', 1400, 1, 0.6);
+  sweep(t, 0.14, 230, 70, 0.6);
+  burst(t + 0.01, 0.4, 'lowpass', 500, 0.5, 0.18);     // cauda longa
 }
 
 function shotgunSound() {
   const t = now();
-  noise(t, 0.4, { type: 'lowpass', freq: 900, q: 0.7, gain: 0.9 });
-  tone(t, 0.45, { freq: 120, endFreq: 35, gain: 0.7 });
-  noise(t + 0.35, 0.05, { type: 'highpass', freq: 3000, q: 0.5, gain: 0.3 });
+  burst(t, 0.06, 'lowpass', 2000, 0.7, 1.0, 0.001);    // estampido largo
+  sweep(t, 0.6, 95, 30, 1.0);
+  burst(t, 0.5, 'lowpass', 400, 0.6, 0.45, 0.005);     // cauda
+  click(t + 0.42, 2800, 0.5);                          // bomba: ejeção
+  burst(t + 0.45, 0.08, 'bandpass', 1200, 2, 0.3);     // bomba: engate
 }
 
 function emptySound() {
-  noise(now(), 0.03, { type: 'highpass', freq: 3000, q: 0.5, gain: 0.25 });
+  click(now(), 3000, 0.3);
+}
+
+function reloadStartSound() {
+  const t = now();
+  click(t, 1800, 0.35);          // carregador saindo
+  click(t + 0.45, 2200, 0.35);   // carregador entrando
+}
+
+function reloadEndSound() {
+  const t = now();
+  click(t, 2600, 0.4);           // ferrolho puxado
+  click(t + 0.09, 3200, 0.25);
 }
 
 function hitSound() {
-  tone(now(), 0.12, { freq: 900, endFreq: 600, gain: 0.2, type: 'triangle' });
+  sweep(now(), 0.12, 900, 600, 0.2, 'triangle');
 }
 
 function glassSound() {
   const t = now();
-  noise(t, 0.5, { type: 'highpass', freq: 4000, q: 0.5, gain: 0.35 });
-  tone(t, 0.15, { freq: 2400, endFreq: 1800, gain: 0.08, type: 'triangle' });
+  burst(t, 0.5, 'highpass', 4000, 0.5, 0.35);
+  sweep(t, 0.15, 2400, 1800, 0.08, 'triangle');
 }
 
 function grenadeThrowSound() {
-  tone(now(), 0.18, { freq: 500, endFreq: 220, gain: 0.15, type: 'triangle' });
+  const t = now();
+  burst(t, 0.25, 'bandpass', 900, 1, 0.25);     // assobio do ar
+  sweep(t, 0.18, 500, 220, 0.15, 'triangle');
 }
 
 function grenadeBlastSound() {
   const t = now();
-  noise(t, 0.9, { type: 'lowpass', freq: 500, q: 0.7, gain: 1.0 });
-  tone(t, 0.8, { freq: 90, endFreq: 28, gain: 0.9 });
+  burst(t, 1.2, 'lowpass', 400, 0.7, 1.0, 0.003); // estrondo
+  sweep(t, 1.0, 70, 25, 1.0);
+  burst(t + 0.05, 0.6, 'highpass', 600, 0.5, 0.4); // estilhaços
 }
 
 const PRESETS = [
@@ -327,6 +377,7 @@ export class Weapon {
     const p = this.preset;
     if (this.reloadT > 0 || this.ammo === p.mag) return;
     this.reloadT = p.reload;
+    reloadStartSound();
     this.updateLabel();
   }
 
@@ -602,6 +653,7 @@ export class Weapon {
       if (this.reloadT <= 0) {
         this.reloadT = 0;
         this.ammo = this.preset.mag;
+        reloadEndSound();
       }
     }
 
