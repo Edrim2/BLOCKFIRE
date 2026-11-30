@@ -6,6 +6,7 @@ import { Weapon, setVolume } from './weapons.js';
 import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
+import { createSquad } from './squad.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
 
 // Física (escombros). Se o CDN falhar, o jogo continua sem física.
@@ -73,6 +74,7 @@ const player = new Player(THREE, camera);
 const controls = new Controls(renderer.domElement, camera, player);
 const enemies = new Enemies(THREE, scene, state, world.colliders);
 const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, enemies);
+const squad = createSquad(THREE, scene, world, state, camera);
 
 // Mundo físico: gravidade e chão. Escombros caem, batem e rolam.
 const physics = CANNON ? new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) }) : null;
@@ -201,6 +203,8 @@ let matchStart = 0;
 function startGame(chosen) {
   mode = chosen || 'sobrevivencia';
   matchStart = performance.now();
+  enemies.noRevive = mode === 'squad';
+  if (mode === 'squad') squad.enter(enemies, player);
   if (mode === 'sobrevivencia' && !enemiesSpawned) {
     enemies.spawnAll(world.spawns);
     enemiesSpawned = true;
@@ -242,6 +246,11 @@ document.querySelector('#reload')?.addEventListener('pointerdown', e => {
   weapon.startReload();
 });
 
+document.querySelector('#dash')?.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (started && !paused) player.dash();
+});
+
 document.querySelector('#jump').addEventListener('pointerdown', e => {
   e.preventDefault();
   player.jump();
@@ -254,6 +263,7 @@ document.querySelector('#fire').addEventListener('pointerdown', e => {
 
 window.addEventListener('keydown', e => {
   if (e.code === 'Space' && !paused) player.jump();
+  if (e.code === 'ShiftLeft' && !paused) player.dash();
 });
 
 renderer.domElement.addEventListener('click', () => {
@@ -304,7 +314,18 @@ function loop(now) {
     controls.update(dt);
     player.update(dt, world.colliders);
     weapon.update(dt);
-    if (mode === 'sobrevivencia') enemies.update(dt, camera.position);
+    if (mode === 'sobrevivencia' || mode === 'squad') enemies.update(dt, camera.position);
+    if (mode === 'squad') {
+      const st = squad.update(dt, camera.position, enemies, weapon);
+      if (st === 'won') {
+        started = false;
+        message.textContent = 'VITÓRIA! Toque para jogar de novo';
+        message.style.pointerEvents = 'auto';
+        message.style.cursor = 'pointer';
+        message.onclick = () => location.reload();
+      }
+      if (st === 'dead') enemies.onPlayerDeath?.();
+    }
     updateTargets(dt);
     updatePhysics(dt);
   }
