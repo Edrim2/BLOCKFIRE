@@ -4,10 +4,13 @@ export class Player {
     this.THREE = THREE;
     this.camera = camera;
 
-    // Posição inicial
-    this.camera.position.set(0, 1.7, 8);
+    this.height = 1.7;
+    this.radius = 0.45;
+    this.stepHeight = 0.55;
+    this.feetY = 0;
 
-    // Movimento
+    this.camera.position.set(0, this.height, 8);
+
     this.velocity = new THREE.Vector3();
     this.direction = new THREE.Vector3();
     this.right = new THREE.Vector3();
@@ -20,8 +23,6 @@ export class Player {
     this.gravity = 20;
 
     this.onGround = true;
-    this.height = 1.7;
-    this.radius = 0.45;
   }
 
   jump() {
@@ -31,19 +32,32 @@ export class Player {
     this.onGround = false;
   }
 
+  dash() {
+    if (!this.onGround) return;
+
+    this.camera.getWorldDirection(this.direction);
+    this.direction.y = 0;
+    this.direction.normalize();
+
+    this.camera.position.addScaledVector(
+      this.direction,
+      3
+    );
+  }
+
   update(dt, colliders = []) {
-    // Direção baseada na câmera
+    const THREE = this.THREE;
+
     this.camera.getWorldDirection(this.direction);
     this.direction.y = 0;
     this.direction.normalize();
 
     this.right.crossVectors(
       this.direction,
-      new this.THREE.Vector3(0, 1, 0)
+      new THREE.Vector3(0, 1, 0)
     ).normalize();
 
-    // Movimento arcade
-    const movement = new this.THREE.Vector3();
+    const movement = new THREE.Vector3();
 
     movement.addScaledVector(this.direction, -this.inputZ);
     movement.addScaledVector(this.right, this.inputX);
@@ -52,43 +66,76 @@ export class Player {
       movement.normalize();
     }
 
-    const nextX =
-      this.camera.position.x + movement.x * this.speed * dt;
+    const dx = movement.x * this.speed * dt;
+    const dz = movement.z * this.speed * dt;
 
-    const nextZ =
-      this.camera.position.z + movement.z * this.speed * dt;
+    const oldX = this.camera.position.x;
+    const oldZ = this.camera.position.z;
 
-    // Colisão simples com prédios
-    const canMoveX = !colliders.some(c =>
-      nextX + this.radius > c.minX &&
-      nextX - this.radius < c.maxX &&
-      this.camera.position.z + this.radius > c.minZ &&
-      this.camera.position.z - this.radius < c.maxZ
-    );
+    const canOccupy = (x, z) => {
+      for (const c of colliders) {
+        const inside =
+          x + this.radius > c.minX &&
+          x - this.radius < c.maxX &&
+          z + this.radius > c.minZ &&
+          z - this.radius < c.maxZ;
 
-    const canMoveZ = !colliders.some(c =>
-      this.camera.position.x + this.radius > c.minX &&
-      this.camera.position.x - this.radius < c.maxX &&
-      nextZ + this.radius > c.minZ &&
-      nextZ - this.radius < c.maxZ
-    );
+        if (!inside) continue;
 
-    if (canMoveX) {
+        const top = c.top;
+
+        // Obstáculos comuns bloqueiam a passagem.
+        if (top === undefined) return false;
+
+        // Degraus podem ser subidos gradualmente.
+        if (top > this.feetY + this.stepHeight) {
+          return false;
+        }
+      }
+
+      return true;
+    };
+
+    let nextX = oldX + dx;
+    let nextZ = oldZ + dz;
+
+    if (canOccupy(nextX, oldZ)) {
       this.camera.position.x = nextX;
     }
 
-    if (canMoveZ) {
+    if (canOccupy(this.camera.position.x, nextZ)) {
       this.camera.position.z = nextZ;
     }
 
-    // Gravidade e pulo
-    this.velocity.y -= this.gravity * dt;
-    this.camera.position.y += this.velocity.y * dt;
+    // Detecta o degrau mais alto sob o jogador.
+    let groundY = 0;
 
-    if (this.camera.position.y <= this.height) {
-      this.camera.position.y = this.height;
+    for (const c of colliders) {
+      if (c.top === undefined) continue;
+
+      const inside =
+        this.camera.position.x + this.radius > c.minX &&
+        this.camera.position.x - this.radius < c.maxX &&
+        this.camera.position.z + this.radius > c.minZ &&
+        this.camera.position.z - this.radius < c.maxZ;
+
+      if (inside && c.top <= this.feetY + this.stepHeight) {
+        groundY = Math.max(groundY, c.top);
+      }
+    }
+
+    // Gravidade e pulo.
+    this.velocity.y -= this.gravity * dt;
+    this.feetY += this.velocity.y * dt;
+
+    if (this.feetY <= groundY) {
+      this.feetY = groundY;
       this.velocity.y = 0;
       this.onGround = true;
+    } else {
+      this.onGround = false;
     }
+
+    this.camera.position.y = this.feetY + this.height;
   }
 }
