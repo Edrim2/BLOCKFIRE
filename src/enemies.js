@@ -22,6 +22,7 @@ export class Enemies {
     this.tracers = [];
     this.playerPos = { x: 0, y: 1.7, z: 8 };
     this.onPlayerDeath = null;
+    this.iceWalls = [];
 
     this.box = new THREE.BoxGeometry(1, 1, 1);
     this.mats = new Map();
@@ -192,6 +193,8 @@ export class Enemies {
     e.lostT = 0;
     e.lastSeen = { x: this.playerPos.x, z: this.playerPos.z };
 
+    // Levou tiro: fica em alerta para criar uma parede de gelo
+    e.underFire = 2;
     if (e.hp <= 0) this.kill(e);
     return e.hp <= 0;
   }
@@ -207,6 +210,60 @@ export class Enemies {
       e.lostT = 0;
       e.lastSeen = { x: this.playerPos.x, z: this.playerPos.z };
       if (e.hp <= 0) this.kill(e);
+    }
+  }
+
+  // Parede de gelo do inimigo, entre ele e o jogador. Bloqueia tiros e passagem.
+  placeEnemyIce(e, px, pz) {
+    const THREE = this.THREE;
+    const dx = px - e.x;
+    const dz = pz - e.z;
+    const d = Math.hypot(dx, dz) || 1;
+
+    const alongX = Math.abs(dx) > Math.abs(dz);
+    const cx = e.x + (dx / d) * 2.2;
+    const cz = e.z + (dz / d) * 2.2;
+
+    // Não cria gelo em cima do jogador
+    if (Math.hypot(px - cx, pz - cz) < 2.5) return false;
+
+    const W = 3.4;
+    const H = 2.4;
+    const T = 0.4;
+    const sx = alongX ? T : W;
+    const sz = alongX ? W : T;
+
+    const material = new THREE.MeshLambertMaterial({
+      color: 0xaee8ff,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false
+    });
+    const mesh = new THREE.Mesh(this.box, material);
+    mesh.position.set(cx, H / 2, cz);
+    mesh.scale.set(sx, H, sz);
+    this.scene.add(mesh);
+
+    const collider = { minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2 };
+    this.colliders.push(collider);
+    this.iceWalls.push({ mesh, material, collider, life: 6 });
+
+    e.iceCd = 10;
+    return true;
+  }
+
+  updateEnemyIce(dt) {
+    for (let i = this.iceWalls.length - 1; i >= 0; i--) {
+      const w = this.iceWalls[i];
+      w.life -= dt;
+      w.material.opacity = 0.72 * Math.min(1, Math.max(0, w.life));
+      if (w.life <= 0) {
+        this.scene.remove(w.mesh);
+        w.material.dispose();
+        const idx = this.colliders.indexOf(w.collider);
+        if (idx >= 0) this.colliders.splice(idx, 1);
+        this.iceWalls.splice(i, 1);
+      }
     }
   }
 
@@ -382,6 +439,17 @@ export class Enemies {
     e.group.rotation.y = e.yaw;
     e.group.updateMatrixWorld(true);
 
+    // Gelo: cria cobertura quando levou tiro, ou de longe às vezes
+    e.iceCd = Math.max(0, (e.iceCd || 0) - dt);
+    e.underFire = Math.max(0, (e.underFire || 0) - dt);
+    if (e.alive && e.iceCd <= 0 && dist > 4) {
+      if (e.underFire > 0) {
+        this.placeEnemyIce(e, pos.x, pos.z);
+      } else if (sees && dist > 9 && Math.random() < dt * 0.4) {
+        this.placeEnemyIce(e, pos.x, pos.z);
+      }
+    }
+
     e.cooldown -= dt;
     if (sees && e.cooldown <= 0) {
       this.shoot(e, pos, dist);
@@ -402,6 +470,8 @@ export class Enemies {
       }
       this.updateEnemy(e, dt, pos);
     }
+
+    this.updateEnemyIce(dt);
 
     // Rastros somem aos poucos
     for (let i = this.tracers.length - 1; i >= 0; i--) {
