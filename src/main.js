@@ -7,6 +7,8 @@ import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
 import { createSquad } from './squad.js';
+import { loadProgress, saveProgress } from './save.js';
+import { showLogin } from './login.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
 
 // Física (escombros). Se o CDN falhar, o jogo continua sem física.
@@ -16,6 +18,9 @@ try {
 } catch (err) {
   console.warn('Física indisponível:', err);
 }
+
+// Restaura o progresso salvo no celular (só no APK) antes de montar o jogo
+await loadProgress();
 
 const game = document.querySelector('#game');
 
@@ -200,6 +205,10 @@ let mode = 'sobrevivencia';
 let enemiesSpawned = false;
 let matchStart = 0;
 
+// Login: o menu só aparece depois de entrar com o perfil
+mainMenu.hide();
+showLogin(() => mainMenu.show());
+
 function startGame(chosen, diff) {
   mode = chosen || 'sobrevivencia';
   matchStart = performance.now();
@@ -237,6 +246,7 @@ enemies.onPlayerDeath = () => {
   if (mode === 'squad') return;
   started = false;
   recordGame(state.kills);
+  saveProgress();
   message.textContent = 'Você morreu. Toque para jogar de novo';
   message.style.pointerEvents = 'auto';
   message.style.cursor = 'pointer';
@@ -340,6 +350,7 @@ function loop(now) {
       if (st === 'respawn') showMsg('VOCÊ RENASCEU');
       if (st === 'match_won' || st === 'match_lost') {
         started = false;
+        saveProgress();
         const title = st === 'match_won' ? 'VITÓRIA DA PARTIDA' : 'DERROTA NA PARTIDA';
         message.textContent = `${title} · ${sc.ours} x ${sc.theirs} · Toque para voltar`;
         message.style.pointerEvents = 'auto';
@@ -378,4 +389,10 @@ window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+});
+
+// Salvamento automático do progresso (a cada 20 segundos e ao sair do app)
+setInterval(() => saveProgress(), 20000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveProgress();
 });
