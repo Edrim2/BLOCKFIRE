@@ -101,6 +101,16 @@ function glassSound() {
   tone(t, 0.15, { freq: 2400, endFreq: 1800, gain: 0.08, type: 'triangle' });
 }
 
+function grenadeThrowSound() {
+  tone(now(), 0.18, { freq: 500, endFreq: 220, gain: 0.15, type: 'triangle' });
+}
+
+function grenadeBlastSound() {
+  const t = now();
+  noise(t, 0.9, { type: 'lowpass', freq: 500, q: 0.7, gain: 1.0 });
+  tone(t, 0.8, { freq: 90, endFreq: 28, gain: 0.9 });
+}
+
 const PRESETS = [
   { name: 'PISTOLA', damage: 40, auto: false, fireRate: 0.3, pellets: 1, spread: 0, range: 60,
     mag: 12, reload: 1.0, recoil: 0.10, pull: 0.03, barrel: 0.45, body: 0x2f3338,
@@ -110,7 +120,10 @@ const PRESETS = [
     sound: rifleSound },
   { name: 'ESPINGARDA', damage: 22, auto: false, fireRate: 0.75, pellets: 6, spread: 0.08, range: 30,
     mag: 6, reload: 1.6, recoil: 0.2, pull: 0.06, barrel: 0.65, body: 0x6b4a2e,
-    sound: shotgunSound }
+    sound: shotgunSound },
+  { name: 'GRANADA', damage: 80, radius: 6, throwable: true, auto: false, fireRate: 1.0,
+    pellets: 1, spread: 0, range: 20, mag: 3, reload: 3, recoil: 0, pull: 0, barrel: 0.2,
+    body: 0x4f5b3a, fuse: 1.4, speed: 16, sound: grenadeThrowSound }
 ];
 
 // Cores de rastro e partículas
@@ -134,6 +147,10 @@ export class Weapon {
     this.flashT = 0;
     this.trigger = false;
     this.lastLabel = '';
+    this.grenades = [];
+    this.grenadeGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+    this.grenadeMat = new THREE.MeshLambertMaterial({ color: 0x4f5b3a });
+    this.onExplode = null;
 
     this.state = PRESETS.map(p => ({ ammo: p.mag, reloadT: 0 }));
     this.ammo = 0;
@@ -158,6 +175,9 @@ export class Weapon {
     scene.add(this.model);
 
     this.buildLabel();
+    document.querySelectorAll('.slot').forEach((el, i) => {
+      el.addEventListener('click', () => this.select(i));
+    });
     this.select(0);
 
     window.addEventListener('keydown', (e) => {
@@ -166,12 +186,20 @@ export class Weapon {
       if (e.key === 'r' || e.key === 'R') this.startReload();
     });
 
-    const down = () => { this.trigger = true; };
-    const up = () => { this.trigger = false; };
-    document.querySelector('#fire')?.addEventListener('pointerdown', down);
-    document.querySelector('#game')?.addEventListener('pointerdown', down);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    // Disparo automático só enquanto o botão ATIRAR (ou o mouse no PC) estiver pressionado.
+    // Toque na tela para olhar não dispara.
+    const fireBtn = document.querySelector('#fire');
+    fireBtn?.addEventListener('pointerdown', () => { this.trigger = true; });
+    window.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button === 0) this.trigger = true;
+    });
+    const release = () => { this.trigger = false; };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', release);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.trigger = false;
+    });
   }
 
   buildLabel() {
@@ -199,6 +227,11 @@ export class Weapon {
     if (text !== this.lastLabel) {
       this.label.textContent = text;
       this.lastLabel = text;
+      const ammoEl = document.querySelector('#ammo');
+      if (ammoEl) ammoEl.textContent = ammoText;
+      document.querySelectorAll('.slot').forEach((el, i) => {
+        el.classList.toggle('on', i === this.index);
+      });
     }
   }
 
@@ -221,6 +254,19 @@ export class Weapon {
   buildModel(p) {
     while (this.model.children.length) {
       this.model.remove(this.model.children[0]);
+    }
+
+    // Granada: mão segurando a granada, sem arma
+    if (p.throwable) {
+      this.gunPart(0xd9a77e, 0.2, -0.25, -0.3, 0.14, 0.14, 0.14);
+      this.gunPart(0x4f5b3a, 0.2, -0.2, -0.36, 0.2, 0.2, 0.2);
+      this.muzzle = new this.THREE.Object3D();
+      this.muzzle.position.set(0, 0.02, -0.4);
+      this.model.add(this.muzzle);
+      this.flash = new this.THREE.Group();
+      this.flash.visible = false;
+      this.muzzle.add(this.flash);
+      return;
     }
 
     const sleeve = 0x3d4a5a;
@@ -300,6 +346,13 @@ export class Weapon {
     if (this.ammo === 0) this.startReload();
     this.updateLabel();
 
+    // Granada: arremessa e não atira com raio
+    if (p.throwable) {
+      this.throwGrenade();
+      this.updateLabel();
+      return false;
+    }
+
     this.raycaster.setFromCamera(this.center, this.camera);
     const baseDir = this.raycaster.ray.direction.clone();
     const origin = this.camera.position.clone();
@@ -317,6 +370,27 @@ export class Weapon {
       if (this.shootRay(origin, dir, muzzle, p)) hitTarget = true;
     }
     return hitTarget;
+  }
+
+  throwGrenade() {
+    const THREE = this.THREE;
+    const p = this.preset;
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    const start = this.camera.position.clone().add(dir.clone().multiplyScalar(0.6));
+    const vel = dir.multiplyScalar(p.speed).add(new THREE.Vector3(0, 4, 0));
+    const mesh = new THREE.Mesh(this.grenadeGeo, this.grenadeMat);
+    mesh.position.copy(start);
+    this.scene.add(mesh);
+    this.grenades.push({ mesh, vel, fuse: p.fuse, radius: p.radius, damage: p.damage });
+  }
+
+  // Explosão: efeito visual e aviso para a cena (prédios e inimigos)
+  explodeAt(pos, radius, damage) {
+    grenadeBlastSound();
+    this.spawnParticles(pos, 0xff8a2a, 30, 8, 0.6);
+    this.spawnParticles(pos, 0x9a9a9a, 16, 5, 1.0);
+    if (this.onExplode) this.onExplode(pos.x, pos.z, radius, damage);
   }
 
   // Distância até a primeira parede sólida (janelas e vidros não contam)
@@ -517,6 +591,26 @@ export class Weapon {
         e.core.material.dispose();
         e.glow.material.dispose();
         this.effects.splice(i, 1);
+      }
+    }
+
+    // Granadas: caem, quicam e explodem quando o pavio acaba
+    for (let i = this.grenades.length - 1; i >= 0; i--) {
+      const g = this.grenades[i];
+      g.vel.y -= 18 * dt;
+      g.mesh.position.addScaledVector(g.vel, dt);
+      if (g.mesh.position.y < 0.15) {
+        g.mesh.position.y = 0.15;
+        g.vel.y *= -0.3;
+        g.vel.x *= 0.5;
+        g.vel.z *= 0.5;
+      }
+      g.mesh.rotation.x += dt * 8;
+      g.fuse -= dt;
+      if (g.fuse <= 0) {
+        this.explodeAt(g.mesh.position, g.radius, g.damage);
+        this.scene.remove(g.mesh);
+        this.grenades.splice(i, 1);
       }
     }
 
