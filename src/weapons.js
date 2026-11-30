@@ -1,312 +1,132 @@
-
-import * as THREE_FALLBACK from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-
-// BLOCKFIRE - Sistema de armas
-// Áudio procedural, munição, recarga, impactos e efeitos.
+// Armas com características, som, corpo do personagem na tela e rastros.
+// PISTOLA: semiautomática, pente de 12. RIFLE: automática, pente de 30.
+// ESPINGARDA: 6 projéteis espalhados, pente de 6.
+// Troca: teclas 1, 2 e 3, ou tocando no nome da arma. Recarga: tecla R ou automática.
+// Tiro bloqueado por paredes: o rastro para na parede. Vidro quebra com tiro.
 
 let audioCtx = null;
-let masterGain = null;
 let noiseBuffer = null;
-let masterVol = 0.85;
+let masterGain = null;
+let masterVol = 0.8;
 
-export function setVolume(value) {
-  masterVol = Math.max(0, Math.min(1, Number(value) || 0));
-  if (masterGain) masterGain.gain.setTargetAtTime(masterVol, audioCtx.currentTime, 0.03);
+// Volume geral dos efeitos, de 0 a 1
+export function setVolume(v) {
+  masterVol = v;
+  if (masterGain) masterGain.gain.value = v;
 }
 
-function audio() {
+function ac() {
   if (!audioCtx) {
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!Audio) return null;
-
-    audioCtx = new Audio();
-
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     masterGain = audioCtx.createGain();
     masterGain.gain.value = masterVol;
     masterGain.connect(audioCtx.destination);
 
-    noiseBuffer = audioCtx.createBuffer(
-      1,
-      audioCtx.sampleRate,
-      audioCtx.sampleRate
-    );
-
+    noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.5, audioCtx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
-
-  if (audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
-  }
-
+  if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
 }
 
-function noise(time, duration, options = {}) {
-  const ctx = audio();
-  if (!ctx || !noiseBuffer) return;
+const now = () => ac().currentTime;
 
-  const source = ctx.createBufferSource();
-  source.buffer = noiseBuffer;
+function noise(t, dur, { type = 'bandpass', freq = 1000, q = 1, gain = 0.5 }) {
+  const ctx = ac();
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
 
   const filter = ctx.createBiquadFilter();
-  filter.type = options.type || 'bandpass';
-  filter.frequency.value = options.freq || 1200;
-  filter.Q.value = options.q || 0.8;
+  filter.type = type;
+  filter.frequency.value = freq;
+  filter.Q.value = q;
 
-  const volume = ctx.createGain();
-  const peak = Math.max(0.0001, options.gain ?? 0.35);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
-  volume.gain.setValueAtTime(0.0001, time);
-  volume.gain.exponentialRampToValueAtTime(peak, time + 0.003);
-  volume.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-
-  source.connect(filter).connect(volume).connect(masterGain);
-  source.start(time, Math.random() * 0.15);
-  source.stop(time + duration);
+  src.connect(filter).connect(g).connect(masterGain);
+  src.start(t, Math.random() * 0.3);
+  src.stop(t + dur);
 }
 
-function tone(time, duration, options = {}) {
-  const ctx = audio();
-  if (!ctx) return;
+function tone(t, dur, { freq = 100, endFreq = 40, gain = 0.5, type = 'sine' }) {
+  const ctx = ac();
+  const osc = ctx.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
 
-  const oscillator = ctx.createOscillator();
-  oscillator.type = options.type || 'sine';
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
-  oscillator.frequency.setValueAtTime(options.freq || 100, time);
-  oscillator.frequency.exponentialRampToValueAtTime(
-    Math.max(1, options.endFreq || 35),
-    time + duration
-  );
-
-  const volume = ctx.createGain();
-  volume.gain.setValueAtTime(options.gain ?? 0.25, time);
-  volume.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-
-  oscillator.connect(volume).connect(masterGain);
-  oscillator.start(time);
-  oscillator.stop(time + duration);
-}
-
-function filteredShot({
-  transient = 1800,
-  body = 110,
-  tail = 65,
-  intensity = 1,
-  duration = 0.2
-} = {}) {
-  const ctx = audio();
-  if (!ctx) return;
-
-  const t = ctx.currentTime;
-
-  // Estalo inicial
-  noise(t, 0.045, {
-    type: 'highpass',
-    freq: transient,
-    gain: 0.34 * intensity
-  });
-
-  // Corpo grave
-  tone(t, duration, {
-    freq: body,
-    endFreq: tail,
-    gain: 0.55 * intensity
-  });
-
-  // Pressão sonora curta
-  noise(t + 0.004, 0.11, {
-    type: 'lowpass',
-    freq: 520,
-    gain: 0.38 * intensity
-  });
-
-  // Cauda sonora
-  noise(t + 0.025, duration + 0.12, {
-    type: 'bandpass',
-    freq: 850,
-    q: 0.45,
-    gain: 0.12 * intensity
-  });
+  osc.connect(g).connect(masterGain);
+  osc.start(t);
+  osc.stop(t + dur);
 }
 
 function pistolSound() {
-  filteredShot({
-    transient: 2200,
-    body: 145,
-    tail: 48,
-    intensity: 0.85,
-    duration: 0.14
-  });
+  const t = now();
+  noise(t, 0.12, { type: 'bandpass', freq: 2200, q: 1.2, gain: 0.6 });
+  tone(t, 0.1, { freq: 300, endFreq: 120, gain: 0.25 });
 }
 
 function rifleSound() {
-  filteredShot({
-    transient: 2600,
-    body: 125,
-    tail: 38,
-    intensity: 1,
-    duration: 0.19
-  });
+  const t = now();
+  noise(t, 0.09, { type: 'highpass', freq: 1500, q: 0.7, gain: 0.7 });
+  tone(t, 0.18, { freq: 180, endFreq: 60, gain: 0.4 });
 }
 
 function shotgunSound() {
-  filteredShot({
-    transient: 1250,
-    body: 95,
-    tail: 27,
-    intensity: 1.35,
-    duration: 0.34
-  });
+  const t = now();
+  noise(t, 0.4, { type: 'lowpass', freq: 900, q: 0.7, gain: 0.9 });
+  tone(t, 0.45, { freq: 120, endFreq: 35, gain: 0.7 });
+  noise(t + 0.35, 0.05, { type: 'highpass', freq: 3000, q: 0.5, gain: 0.3 });
 }
 
 function emptySound() {
-  const ctx = audio();
-  if (!ctx) return;
-
-  noise(ctx.currentTime, 0.035, {
-    type: 'highpass',
-    freq: 2800,
-    gain: 0.16
-  });
+  noise(now(), 0.03, { type: 'highpass', freq: 3000, q: 0.5, gain: 0.25 });
 }
 
 function hitSound() {
-  const ctx = audio();
-  if (!ctx) return;
-
-  tone(ctx.currentTime, 0.1, {
-    freq: 720,
-    endFreq: 390,
-    gain: 0.16,
-    type: 'triangle'
-  });
+  tone(now(), 0.12, { freq: 900, endFreq: 600, gain: 0.2, type: 'triangle' });
 }
 
 function glassSound() {
-  const ctx = audio();
-  if (!ctx) return;
-
-  const t = ctx.currentTime;
-
-  noise(t, 0.42, {
-    type: 'highpass',
-    freq: 3200,
-    gain: 0.23
-  });
-
-  tone(t, 0.18, {
-    freq: 1900,
-    endFreq: 1200,
-    gain: 0.07,
-    type: 'triangle'
-  });
+  const t = now();
+  noise(t, 0.5, { type: 'highpass', freq: 4000, q: 0.5, gain: 0.35 });
+  tone(t, 0.15, { freq: 2400, endFreq: 1800, gain: 0.08, type: 'triangle' });
 }
 
 function grenadeThrowSound() {
-  const ctx = audio();
-  if (!ctx) return;
-
-  tone(ctx.currentTime, 0.18, {
-    freq: 380,
-    endFreq: 130,
-    gain: 0.13,
-    type: 'triangle'
-  });
+  tone(now(), 0.18, { freq: 500, endFreq: 220, gain: 0.15, type: 'triangle' });
 }
 
 function grenadeBlastSound() {
-  filteredShot({
-    transient: 650,
-    body: 75,
-    tail: 22,
-    intensity: 1.8,
-    duration: 0.75
-  });
-
-  const ctx = audio();
-  if (!ctx) return;
-
-  noise(ctx.currentTime, 0.75, {
-    type: 'lowpass',
-    freq: 360,
-    gain: 0.55
-  });
+  const t = now();
+  noise(t, 0.9, { type: 'lowpass', freq: 500, q: 0.7, gain: 1.0 });
+  tone(t, 0.8, { freq: 90, endFreq: 28, gain: 0.9 });
 }
 
 const PRESETS = [
-  {
-    name: 'PISTOLA',
-    damage: 40,
-    auto: false,
-    fireRate: 0.3,
-    pellets: 1,
-    spread: 0,
-    range: 60,
-    mag: 12,
-    reload: 1,
-    recoil: 0.1,
-    pull: 0.03,
-    barrel: 0.45,
-    body: 0x2f3338,
-    sound: pistolSound
-  },
-  {
-    name: 'RIFLE',
-    damage: 25,
-    auto: true,
-    fireRate: 0.1,
-    pellets: 1,
-    spread: 0.012,
-    range: 100,
-    mag: 30,
-    reload: 1.8,
-    recoil: 0.05,
-    pull: 0.02,
-    barrel: 0.8,
-    body: 0x3d4a2f,
-    sound: rifleSound
-  },
-  {
-    name: 'ESPINGARDA',
-    damage: 22,
-    auto: false,
-    fireRate: 0.75,
-    pellets: 6,
-    spread: 0.08,
-    range: 30,
-    mag: 6,
-    reload: 1.6,
-    recoil: 0.2,
-    pull: 0.06,
-    barrel: 0.65,
-    body: 0x6b4a2e,
-    sound: shotgunSound
-  },
-  {
-    name: 'GRANADA',
-    damage: 80,
-    radius: 6,
-    throwable: true,
-    auto: false,
-    fireRate: 1,
-    pellets: 1,
-    spread: 0,
-    range: 20,
-    mag: 3,
-    reload: 3,
-    recoil: 0,
-    pull: 0,
-    barrel: 0.2,
-    body: 0x4f5b3a,
-    fuse: 1.4,
-    speed: 16,
-    sound: grenadeThrowSound
-  }
+  { name: 'PISTOLA', damage: 40, auto: false, fireRate: 0.3, pellets: 1, spread: 0, range: 60,
+    mag: 12, reload: 1.0, recoil: 0.10, pull: 0.03, barrel: 0.45, body: 0x2f3338,
+    sound: pistolSound },
+  { name: 'RIFLE', damage: 25, auto: true, fireRate: 0.1, pellets: 1, spread: 0.012, range: 100,
+    mag: 30, reload: 1.8, recoil: 0.05, pull: 0.02, barrel: 0.8, body: 0x3d4a2f,
+    sound: rifleSound },
+  { name: 'ESPINGARDA', damage: 22, auto: false, fireRate: 0.75, pellets: 6, spread: 0.08, range: 30,
+    mag: 6, reload: 1.6, recoil: 0.2, pull: 0.06, barrel: 0.65, body: 0x6b4a2e,
+    sound: shotgunSound },
+  { name: 'GRANADA', damage: 80, radius: 6, throwable: true, auto: false, fireRate: 1.0,
+    pellets: 1, spread: 0, range: 20, mag: 3, reload: 3, recoil: 0, pull: 0, barrel: 0.2,
+    body: 0x4f5b3a, fuse: 1.4, speed: 16, sound: grenadeThrowSound }
 ];
 
+// Cores de rastro e partículas
 const BEAM_CORE = 0xfff6c8;
 
 export class Weapon {
@@ -314,91 +134,74 @@ export class Weapon {
     this.THREE = THREE;
     this.camera = camera;
     this.scene = scene;
-    this.targets = targets || [];
-    this.windows = windows || [];
+    this.targets = targets;
+    this.windows = windows;
     this.enemies = enemies;
-
     this.raycaster = new THREE.Raycaster();
     this.center = new THREE.Vector2(0, 0);
-
     this.cooldown = 0;
     this.hits = 0;
     this.effects = [];
-    this.particles = [];
-    this.grenades = [];
-
     this.kick = 0;
     this.pull = 0;
     this.flashT = 0;
     this.trigger = false;
-
+    this.lastLabel = '';
+    this.grenades = [];
+    this.grenadeGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+    this.grenadeMat = new THREE.MeshLambertMaterial({ color: 0x4f5b3a });
+    this.onExplode = null;
     this.bobT = 0;
     this.moveAmt = 0;
     this.swapT = 0;
     this.throwT = 0;
     this.lastCam = null;
 
-    this.lastLabel = '';
-    this.onExplode = null;
-
-    this.state = PRESETS.map(p => ({
-      ammo: p.mag,
-      reloadT: 0
-    }));
-
+    this.state = PRESETS.map(p => ({ ammo: p.mag, reloadT: 0 }));
     this.ammo = 0;
     this.reloadT = 0;
 
+    // Partículas (cacos de vidro e faíscas): uma lista, geometria e materiais compartilhados
+    this.particles = [];
     this.particleGeo = new THREE.BoxGeometry(0.1, 0.1, 0.02);
     this.particleMats = new Map();
 
+    // Modelo do personagem na frente da câmera
     this.gunBox = new THREE.BoxGeometry(1, 1, 1);
     this.gunMats = new Map();
-
-    this.grenadeGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
-    this.grenadeMat = new THREE.MeshLambertMaterial({
-      color: 0x4f5b3a
-    });
-
     this.flashMat = new THREE.MeshBasicMaterial({
       color: 0xffe9a0,
       transparent: true,
       opacity: 0.95,
       depthTest: false
     });
-
     this.model = new THREE.Group();
     this.model.visible = false;
     scene.add(this.model);
 
     this.buildLabel();
-
-    document.querySelectorAll('.slot').forEach((element, index) => {
-      element.addEventListener('click', () => this.select(index));
+    document.querySelectorAll('.slot').forEach((el, i) => {
+      el.addEventListener('click', () => this.select(i));
     });
-
     this.select(0);
 
-    // O main.js controla o gatilho.
-    // Aqui ficam somente teclado, troca e recarga.
-    window.addEventListener('keydown', event => {
-      if (event.repeat) return;
-
-      const number = Number(event.key);
-
-      if (number >= 1 && number <= PRESETS.length) {
-        this.select(number - 1);
-      }
-
-      if (event.key.toLowerCase() === 'r') {
-        this.startReload();
-      }
+    window.addEventListener('keydown', (e) => {
+      const n = Number(e.key);
+      if (n >= 1 && n <= PRESETS.length) this.select(n - 1);
+      if (e.key === 'r' || e.key === 'R') this.startReload();
     });
 
-    window.addEventListener('blur', () => {
-      this.trigger = false;
+    // Disparo automático só enquanto o botão ATIRAR (ou o mouse no PC) estiver pressionado.
+    // Toque na tela para olhar não dispara.
+    const fireBtn = document.querySelector('#fire');
+    fireBtn?.addEventListener('pointerdown', () => { this.trigger = true; });
+    window.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button === 0) this.trigger = true;
     });
-
+    const release = () => { this.trigger = false; };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', release);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.trigger = false;
     });
@@ -406,92 +209,65 @@ export class Weapon {
 
   buildLabel() {
     let label = document.querySelector('#weapon');
-
     if (!label) {
       label = document.createElement('div');
-      label.id = 'weapon';
       label.style.cssText =
-        'position:fixed;top:46px;right:14px;padding:4px 10px;' +
-        'border-radius:6px;background:rgba(0,0,0,.35);' +
-        'color:#fff;font:600 13px system-ui,sans-serif;' +
+        'position:fixed;top:46px;right:14px;padding:4px 10px;border-radius:6px;' +
+        'background:rgba(0,0,0,.35);color:#fff;font:600 13px system-ui,sans-serif;' +
         'letter-spacing:1px;z-index:5;';
-
       document.body.appendChild(label);
     }
-
     label.style.pointerEvents = 'auto';
     label.style.cursor = 'pointer';
-
     label.addEventListener('click', () => {
       this.select((this.index + 1) % PRESETS.length);
     });
-
     this.label = label;
   }
 
   updateLabel() {
-    if (!this.preset || !this.label) return;
-
-    const ammoText = this.reloadT > 0
-      ? 'RECARREGANDO'
-      : `${this.ammo}/${this.preset.mag}`;
-
-    const text = `${this.preset.name} ${ammoText} (${this.index + 1})`;
-
-    if (text === this.lastLabel) return;
-
-    this.lastLabel = text;
-    this.label.textContent = text;
-
-    const ammoElement = document.querySelector('#ammo');
-    if (ammoElement) ammoElement.textContent = ammoText;
-
-    document.querySelectorAll('.slot').forEach((element, index) => {
-      element.classList.toggle('on', index === this.index);
-    });
+    const p = this.preset;
+    const ammoText = this.reloadT > 0 ? 'RECARREGANDO' : `${this.ammo}/${p.mag}`;
+    const text = `${p.name} ${ammoText} (${this.index + 1})`;
+    if (text !== this.lastLabel) {
+      this.label.textContent = text;
+      this.lastLabel = text;
+      const ammoEl = document.querySelector('#ammo');
+      if (ammoEl) ammoEl.textContent = ammoText;
+      document.querySelectorAll('.slot').forEach((el, i) => {
+        el.classList.toggle('on', i === this.index);
+      });
+    }
   }
 
   gunMat(color) {
     if (!this.gunMats.has(color)) {
-      this.gunMats.set(
-        color,
-        new this.THREE.MeshLambertMaterial({
-          color,
-          depthTest: false
-        })
-      );
+      this.gunMats.set(color, new this.THREE.MeshLambertMaterial({ color, depthTest: false }));
     }
-
     return this.gunMats.get(color);
   }
 
   gunPart(color, x, y, z, sx, sy, sz) {
-    const mesh = new this.THREE.Mesh(
-      this.gunBox,
-      this.gunMat(color)
-    );
-
-    mesh.position.set(x, y, z);
-    mesh.scale.set(sx, sy, sz);
-    mesh.renderOrder = 999;
-
-    this.model.add(mesh);
-    return mesh;
+    const m = new this.THREE.Mesh(this.gunBox, this.gunMat(color));
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.renderOrder = 999;
+    this.model.add(m);
+    return m;
   }
 
-  buildModel(preset) {
+  buildModel(p) {
     while (this.model.children.length) {
       this.model.remove(this.model.children[0]);
     }
 
-    if (preset.throwable) {
+    // Granada: mão segurando a granada, sem arma
+    if (p.throwable) {
       this.gunPart(0xd9a77e, 0.2, -0.25, -0.3, 0.14, 0.14, 0.14);
       this.gunPart(0x4f5b3a, 0.2, -0.2, -0.36, 0.2, 0.2, 0.2);
-
       this.muzzle = new this.THREE.Object3D();
       this.muzzle.position.set(0, 0.02, -0.4);
       this.model.add(this.muzzle);
-
       this.flash = new this.THREE.Group();
       this.flash.visible = false;
       this.muzzle.add(this.flash);
@@ -502,73 +278,61 @@ export class Weapon {
     const skin = 0xd9a77e;
     const grip = 0x1b1d20;
 
-    this.gunPart(preset.body, 0, 0, -0.2, 0.12, 0.14, 0.5);
-    this.gunPart(0x1f2226, 0, 0.02, -0.45 - preset.barrel / 2, 0.06, 0.06, preset.barrel);
+    // Arma: corpo, cano, empunhadura, mira
+    this.gunPart(p.body, 0, 0, -0.2, 0.12, 0.14, 0.5);
+    this.gunPart(0x1f2226, 0, 0.02, -0.45 - p.barrel / 2, 0.06, 0.06, p.barrel);
     this.gunPart(grip, 0, -0.14, 0.02, 0.08, 0.16, 0.1);
     this.gunPart(0xdddddd, 0, 0.1, -0.35, 0.03, 0.03, 0.05);
 
+    // Corpo: braço direito segurando a empunhadura e braço esquerdo sob o cano
     this.gunPart(sleeve, 0.2, -0.26, 0.22, 0.13, 0.13, 0.45).rotation.y = -0.25;
     this.gunPart(skin, 0.05, -0.17, 0.02, 0.09, 0.09, 0.1);
     this.gunPart(sleeve, -0.22, -0.3, -0.12, 0.13, 0.13, 0.45).rotation.y = 0.3;
-    this.gunPart(skin, -0.1, -0.12, -0.42 - preset.barrel * 0.3, 0.1, 0.1, 0.12);
+    this.gunPart(skin, -0.1, -0.12, -0.42 - p.barrel * 0.3, 0.1, 0.1, 0.12);
 
+    // Ponta do cano: origem dos tiros e lugar do flash
     this.muzzle = new this.THREE.Object3D();
-    this.muzzle.position.set(0, 0.02, -(0.45 + preset.barrel));
+    this.muzzle.position.set(0, 0.02, -(0.45 + p.barrel));
     this.model.add(this.muzzle);
 
+    // Flash em estrela: duas barras cruzadas e um núcleo
     this.flash = new this.THREE.Group();
-
     const a = new this.THREE.Mesh(this.gunBox, this.flashMat);
-    const b = new this.THREE.Mesh(this.gunBox, this.flashMat);
-    const c = new this.THREE.Mesh(this.gunBox, this.flashMat);
-
     a.scale.set(0.5, 0.08, 0.08);
+    const b = new this.THREE.Mesh(this.gunBox, this.flashMat);
     b.scale.set(0.08, 0.5, 0.08);
+    const c = new this.THREE.Mesh(this.gunBox, this.flashMat);
     c.scale.set(0.22, 0.22, 0.08);
-
     this.flash.add(a, b, c);
     this.flash.position.set(0, 0, -0.06);
     this.flash.visible = false;
     this.muzzle.add(this.flash);
   }
 
-  select(index) {
-    if (!Number.isInteger(index) || index < 0 || index >= PRESETS.length) return;
-
+  select(i) {
     if (this.preset) {
-      this.state[this.index] = {
-        ammo: this.ammo,
-        reloadT: this.reloadT
-      };
+      this.state[this.index] = { ammo: this.ammo, reloadT: this.reloadT };
     }
-
-    this.trigger = false;
-    this.index = index;
-    this.preset = PRESETS[index];
-
-    this.ammo = this.state[index].ammo;
-    this.reloadT = this.state[index].reloadT;
-
+    this.index = i;
+    this.preset = PRESETS[i];
+    this.ammo = this.state[i].ammo;
+    this.reloadT = this.state[i].reloadT;
     this.buildModel(this.preset);
-
     this.swapT = 0.25;
     this.cooldown = 0;
     this.updateLabel();
   }
 
   startReload() {
-    if (!this.preset) return;
-    if (this.reloadT > 0 || this.ammo >= this.preset.mag) return;
-
-    this.trigger = false;
-    this.reloadT = this.preset.reload;
+    const p = this.preset;
+    if (this.reloadT > 0 || this.ammo === p.mag) return;
+    this.reloadT = p.reload;
     this.updateLabel();
   }
 
   fire() {
-    if (!this.preset || this.cooldown > 0 || this.reloadT > 0) return false;
-
-    const preset = this.preset;
+    if (this.cooldown > 0 || this.reloadT > 0) return false;
+    const p = this.preset;
 
     if (this.ammo <= 0) {
       emptySound();
@@ -577,375 +341,264 @@ export class Weapon {
     }
 
     this.ammo--;
-    this.cooldown = preset.fireRate;
-    this.kick = preset.recoil;
-    this.pull = preset.pull;
-
+    this.cooldown = p.fireRate;
+    this.kick = p.recoil;
+    this.pull = p.pull;
     this.flash.visible = true;
     this.flash.rotation.z = Math.random() * Math.PI;
-    this.flashT = 0.055;
+    this.flashT = 0.05;
+    p.sound();
 
-    preset.sound();
+    if (this.ammo === 0) this.startReload();
+    this.updateLabel();
 
-    if (preset.throwable) {
+    // Granada: arremessa e não atira com raio
+    if (p.throwable) {
       this.throwGrenade();
       this.updateLabel();
-      return true;
+      return false;
     }
 
     this.raycaster.setFromCamera(this.center, this.camera);
-
-    const direction = this.raycaster.ray.direction.clone();
+    const baseDir = this.raycaster.ray.direction.clone();
     const origin = this.camera.position.clone();
-
     this.model.updateMatrixWorld(true);
-
-    const muzzle = this.muzzle.getWorldPosition(
-      new this.THREE.Vector3()
-    );
+    const muzzle = this.muzzle.getWorldPosition(new this.THREE.Vector3());
 
     let hitTarget = false;
-
-    for (let i = 0; i < preset.pellets; i++) {
-      const shotDirection = direction.clone();
-
-      if (preset.spread) {
-        shotDirection.x += (Math.random() - 0.5) * 2 * preset.spread;
-        shotDirection.y += (Math.random() - 0.5) * 2 * preset.spread;
-        shotDirection.normalize();
+    for (let i = 0; i < p.pellets; i++) {
+      const dir = baseDir.clone();
+      if (p.spread) {
+        dir.x += (Math.random() - 0.5) * 2 * p.spread;
+        dir.y += (Math.random() - 0.5) * 2 * p.spread;
+        dir.normalize();
       }
-
-      if (this.shootRay(origin, shotDirection, muzzle, preset)) {
-        hitTarget = true;
-      }
+      if (this.shootRay(origin, dir, muzzle, p)) hitTarget = true;
     }
-
-    if (this.ammo === 0) this.startReload();
-
-    this.updateLabel();
     return hitTarget;
   }
 
   throwGrenade() {
     this.throwT = 0.3;
-
     const THREE = this.THREE;
-    const preset = this.preset;
-
-    const direction = new THREE.Vector3();
-    this.camera.getWorldDirection(direction);
-
-    const start = this.camera.position.clone().add(
-      direction.clone().multiplyScalar(0.6)
-    );
-
-    const velocity = direction.multiplyScalar(preset.speed).add(
-      new THREE.Vector3(0, 4, 0)
-    );
-
+    const p = this.preset;
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    const start = this.camera.position.clone().add(dir.clone().multiplyScalar(0.6));
+    const vel = dir.multiplyScalar(p.speed).add(new THREE.Vector3(0, 4, 0));
     const mesh = new THREE.Mesh(this.grenadeGeo, this.grenadeMat);
     mesh.position.copy(start);
     this.scene.add(mesh);
-
-    this.grenades.push({
-      mesh,
-      vel: velocity,
-      fuse: preset.fuse,
-      radius: preset.radius,
-      damage: preset.damage
-    });
+    this.grenades.push({ mesh, vel, fuse: p.fuse, radius: p.radius, damage: p.damage });
   }
 
-  explodeAt(position, radius, damage) {
+  // Explosão: efeito visual e aviso para a cena (prédios e inimigos)
+  explodeAt(pos, radius, damage) {
     grenadeBlastSound();
-
-    this.spawnParticles(position, 0xff8a2a, 30, 8, 0.6);
-    this.spawnParticles(position, 0x9a9a9a, 16, 5, 1);
-
-    if (this.onExplode) {
-      this.onExplode(position.x, position.z, radius, damage);
-    }
+    this.spawnParticles(pos, 0xff8a2a, 30, 8, 0.6);
+    this.spawnParticles(pos, 0x9a9a9a, 16, 5, 1.0);
+    if (this.onExplode) this.onExplode(pos.x, pos.z, radius, damage);
   }
 
-  wallDistance(origin, direction, range) {
-    const colliders = this.enemies?.colliders || [];
+  // Distância até a primeira parede sólida (janelas e vidros não contam)
+  wallDistance(o, d, range) {
+    const cols = this.enemies ? this.enemies.colliders : [];
     let best = range;
 
-    for (const collider of colliders) {
-      if (collider.glass) continue;
+    for (const c of cols) {
+      if (c.glass) continue;
+      let t0 = 0;
+      let t1 = range;
 
-      let near = 0;
-      let far = range;
-
-      if (Math.abs(direction.x) < 1e-9) {
-        if (origin.x < collider.minX || origin.x > collider.maxX) continue;
+      if (Math.abs(d.x) < 1e-9) {
+        if (o.x < c.minX || o.x > c.maxX) continue;
       } else {
-        let a = (collider.minX - origin.x) / direction.x;
-        let b = (collider.maxX - origin.x) / direction.x;
+        let a = (c.minX - o.x) / d.x;
+        let b = (c.maxX - o.x) / d.x;
         if (a > b) [a, b] = [b, a];
-
-        near = Math.max(near, a);
-        far = Math.min(far, b);
-        if (near > far) continue;
+        t0 = Math.max(t0, a);
+        t1 = Math.min(t1, b);
+        if (t0 > t1) continue;
       }
 
-      if (Math.abs(direction.z) < 1e-9) {
-        if (origin.z < collider.minZ || origin.z > collider.maxZ) continue;
+      if (Math.abs(d.z) < 1e-9) {
+        if (o.z < c.minZ || o.z > c.maxZ) continue;
       } else {
-        let a = (collider.minZ - origin.z) / direction.z;
-        let b = (collider.maxZ - origin.z) / direction.z;
+        let a = (c.minZ - o.z) / d.z;
+        let b = (c.maxZ - o.z) / d.z;
         if (a > b) [a, b] = [b, a];
-
-        near = Math.max(near, a);
-        far = Math.min(far, b);
-        if (near > far) continue;
+        t0 = Math.max(t0, a);
+        t1 = Math.min(t1, b);
+        if (t0 > t1) continue;
       }
 
-      if (near < best && far >= 0) best = Math.max(0, near);
+      if (t0 < best) best = t0;
     }
-
     return best;
   }
 
-  shootRay(origin, direction, muzzle, preset) {
-    this.raycaster.set(origin, direction);
-    this.raycaster.far = preset.range;
+  // Um raio: bate na parede (rastro para), numa janela (quebra), num alvo ou num inimigo
+  shootRay(origin, dir, muzzle, p) {
+    this.raycaster.set(origin, dir);
+    this.raycaster.far = p.range;
 
-    const wallT = this.wallDistance(origin, direction, preset.range);
+    const wallT = this.wallDistance(origin, dir, p.range);
 
-    const visibleTargets = this.targets.filter(target => target.visible);
+    const visibleTargets = this.targets.filter(t => t.visible);
+    const visibleGlass = this.windows.filter(w => w.mesh.visible).map(w => w.mesh);
+    const hitboxes = this.enemies ? this.enemies.hitboxes : [];
 
-    const visibleGlass = this.windows
-      .filter(windowItem => windowItem.mesh?.visible)
-      .map(windowItem => windowItem.mesh);
-
-    const hitboxes = this.enemies?.hitboxes || [];
-
-    const objects = [
-      ...visibleTargets,
-      ...visibleGlass,
-      ...hitboxes
-    ];
-
-    const hits = this.raycaster.intersectObjects(objects, false);
-
-    const hit = hits.length && hits[0].distance < wallT
-      ? hits[0]
-      : null;
+    const hits = this.raycaster.intersectObjects(
+      [...visibleTargets, ...visibleGlass, ...hitboxes],
+      false
+    );
+    const hit = hits.length && hits[0].distance < wallT ? hits[0] : null;
 
     const end = hit
       ? hit.point.clone()
-      : origin.clone().add(direction.clone().multiplyScalar(wallT));
+      : origin.clone().add(dir.clone().multiplyScalar(wallT));
 
-    this.drawBeam(muzzle, end, preset.pellets > 1 ? 0.03 : 0.06);
+    this.drawBeam(muzzle, end, p.pellets > 1 ? 0.03 : 0.06);
 
     if (!hit) {
-      if (wallT < preset.range) {
-        this.spawnParticles(end, 0xd9d9d9, 4, 1.5, 0.25);
-      }
+      // Bateu na parede: faísca pequena no ponto de impacto
+      if (wallT < p.range) this.spawnParticles(end, 0xd9d9d9, 4, 1.5, 0.25);
       return false;
     }
 
-    const windowItem = this.windows.find(item => item.mesh === hit.object);
+    if (hit.object.userData.enemy) {
+      this.enemies.applyHit(hit.object, p.damage);
+      this.spawnParticles(hit.point, 0xff4a3a, 8, 3, 0.4);
+      hitSound();
+      return false;
+    }
 
-    if (windowItem) {
-      windowItem.break();
-      this.spawnShards(hit.point);
+    const win = this.windows.find(w => w.mesh === hit.object);
+    if (win) {
+      win.break();
+      this.spawnParticles(hit.point, 0xcfeef7, 8, 3, 0.8);
       glassSound();
       return false;
     }
 
-    if (this.targets.includes(hit.object)) {
-      hit.object.visible = false;
-      this.hits++;
-      this.spawnParticles(hit.point, 0xffdd00, 8, 3, 0.4);
-      hitSound();
-      return true;
-    }
-
-    const data = hit.object.userData || {};
-
-    if (data.enemy || data.zombie) {
-      if (this.enemies?.applyHit) {
-        this.enemies.applyHit(hit.object, preset.damage);
-      }
-
-      this.hits++;
-      this.spawnParticles(hit.point, 0xffdd00, 8, 3, 0.4);
-      hitSound();
-      return true;
-    }
-
-    return false;
+    hit.object.visible = false;
+    this.hits++;
+    this.spawnParticles(hit.point, 0xffdd00, 8, 3, 0.4);
+    hitSound();
+    return true;
   }
 
+  // Rastro com núcleo brilhante e halo que some aos poucos
   drawBeam(from, to, radius, color = 0xffdd00) {
     const THREE = this.THREE;
-    const length = from.distanceTo(to);
+    const len = from.distanceTo(to);
+    if (len < 0.01) return;
 
-    if (length < 0.01) return;
-
-    const direction = to.clone().sub(from).normalize();
+    const dir = to.clone().sub(from).normalize();
     const group = new THREE.Group();
-
     group.position.copy(from).add(to).multiplyScalar(0.5);
-    group.quaternion.setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      direction
-    );
+    group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
 
     const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.5, radius * 0.5, length, 6),
-      new THREE.MeshBasicMaterial({
-        color: BEAM_CORE,
-        transparent: true,
-        opacity: 1,
-        depthTest: false
-      })
+      new THREE.CylinderGeometry(radius * 0.5, radius * 0.5, len, 6),
+      new THREE.MeshBasicMaterial({ color: BEAM_CORE, transparent: true, opacity: 1, depthTest: false })
     );
-
     const glow = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 2.2, radius * 2.2, length, 6),
-      new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 0.45,
-        depthTest: false,
-        depthWrite: false
-      })
+      new THREE.CylinderGeometry(radius * 2.2, radius * 2.2, len, 6),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false })
     );
 
     group.add(glow, core);
     group.renderOrder = 998;
     this.scene.add(group);
-
-    this.effects.push({
-      group,
-      core,
-      glow,
-      life: 0.22,
-      max: 0.22
-    });
+    this.effects.push({ group, core, glow, life: 0.22, max: 0.22 });
   }
 
   particleMat(color) {
     if (!this.particleMats.has(color)) {
-      this.particleMats.set(
+      this.particleMats.set(color, new this.THREE.MeshBasicMaterial({
         color,
-        new this.THREE.MeshBasicMaterial({
-          color,
-          transparent: true,
-          opacity: 0.9
-        })
-      );
+        transparent: true,
+        opacity: 0.9
+      }));
     }
-
     return this.particleMats.get(color);
   }
 
-  spawnParticles(position, color, count, speed, life) {
-    const material = this.particleMat(color);
-
+  // Cacos e faíscas: pedaços que voam, caem e somem
+  spawnParticles(point, color, count, speed, life) {
+    const mat = this.particleMat(color);
     for (let i = 0; i < count; i++) {
-      const mesh = new this.THREE.Mesh(this.particleGeo, material);
-
-      mesh.position.copy(position);
-      mesh.rotation.set(
-        Math.random() * 3,
-        Math.random() * 3,
-        0
-      );
-
+      const mesh = new this.THREE.Mesh(this.particleGeo, mat);
+      mesh.position.copy(point);
+      mesh.rotation.set(Math.random() * 3, Math.random() * 3, 0);
       this.scene.add(mesh);
 
-      const velocity = new this.THREE.Vector3(
+      const vel = new this.THREE.Vector3(
         (Math.random() - 0.5) * speed,
         Math.random() * speed * 0.6,
         (Math.random() - 0.5) * speed
       );
-
-      this.particles.push({
-        mesh,
-        vel: velocity,
-        life,
-        max: life
-      });
+      this.particles.push({ mesh, vel, life, max: life });
+    }
+    // Limite de partículas: as mais antigas somem primeiro
+    while (this.particles.length > 80) {
+      const old = this.particles.shift();
+      this.scene.remove(old.mesh);
     }
   }
 
-  spawnShards(position) {
-    this.spawnParticles(position, 0xcfeef7, 8, 3, 0.8);
+  spawnShards(point) {
+    this.spawnParticles(point, 0xcfeef7, 8, 3, 0.8);
   }
 
   updateModel() {
     this.model.visible = true;
     this.camera.updateMatrixWorld();
 
-    const preset = this.preset;
-
-    const reloadProgress = this.reloadT > 0
-      ? 1 - this.reloadT / preset.reload
-      : 0;
-
-    const dip = Math.sin(reloadProgress * Math.PI) * 0.18;
+    // Balanço ao andar, descida ao recarregar e ao trocar, e arremesso da granada
+    const p = this.preset;
+    const reloadProg = this.reloadT > 0 ? 1 - this.reloadT / p.reload : 0;
+    const dip = Math.sin(reloadProg * Math.PI) * 0.18;
     const swapDip = (this.swapT / 0.25) * 0.25;
-
     const bobX = Math.sin(this.bobT) * 0.012 * this.moveAmt;
     const bobY = Math.abs(Math.cos(this.bobT)) * 0.012 * this.moveAmt;
 
-    const position = new this.THREE.Vector3(
+    const base = new this.THREE.Vector3(
       0.28 + bobX,
       -0.26 - bobY - dip - swapDip,
       -0.5 + this.pull
     );
+    base.applyMatrix4(this.camera.matrixWorld);
+    this.model.position.copy(base);
 
-    position.applyMatrix4(this.camera.matrixWorld);
-    this.model.position.copy(position);
-
-    const throwSwing = this.throwT > 0
-      ? Math.sin((this.throwT / 0.3) * Math.PI) * 0.6
-      : 0;
-
-    const kickRotation = new this.THREE.Quaternion().setFromEuler(
+    const throwSwing = this.throwT > 0 ? Math.sin((this.throwT / 0.3) * Math.PI) * 0.6 : 0;
+    const kickQ = new this.THREE.Quaternion().setFromEuler(
       new this.THREE.Euler(this.kick - throwSwing, 0, 0)
     );
-
-    this.model.quaternion
-      .copy(this.camera.quaternion)
-      .multiply(kickRotation);
-
+    this.model.quaternion.copy(this.camera.quaternion).multiply(kickQ);
     this.model.updateMatrixWorld(true);
   }
 
   update(dt) {
-    if (!Number.isFinite(dt) || dt < 0) return;
-    if (!this.preset) return;
-
     this.cooldown = Math.max(0, this.cooldown - dt);
 
+    // Movimento do personagem: ativa o balanço da arma
     if (this.lastCam) {
-      const speed = this.camera.position.distanceTo(this.lastCam) /
-        Math.max(dt, 0.0001);
-
+      const speed = this.camera.position.distanceTo(this.lastCam) / Math.max(dt, 1e-4);
       const target = speed > 1.5 ? 1 : 0;
-
       this.moveAmt += (target - this.moveAmt) * Math.min(1, dt * 8);
       this.bobT += dt * 9 * this.moveAmt;
     }
-
     this.lastCam = this.camera.position.clone();
 
     this.swapT = Math.max(0, this.swapT - dt);
     this.throwT = Math.max(0, this.throwT - dt);
 
-    // Somente armas automáticas disparam continuamente.
-    if (this.trigger && this.preset.auto) {
-      this.fire();
-    }
+    if (this.trigger && this.preset.auto) this.fire();
 
     if (this.reloadT > 0) {
       this.reloadT -= dt;
-
       if (this.reloadT <= 0) {
         this.reloadT = 0;
         this.ammo = this.preset.mag;
@@ -961,64 +614,52 @@ export class Weapon {
     this.updateModel();
     this.updateLabel();
 
+    // Rastros: o halo some mais rápido que o núcleo
     for (let i = this.effects.length - 1; i >= 0; i--) {
-      const effect = this.effects[i];
+      const e = this.effects[i];
+      e.life -= dt;
+      const k = Math.max(0, e.life / e.max);
+      e.core.material.opacity = k;
+      e.glow.material.opacity = 0.45 * k;
 
-      effect.life -= dt;
-      const alpha = Math.max(0, effect.life / effect.max);
-
-      effect.core.material.opacity = alpha;
-      effect.glow.material.opacity = 0.45 * alpha;
-
-      if (effect.life <= 0) {
-        this.scene.remove(effect.group);
-
-        effect.group.children.forEach(mesh => {
-          mesh.geometry.dispose();
-          mesh.material.dispose();
-        });
-
+      if (e.life <= 0) {
+        this.scene.remove(e.group);
+        e.group.children.forEach(m => m.geometry.dispose());
+        e.core.material.dispose();
+        e.glow.material.dispose();
         this.effects.splice(i, 1);
       }
     }
 
+    // Granadas: caem, quicam e explodem quando o pavio acaba
     for (let i = this.grenades.length - 1; i >= 0; i--) {
-      const grenade = this.grenades[i];
-
-      grenade.vel.y -= 18 * dt;
-      grenade.mesh.position.addScaledVector(grenade.vel, dt);
-
-      if (grenade.mesh.position.y < 0.15) {
-        grenade.mesh.position.y = 0.15;
-        grenade.vel.y *= -0.3;
-        grenade.vel.x *= 0.5;
-        grenade.vel.z *= 0.5;
+      const g = this.grenades[i];
+      g.vel.y -= 18 * dt;
+      g.mesh.position.addScaledVector(g.vel, dt);
+      if (g.mesh.position.y < 0.15) {
+        g.mesh.position.y = 0.15;
+        g.vel.y *= -0.3;
+        g.vel.x *= 0.5;
+        g.vel.z *= 0.5;
       }
-
-      grenade.mesh.rotation.x += dt * 8;
-      grenade.fuse -= dt;
-
-      if (grenade.fuse <= 0) {
-        this.explodeAt(
-          grenade.mesh.position.clone(),
-          grenade.radius,
-          grenade.damage
-        );
-
-        this.scene.remove(grenade.mesh);
+      g.mesh.rotation.x += dt * 8;
+      g.fuse -= dt;
+      if (g.fuse <= 0) {
+        this.explodeAt(g.mesh.position, g.radius, g.damage);
+        this.scene.remove(g.mesh);
         this.grenades.splice(i, 1);
       }
     }
 
+    // Partículas caem com gravidade e somem ao tocar o chão ou acabar o tempo
     for (let i = this.particles.length - 1; i >= 0; i--) {
-      const particle = this.particles[i];
+      const s = this.particles[i];
+      s.life -= dt;
+      s.vel.y -= 14 * dt;
+      s.mesh.position.addScaledVector(s.vel, dt);
 
-      particle.life -= dt;
-      particle.vel.y -= 14 * dt;
-      particle.mesh.position.addScaledVector(particle.vel, dt);
-
-      if (particle.life <= 0 || particle.mesh.position.y < 0) {
-        this.scene.remove(particle.mesh);
+      if (s.life <= 0 || s.mesh.position.y < 0) {
+        this.scene.remove(s.mesh);
         this.particles.splice(i, 1);
       }
     }
