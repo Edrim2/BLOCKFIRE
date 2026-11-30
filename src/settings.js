@@ -1,6 +1,8 @@
+// Configurações do jogo: sensibilidade, volume, gráficos e resolução.
+// O botão CONFIG fica abaixo dos status. As opções são salvas no navegador.
 
 const KEY = 'blockfire-settings';
-const DEFAULTS = { sens: 1, volume: 80, quality: 'alto', scale: 100 };
+const DEFAULTS = { sens: 1, volume: 80, quality: 'alto', scale: 100, view: 200 };
 
 export function loadSettings() {
   try {
@@ -108,6 +110,7 @@ export function createSettings({ settings, onChange, onOpen, onClose }) {
   slider('volume', 'Volume', 0, 100, 5, v => `${v}%`);
   select('quality', 'Gráficos', [['baixo', 'Baixo'], ['medio', 'Médio'], ['alto', 'Alto']]);
   select('scale', 'Resolução', [[50, '50%'], [75, '75%'], [100, '100%']]);
+  slider('view', 'Distância de visão', 80, 400, 20, v => `${v} m`);
 
   const close = el(
     'button',
