@@ -466,12 +466,10 @@ export class Weapon {
       return false;
     }
 
-    if (hit.object.userData.enemy) {
-      this.enemies.applyHit(hit.object, p.damage);
-      this.spawnParticles(hit.point, 0xff4a3a, 8, 3, 0.4);
-      hitSound();
-      return false;
-    }
+    if (
+  hit.object.userData.enemy ||
+  hit.object.userData.zombie
+) {
 
     const win = this.windows.find(w => w.mesh === hit.object);
     if (win) {
