@@ -116,12 +116,35 @@ const loot = new Loot(
 );
 
 // Combate compartilhado
+
 const combat = {
   get hitboxes() {
     return mode === 'zumbi'
       ? zombies.hitboxes
       : enemies.hitboxes;
   },
+
+  get colliders() {
+    return world.colliders;
+  },
+
+  applyHit(object, damage) {
+    if (mode === 'zumbi') {
+      zombies.applyHit(object, damage);
+    } else {
+      enemies.applyHit(object, damage);
+    }
+  },
+
+  damageArea(x, z, radius, damage) {
+    if (mode === 'zumbi') {
+      zombies.damageArea(x, z, radius, damage);
+    } else {
+      enemies.damageArea(x, z, radius, damage);
+    }
+  }
+};
+
 
   applyHit(object, damage) {
     if (mode === 'zumbi') {
