@@ -151,6 +151,11 @@ export class Weapon {
     this.grenadeGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
     this.grenadeMat = new THREE.MeshLambertMaterial({ color: 0x4f5b3a });
     this.onExplode = null;
+    this.bobT = 0;
+    this.moveAmt = 0;
+    this.swapT = 0;
+    this.throwT = 0;
+    this.lastCam = null;
 
     this.state = PRESETS.map(p => ({ ammo: p.mag, reloadT: 0 }));
     this.ammo = 0;
@@ -313,6 +318,7 @@ export class Weapon {
     this.ammo = this.state[i].ammo;
     this.reloadT = this.state[i].reloadT;
     this.buildModel(this.preset);
+    this.swapT = 0.25;
     this.cooldown = 0;
     this.updateLabel();
   }
@@ -373,6 +379,7 @@ export class Weapon {
   }
 
   throwGrenade() {
+    this.throwT = 0.3;
     const THREE = this.THREE;
     const p = this.preset;
     const dir = new THREE.Vector3();
@@ -544,12 +551,25 @@ export class Weapon {
     this.model.visible = true;
     this.camera.updateMatrixWorld();
 
-    const base = new this.THREE.Vector3(0.28, -0.26, -0.5 + this.pull);
+    // Balanço ao andar, descida ao recarregar e ao trocar, e arremesso da granada
+    const p = this.preset;
+    const reloadProg = this.reloadT > 0 ? 1 - this.reloadT / p.reload : 0;
+    const dip = Math.sin(reloadProg * Math.PI) * 0.18;
+    const swapDip = (this.swapT / 0.25) * 0.25;
+    const bobX = Math.sin(this.bobT) * 0.012 * this.moveAmt;
+    const bobY = Math.abs(Math.cos(this.bobT)) * 0.012 * this.moveAmt;
+
+    const base = new this.THREE.Vector3(
+      0.28 + bobX,
+      -0.26 - bobY - dip - swapDip,
+      -0.5 + this.pull
+    );
     base.applyMatrix4(this.camera.matrixWorld);
     this.model.position.copy(base);
 
+    const throwSwing = this.throwT > 0 ? Math.sin((this.throwT / 0.3) * Math.PI) * 0.6 : 0;
     const kickQ = new this.THREE.Quaternion().setFromEuler(
-      new this.THREE.Euler(this.kick, 0, 0)
+      new this.THREE.Euler(this.kick - throwSwing, 0, 0)
     );
     this.model.quaternion.copy(this.camera.quaternion).multiply(kickQ);
     this.model.updateMatrixWorld(true);
@@ -557,6 +577,18 @@ export class Weapon {
 
   update(dt) {
     this.cooldown = Math.max(0, this.cooldown - dt);
+
+    // Movimento do personagem: ativa o balanço da arma
+    if (this.lastCam) {
+      const speed = this.camera.position.distanceTo(this.lastCam) / Math.max(dt, 1e-4);
+      const target = speed > 1.5 ? 1 : 0;
+      this.moveAmt += (target - this.moveAmt) * Math.min(1, dt * 8);
+      this.bobT += dt * 9 * this.moveAmt;
+    }
+    this.lastCam = this.camera.position.clone();
+
+    this.swapT = Math.max(0, this.swapT - dt);
+    this.throwT = Math.max(0, this.throwT - dt);
 
     if (this.trigger && this.preset.auto) this.fire();
 
