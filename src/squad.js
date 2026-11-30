@@ -140,7 +140,7 @@ export function createSquad(THREE, scene, world, state, camera) {
   const zoneMat = new THREE.MeshBasicMaterial({
     color: 0x3fa9ff,
     transparent: true,
-    opacity: 0.25,
+    opacity: 0.18,
     side: THREE.DoubleSide,
     depthWrite: false
   });
@@ -152,8 +152,8 @@ export function createSquad(THREE, scene, world, state, camera) {
       scene.remove(zoneMesh);
       zoneMesh.geometry.dispose();
     }
-    zoneMesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 40, 48, 1, true), zoneMat);
-    zoneMesh.position.set(OX, 20, OZ);
+    zoneMesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 12, 48, 1, true), zoneMat);
+    zoneMesh.position.set(OX, 6, OZ);
     scene.add(zoneMesh);
   };
 
@@ -196,8 +196,20 @@ export function createSquad(THREE, scene, world, state, camera) {
     shots.push({ mesh, life: 0.1 });
   };
 
+  // Papéis: cada aliado decide sozinho, de acordo com o seu papel
+  const ROLES = ['ataque', 'cobertura', 'flanco'];
+
+  // Anda sem atravessar paredes (objetos com topo acima de 0,6 bloqueiam)
+  const moveAlly = (a, dx, dz) => {
+    const r = 0.5;
+    const blockedAt = (x, z) => colliders.some(c =>
+      x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ && (c.top ?? 99) > 0.6
+    );
+    if (!blockedAt(a.x + dx, a.z)) a.x += dx;
+    if (!blockedAt(a.x, a.z + dz)) a.z += dz;
+  };
+
   const updateAllies = (dt, pos, enemies) => {
-    const offsets = [[-2.5, -2.2], [2.5, -2.2], [0, -3.8]];
     allies.forEach((a, i) => {
       // Aliado caído: some do mapa
       if (a.hp <= 0) {
@@ -207,18 +219,73 @@ export function createSquad(THREE, scene, world, state, camera) {
         }
         return;
       }
-      const dx = pos.x + offsets[i][0] - a.x;
-      const dz = pos.z + offsets[i][1] - a.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 1.5) {
-        const step = Math.min(d, 7 * dt);
-        a.x += (dx / d) * step;
-        a.z += (dz / d) * step;
-      }
-      a.group.position.set(a.x, 0, a.z);
-      a.group.rotation.y = Math.atan2(pos.x - a.x, pos.z - a.z);
 
-      // Mira no inimigo vivo mais perto que esteja com linha de visão livre
+      const role = ROLES[i % ROLES.length];
+      a.jT = (a.jT || 0) + dt;
+
+      // Inimigo mais perto deste aliado (decisão individual)
+      let foe = null;
+      let foeDist = 45;
+      for (const e of enemies.list) {
+        if (!e.alive) continue;
+        const d = Math.hypot(e.x - a.x, e.z - a.z);
+        if (d < foeDist) {
+          foeDist = d;
+          foe = e;
+        }
+      }
+
+      let tx = a.x;
+      let tz = a.z;
+      let hold = false;
+
+      if (role === 'ataque' && foe) {
+        // Avança e fica a uns 12 metros do inimigo
+        const dx = a.x - foe.x;
+        const dz = a.z - foe.z;
+        const d = Math.hypot(dx, dz) || 1;
+        tx = foe.x + (dx / d) * 12;
+        tz = foe.z + (dz / d) * 12;
+      } else if (role === 'flanco' && foe) {
+        // Contorna o inimigo pelo lado, a uns 10 metros de distância
+        const dx = foe.x - pos.x;
+        const dz = foe.z - pos.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const side = i === 2 ? 1 : -1;
+        tx = foe.x + (-dz / d) * 10 * side;
+        tz = foe.z + (dx / d) * 10 * side;
+      } else if (role === 'cobertura' && foe && foeDist < 25) {
+        // Segura a posição perto do jogador e atira
+        hold = true;
+      } else {
+        // Acompanha o jogador, cada um do seu jeito
+        const angles = [2.6, -2.6, 0];
+        const dist = [6, 7, 9];
+        const ang = angles[i % 3];
+        tx = pos.x + Math.sin(ang) * dist[i % 3] * -1;
+        tz = pos.z + Math.cos(ang) * dist[i % 3] * -1;
+        // Pequeno balanço para não andar como robô
+        tx += Math.sin(a.jT * 1.3 + i) * 0.8;
+        tz += Math.cos(a.jT * 1.1 + i) * 0.8;
+      }
+
+      if (!hold) {
+        const dx = tx - a.x;
+        const dz = tz - a.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.8) {
+          const step = Math.min(d, 6 * dt);
+          moveAlly(a, (dx / d) * step, (dz / d) * step);
+        }
+      }
+
+      // Olha para o inimigo mais perto, ou para o jogador
+      const lookX = foe ? foe.x : pos.x;
+      const lookZ = foe ? foe.z : pos.z;
+      a.group.position.set(a.x, 0, a.z);
+      a.group.rotation.y = Math.atan2(lookX - a.x, lookZ - a.z);
+
+      // Tiro individual: o inimigo vivo mais perto com linha de visão livre
       a.cd -= dt;
       if (a.cd > 0) return;
       let best = null;
