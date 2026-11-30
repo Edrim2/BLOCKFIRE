@@ -1,5 +1,7 @@
-// Menu principal do BLOCKFIRE: perfil, estatísticas e botões grandes.
-// Layout próprio, no estilo de jogo de tiro. Salva nome e estatísticas no navegador.
+// Menu principal do BLOCKFIRE: início, escolha de modo e estatísticas.
+// Modos: sobrevivência (inimigos que voltam a nascer) e treino de tiro (alvos que reaparecem).
+// Mata-mata online aparece bloqueado, para ser ligado quando o servidor existir.
+// Nome e estatísticas ficam salvos no navegador.
 
 const STATS_KEY = 'blockfire-stats';
 const NAME_KEY = 'blockfire-name';
@@ -12,7 +14,7 @@ export function loadStats() {
   }
 }
 
-// Soma uma partida que acabou de terminar
+// Soma uma partida de sobrevivência que acabou de terminar
 export function recordGame(kills) {
   const s = loadStats();
   s.kills += kills;
@@ -44,17 +46,26 @@ const CSS = `
   font:800 18px system-ui,Arial,sans-serif;width:100%;padding:2px 0;outline:none;}
 .bf-stat{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ffffff1a;font-size:14px;}
 .bf-stat b{color:#b7ff8a;}
-.bf-grid{flex:1;display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;min-width:0;}
+.bf-view{flex:1;min-width:0;display:none;}
+.bf-view.on{display:block;}
+.bf-grid{height:100%;display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;}
 .bf-tile{border:0;border-radius:12px;color:#fff;text-align:left;padding:14px;cursor:pointer;
   font-family:inherit;display:flex;flex-direction:column;justify-content:flex-end;position:relative;overflow:hidden;}
 .bf-tile small{font-size:12px;opacity:.8;letter-spacing:1px;margin-top:4px;}
 .bf-tile strong{font-size:clamp(18px,3.4vw,30px);font-weight:900;letter-spacing:2px;}
-.bf-play{grid-row:1 / span 2;background:linear-gradient(135deg,#2fa35a,#1b6b3b);font-size:clamp(28px,6vw,52px);}
+.bf-play{grid-row:1 / span 2;background:linear-gradient(135deg,#2fa35a,#1b6b3b);}
 .bf-play strong{font-size:clamp(34px,7vw,64px);}
 .bf-guns{background:linear-gradient(135deg,#c2662a,#7a3d18);}
 .bf-cfg{background:linear-gradient(135deg,#4b5c69,#2a3640);}
-.bf-map{background:linear-gradient(135deg,#3f6fa8,#24466e);grid-column:2 / span 2;}
+.bf-map{background:linear-gradient(135deg,#3f6fa8,#24466e);grid-column:2 / span 2;cursor:default;}
 .bf-tile:active{transform:scale(.98);}
+.bf-modes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;height:100%;}
+.bf-mode{min-height:150px;}
+.bf-mode.off{opacity:.45;cursor:not-allowed;background:linear-gradient(135deg,#3a3f46,#22262b);}
+.bf-mode.off:active{transform:none;}
+.bf-back{grid-column:1 / span 3;border:0;border-radius:10px;padding:12px;background:#ffffff1a;color:#fff;
+  font:800 14px system-ui,Arial,sans-serif;letter-spacing:2px;cursor:pointer;}
+.bf-sec{font-size:13px;letter-spacing:2px;opacity:.7;margin:0 0 10px;}
 @media (max-width:700px){
   .bf-body{flex-direction:column;overflow:auto;}
   .bf-side{width:100%;flex-direction:row;}
@@ -62,6 +73,8 @@ const CSS = `
   .bf-grid{grid-template-columns:1fr 1fr;grid-template-rows:auto;}
   .bf-play{grid-column:1 / span 2;grid-row:auto;min-height:110px;}
   .bf-map{grid-column:1 / span 2;}
+  .bf-modes{grid-template-columns:1fr;}
+  .bf-back{grid-column:auto;}
 }
 `;
 
@@ -92,17 +105,42 @@ export function createMenu({ onPlay, onSettings }) {
           <div class="bf-stat"><span>Partidas</span><b id="bf-games">0</b></div>
         </div>
       </div>
-      <div class="bf-grid">
-        <button class="bf-tile bf-play" id="bf-play"><strong>JOGAR</strong><small>Cidade, favela e posto de gasolina</small></button>
-        <button class="bf-tile bf-guns" id="bf-guns"><strong>ARMAS</strong><small>Pistola · Rifle · Espingarda</small></button>
-        <button class="bf-tile bf-cfg" id="bf-cfg"><strong>CONFIG</strong><small>Sensibilidade, gráficos, visão</small></button>
-        <div class="bf-tile bf-map" style="cursor:default">
-          <strong>MAPA</strong>
-          <small>400 × 400 · prédios com interior · favela · posto de gasolina</small>
+
+      <div class="bf-view on" id="bf-home">
+        <div class="bf-grid">
+          <button class="bf-tile bf-play" id="bf-play"><strong>JOGAR</strong><small>Escolher modo de jogo</small></button>
+          <button class="bf-tile bf-guns" id="bf-guns"><strong>ARMAS</strong><small>Pistola · Rifle · Espingarda</small></button>
+          <button class="bf-tile bf-cfg" id="bf-cfg"><strong>CONFIG</strong><small>Sensibilidade, gráficos, visão</small></button>
+          <div class="bf-tile bf-map">
+            <strong>MAPA</strong>
+            <small>400 × 400 · prédios com interior · favela · posto de gasolina</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="bf-view" id="bf-modes">
+        <div class="bf-modes">
+          <p class="bf-sec" style="grid-column:1 / span 3;margin:0">ESCOLHA O MODO</p>
+          <button class="bf-tile bf-mode bf-cfg" data-mode="sobrevivencia">
+            <strong>SOBREVIVÊNCIA</strong>
+            <small>Inimigos atacam e voltam a nascer. Quanto mais abates, melhor.</small>
+          </button>
+          <button class="bf-tile bf-mode bf-map" data-mode="treino">
+            <strong>TREINO DE TIRO</strong>
+            <small>Sem inimigos. Os alvos reaparecem em 2 segundos. Conte seus acertos.</small>
+          </button>
+          <button class="bf-tile bf-mode off" data-mode="online" disabled>
+            <strong>MATA-MATA</strong>
+            <small>Online · em breve</small>
+          </button>
+          <button class="bf-back" id="bf-back">VOLTAR</button>
         </div>
       </div>
     </div>`;
   document.body.appendChild(root);
+
+  const home = root.querySelector('#bf-home');
+  const modes = root.querySelector('#bf-modes');
 
   const nameInput = root.querySelector('#bf-name');
   const initial = root.querySelector('#bf-initial');
@@ -127,17 +165,29 @@ export function createMenu({ onPlay, onSettings }) {
     root.querySelector('#bf-games').textContent = s.games;
   };
 
-  root.querySelector('#bf-play').addEventListener('click', () => onPlay());
+  const showView = (view) => {
+    home.classList.toggle('on', view === 'home');
+    modes.classList.toggle('on', view === 'modes');
+  };
+
+  root.querySelector('#bf-play').addEventListener('click', () => showView('modes'));
+  root.querySelector('#bf-back').addEventListener('click', () => showView('home'));
   root.querySelector('#bf-cfg').addEventListener('click', () => onSettings());
   root.querySelector('#bf-guns').addEventListener('click', () => {
-    alert('PISTOLA: semiautomática, 12 balas, 40 de dano.\nRIFLE: automática (segure), 30 balas, 25 de dano.\nESPINGARDA: 6 projéteis, alcance curto, 22 de dano cada.\nTiro na cabeça dá dano dobrado.');
+    alert('PISTOLA: semiautomática, 12 balas, 40 de dano.\nRIFLE: automática (segure ATIRAR), 30 balas, 25 de dano.\nESPINGARDA: 6 projéteis, alcance curto, 22 de dano cada.\nTiro na cabeça dá dano dobrado.');
   });
+
+  for (const btn of modes.querySelectorAll('[data-mode]')) {
+    if (btn.disabled) continue;
+    btn.addEventListener('click', () => onPlay(btn.dataset.mode));
+  }
 
   refreshStats();
 
   return {
     show() {
       refreshStats();
+      showView('home');
       root.style.display = 'flex';
     },
     hide() {
