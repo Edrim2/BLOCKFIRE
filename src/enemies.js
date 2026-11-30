@@ -119,9 +119,9 @@ export class Enemies {
     this.list.push(e);
   }
 
-  spawnAll(count = 6) {
-    for (let i = 0; i < count; i++) {
-      const [x, z] = SPAWNS[i];
+  // Recebe a lista de pontos de nascimento vinda do mapa
+  spawnAll(points = SPAWNS) {
+    for (const [x, z] of points) {
       this.spawn(x, z);
     }
   }
