@@ -9,6 +9,7 @@ export class Controls {
     this.active = false;
     this.yaw = 0;
     this.pitch = 0;
+    this.sensitivity = 1;
     this.lookPointer = null;
 
     this.moveX = 0;
@@ -118,8 +119,8 @@ export class Controls {
   }
 
   rotate(dx, dy) {
-    this.yaw -= dx * 0.002;
-    this.pitch -= dy * 0.002;
+    this.yaw -= dx * 0.002 * this.sensitivity;
+    this.pitch -= dy * 0.002 * this.sensitivity;
 
     this.pitch = Math.max(
       -Math.PI / 2,
