@@ -109,34 +109,42 @@ export class Enemies {
       hitboxes: []
     };
 
-    // Pernas e botas
-    this.part(group, pants, -0.2, 0.6, 0, 0.3, 0.7, 0.3);
-    this.part(group, pants, 0.2, 0.6, 0, 0.3, 0.7, 0.3);
-    this.part(group, boots, -0.2, 0.12, -0.04, 0.32, 0.24, 0.36);
-    this.part(group, boots, 0.2, 0.12, -0.04, 0.32, 0.24, 0.36);
+    // Quadris: as pernas giram nos quadris ao andar
+    const legL = new THREE.Group();
+    legL.position.set(-0.2, 0.95, 0);
+    group.add(legL);
+    const legR = new THREE.Group();
+    legR.position.set(0.2, 0.95, 0);
+    group.add(legR);
+    this.part(legL, pants, 0, -0.35, 0, 0.3, 0.7, 0.3);
+    this.part(legR, pants, 0, -0.35, 0, 0.3, 0.7, 0.3);
+    this.part(legL, boots, 0, -0.83, -0.04, 0.32, 0.24, 0.36);
+    this.part(legR, boots, 0, -0.83, -0.04, 0.32, 0.24, 0.36);
+    e.legL = legL;
+    e.legR = legR;
 
-    // Tronco: camiseta, colete tático, cinto e mochila nas costas
+    // Tronco, mochila, cabeça e cabelo (parados no corpo)
     this.part(group, shirt, 0, 1.2, 0, 0.7, 0.9, 0.4);
     this.part(group, vest, 0, 1.22, -0.03, 0.76, 0.62, 0.44);
     this.part(group, belt, 0, 0.84, 0, 0.72, 0.1, 0.42);
     this.part(group, pack, 0, 1.25, 0.3, 0.6, 0.7, 0.3);
-
-    // Cabeça com cabelo
     this.part(group, skin, 0, 1.85, 0, 0.42, 0.42, 0.42);
     this.part(group, hair, 0, 2.06, 0.02, 0.44, 0.12, 0.44);
 
-    // Braço direito e mão na arma
-    this.part(group, shirt, 0.5, 1.2, -0.05, 0.25, 0.8, 0.25);
-    this.part(group, skin, 0.45, 1.02, -0.4, 0.14, 0.14, 0.14);
-
-    // Arma: corpo, coronha e carregador
-    this.part(group, gunDark, 0.45, 1.25, -0.75, 0.14, 0.16, 0.9);
-    this.part(group, stock, 0.45, 1.2, 0.02, 0.12, 0.2, 0.4);
-    this.part(group, gunDark, 0.45, 1.08, -0.7, 0.08, 0.2, 0.1);
+    // Ombro direito: braço, mão e arma giram juntos ao atirar
+    const arm = new THREE.Group();
+    arm.position.set(0.5, 1.5, -0.05);
+    group.add(arm);
+    this.part(arm, shirt, 0, -0.3, 0, 0.25, 0.8, 0.25);
+    this.part(arm, skin, -0.05, -0.48, -0.35, 0.14, 0.14, 0.14);
+    this.part(arm, gunDark, -0.05, -0.25, -0.7, 0.14, 0.16, 0.9);
+    this.part(arm, stock, -0.05, -0.3, 0.07, 0.12, 0.2, 0.4);
+    this.part(arm, gunDark, -0.05, -0.42, -0.65, 0.08, 0.2, 0.1);
+    e.arm = arm;
 
     const muzzle = new THREE.Object3D();
-    muzzle.position.set(0.45, 1.25, -1.2);
-    group.add(muzzle);
+    muzzle.position.set(-0.05, -0.25, -1.15);
+    arm.add(muzzle);
     e.muzzle = muzzle;
 
     // Hitboxes invisíveis para o tiro
@@ -297,6 +305,7 @@ export class Enemies {
 
   // Tiro do inimigo: só acontece com linha de visão livre
   shoot(e, pos, dist) {
+    e.recoil = 0.3;
     e.group.updateMatrixWorld(true);
     const from = e.muzzle.getWorldPosition(new this.THREE.Vector3());
 
@@ -327,6 +336,7 @@ export class Enemies {
       if (e.lostT > 3) e.state = 'idle';
     }
 
+    let moving = 0;
     if (e.state === 'combat' && e.lastSeen) {
       const tx = e.lastSeen.x - e.x;
       const tz = e.lastSeen.z - e.z;
@@ -354,7 +364,19 @@ export class Enemies {
         speed = 1.8;
       }
       this.moveEnemy(e, mx * speed * dt, mz * speed * dt);
+      moving = 1;
     }
+
+    // Animação: pernas balançam ao andar, braço sobe com o recuo do tiro
+    e.walkAmt = (e.walkAmt || 0) + (moving - (e.walkAmt || 0)) * Math.min(1, dt * 8);
+    e.walkT = (e.walkT || 0) + dt * (4 + 3 * e.walkAmt);
+    const swing = Math.sin(e.walkT) * 0.7 * e.walkAmt;
+    if (e.legL) {
+      e.legL.rotation.x = swing;
+      e.legR.rotation.x = -swing;
+    }
+    e.recoil = Math.max(0, (e.recoil || 0) - dt * 1.5);
+    if (e.arm) e.arm.rotation.x = -e.recoil;
 
     e.group.position.set(e.x, 0, e.z);
     e.group.rotation.y = e.yaw;
