@@ -35,12 +35,40 @@ document.querySelector('#jump').addEventListener('pointerdown', e => {e.preventD
 document.querySelector('#fire').addEventListener('pointerdown', e => {e.preventDefault(); if(started) shoot();});
 window.addEventListener('keydown', e => {if(e.code==='Space') player.jump();});
 renderer.domElement.addEventListener('click', () => {if(started && !controls.isTouch) shoot();});
+
 function shoot(){
-  console.log("DISPARO EXECUTADO!");
+  const start = camera.position.clone();
+  const direction = new THREE.Vector3(0, 0, -1)
+    .applyQuaternion(camera.quaternion);
+
+  const end = start.clone().add(direction.multiplyScalar(15));
+
+  const geometry = new THREE.CylinderGeometry(0.12, 0.12, 15, 8);
+
+  const material = new THREE.MeshBasicMaterial({
+    color: 0xff0000,
+    depthTest: false
+  });
+
+  const beam = new THREE.Mesh(geometry, material);
+
+  beam.position.copy(start).add(end).multiplyScalar(0.5);
+  beam.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    end.clone().sub(start).normalize()
+  );
+
+  scene.add(beam);
+
+  setTimeout(() => {
+    scene.remove(beam);
+    geometry.dispose();
+    material.dispose();
+  }, 1000);
+
   weapon.fire();
-  score++;
-  document.querySelector('#score').textContent = score;
 }
+
 function loop(now){
   requestAnimationFrame(loop);
   const dt = Math.min((now-last)/1000, 0.04); last=now;
