@@ -27,6 +27,9 @@ export function createWorld(THREE, scene) {
   const targets = [];
   const windows = [];
   const spawns = [];
+  // Objetos sólidos feitos com block(): postes, carros, casas feitas à mão, caixas, etc.
+  // Quando uma explosão os atinge, viram escombros.
+  const movables = [];
   const occupied = [];
   const rand = mulberry32(2026);
 
@@ -55,13 +58,22 @@ export function createWorld(THREE, scene) {
     mesh.scale.set(sx, sy, sz);
     scene.add(mesh);
 
+    let collider = null;
     if (collide) {
-      colliders.push({
+      collider = {
         minX: x - sx / 2,
         maxX: x + sx / 2,
         minZ: z - sz / 2,
         maxZ: z + sz / 2
-      });
+      };
+      colliders.push(collider);
+    }
+
+    // Peças pequenas e médias podem ser derrubadas (floors e roads ficam de fora)
+    const big = Math.max(sx, sy, sz) >= 14;
+    const thin = sy < 0.1;
+    if (!big && !thin) {
+      movables.push({ mesh, x, y, z, sx, sy, sz, color, collider, hp: 40, hidden: false });
     }
     return mesh;
   };
@@ -387,11 +399,11 @@ export function createWorld(THREE, scene) {
   block(33, 0.6, 9, 20, 1.2, 0.4, 0x6b6f75, true);
   for (const z of [16, 22, 28, 34]) {
     for (const x of [24, 30, 36]) {
-      targets.push(block(x, 1, z, 1.2, 2, 1.2, 0xe34d4d));
+      { const t = block(x, 1, z, 1.2, 2, 1.2, 0xe34d4d); t.userData.noPhys = true; targets.push(t); }
     }
   }
   for (let i = 0; i < 6; i++) {
-    targets.push(block(-5 + (i % 3) * 5, 1, -25 - Math.floor(i / 3) * 7, 1.2, 2, 1.2, 0xe34d4d));
+    { const t = block(-5 + (i % 3) * 5, 1, -25 - Math.floor(i / 3) * 7, 1.2, 2, 1.2, 0xe34d4d); t.userData.noPhys = true; targets.push(t); }
   }
 
   for (const [x, z] of [[20, -22], [36, -20], [-22, -22], [-40, -30], [22, 22], [36, 18], [-24, 10], [-42, -4]]) {
@@ -610,6 +622,25 @@ export function createWorld(THREE, scene) {
   // com dano total suficiente, o prédio desaba inteiro. Devolve as peças que viraram escombro.
   const explode = (x, z, radius, damage) => {
     const debris = [];
+
+    // Objetos soltos: poste, carro, caixa, parede de casa feita à mão, etc.
+    for (const m of movables) {
+      if (m.hidden || m.mesh.userData.noPhys) continue;
+      const d = Math.hypot(m.x - x, m.z - z);
+      if (d > radius + Math.max(m.sx, m.sz) / 2) continue;
+
+      m.hp -= damage * (1 - Math.min(1, d / radius) * 0.6);
+      if (m.hp > 0) continue;
+
+      m.hidden = true;
+      m.mesh.visible = false;
+      if (m.collider) {
+        const idx = colliders.indexOf(m.collider);
+        if (idx >= 0) colliders.splice(idx, 1);
+      }
+      debris.push({ x: m.x, y: m.y, z: m.z, sx: m.sx, sy: m.sy, sz: m.sz, color: m.color });
+    }
+
     for (const b of buildings) {
       if (b.destroyed) continue;
       const nx = Math.max(b.x0, Math.min(x, b.x1));
