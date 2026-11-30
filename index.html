@@ -25,6 +25,14 @@
       <button id="jump">PULAR</button><button id="fire">ATIRAR</button>
     </div>
   </div>
-  <script type="module" src="./src/main.js"></script>
+  <script type="module">
+    try {
+      await import('./src/main.js');
+    } catch (err) {
+      const msg = document.querySelector('#message');
+      msg.style.pointerEvents = 'auto';
+      msg.textContent = 'ERRO: ' + (err && err.message ? err.message : err);
+    }
+  </script>
 </body>
 </html>
