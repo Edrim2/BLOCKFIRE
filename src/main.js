@@ -1,3 +1,4 @@
+
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { createWorld } from './world.js';
 import { Player } from './player.js';
@@ -19,7 +20,7 @@ try {
   console.warn('Física indisponível:', err);
 }
 
-// Restaura o progresso salvo no celular (só no APK) antes de montar o jogo
+// Restaura o progresso salvo no celular antes de montar o jogo.
 await loadProgress();
 
 const game = document.querySelector('#game');
@@ -47,7 +48,7 @@ scene.add(sun);
 
 const state = { hp: 100, kills: 0 };
 
-// Qualidade: só define o limite de resolução. A distância vem da configuração "Distância de visão".
+// Qualidade gráfica.
 const QUALITY = {
   baixo: { cap: 1 },
   medio: { cap: 1.25 },
@@ -65,13 +66,17 @@ function applySettings(s) {
 
   camera.far = view;
   camera.updateProjectionMatrix();
+
   scene.fog.near = view * 0.2;
   scene.fog.far = view * 0.7;
 
-  // O céu acompanha a distância de visão para não ficar cortado
   world.sky.scale.setScalar((view * 0.95) / 190);
 
-  renderer.setPixelRatio(Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
+  renderer.setPixelRatio(
+    Math.min(devicePixelRatio, q.cap) * (s.scale / 100)
+  );
+
+  renderer.setSize(innerWidth, innerHeight);
 }
 
 const world = createWorld(THREE, scene);
@@ -81,11 +86,19 @@ const enemies = new Enemies(THREE, scene, state, world.colliders);
 const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, enemies);
 const squad = createSquad(THREE, scene, world, state, camera);
 
-// Mundo físico: gravidade e chão. Escombros caem, batem e rolam.
-const physics = CANNON ? new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) }) : null;
+// Mundo físico.
+const physics = CANNON
+  ? new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) })
+  : null;
+
 if (physics) {
   physics.allowSleep = true;
-  const ground = new CANNON.Body({ mass: 0, shape: new CANNON.Plane() });
+
+  const ground = new CANNON.Body({
+    mass: 0,
+    shape: new CANNON.Plane()
+  });
+
   ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
   physics.addBody(ground);
 }
@@ -93,40 +106,60 @@ if (physics) {
 const debris = [];
 const debrisGeo = new THREE.BoxGeometry(1, 1, 1);
 const debrisMats = new Map();
+
 const debrisMat = (color) => {
   if (!debrisMats.has(color)) {
-    debrisMats.set(color, new THREE.MeshLambertMaterial({ color }));
+    debrisMats.set(
+      color,
+      new THREE.MeshLambertMaterial({ color })
+    );
   }
+
   return debrisMats.get(color);
 };
 
 function removeDebris(i) {
   const d = debris[i];
+
   scene.remove(d.mesh);
+
   if (physics) physics.removeBody(d.body);
+
   debris.splice(i, 1);
 }
 
-// Cada peça derrubada vira um corpo físico, empurrado para longe do impacto
 function spawnDebris(pieces, ex, ez) {
   if (!physics) return;
+
   for (const p of pieces) {
     const mesh = new THREE.Mesh(debrisGeo, debrisMat(p.color));
+
     mesh.scale.set(p.sx, p.sy, p.sz);
     mesh.position.set(p.x, p.y, p.z);
+
     scene.add(mesh);
 
     const body = new CANNON.Body({
       mass: Math.max(1, p.sx * p.sy * p.sz),
-      shape: new CANNON.Box(new CANNON.Vec3(p.sx / 2, p.sy / 2, p.sz / 2))
+      shape: new CANNON.Box(
+        new CANNON.Vec3(p.sx / 2, p.sy / 2, p.sz / 2)
+      )
     });
+
     body.position.set(p.x, p.y, p.z);
 
     const dx = p.x - ex;
     const dz = p.z - ez;
     const d = Math.hypot(dx, dz) || 1;
+
     const push = 6 + Math.random() * 3;
-    body.velocity.set((dx / d) * push, 2 + Math.random() * 4, (dz / d) * push);
+
+    body.velocity.set(
+      (dx / d) * push,
+      2 + Math.random() * 4,
+      (dz / d) * push
+    );
+
     body.angularVelocity.set(
       (Math.random() - 0.5) * 6,
       (Math.random() - 0.5) * 6,
@@ -134,29 +167,44 @@ function spawnDebris(pieces, ex, ez) {
     );
 
     physics.addBody(body);
-    debris.push({ mesh, body, life: 8 });
+
+    debris.push({
+      mesh,
+      body,
+      life: 8
+    });
   }
 
-  // Limite de escombros: os mais antigos somem primeiro
-  while (debris.length > 60) removeDebris(0);
+  while (debris.length > 60) {
+    removeDebris(0);
+  }
 }
 
 function updatePhysics(dt) {
   if (!physics) return;
+
   physics.step(1 / 60, dt, 3);
+
   for (let i = debris.length - 1; i >= 0; i--) {
     const d = debris[i];
+
     d.mesh.position.copy(d.body.position);
     d.mesh.quaternion.copy(d.body.quaternion);
+
     d.life -= dt;
-    if (d.life <= 0 || d.body.position.y < -10) removeDebris(i);
+
+    if (d.life <= 0 || d.body.position.y < -10) {
+      removeDebris(i);
+    }
   }
 }
 
-// Granada: dano em área e prédios que aguentam dano antes de desabar
+// Granada.
 weapon.onExplode = (x, z, radius, damage) => {
   shake = Math.max(shake, 0.3);
+
   const pieces = world.explode(x, z, radius, damage);
+
   spawnDebris(pieces, x, z);
   enemies.damageArea(x, z, radius, damage);
 };
@@ -171,72 +219,97 @@ const startButton = document.querySelector('#start');
 const message = document.querySelector('#message');
 const healthEl = document.querySelector('#health');
 const scoreDisplay = document.querySelector('#score');
+
 startButton.style.display = 'none';
 
-// Disposição da tela salva pelo jogador
+// HUD.
 applyHudLayout();
+
 const hudEditor = createHudEditor({
-  onOpen: () => { paused = true; },
-  onClose: () => { paused = false; }
+  onOpen: () => {
+    paused = true;
+  },
+  onClose: () => {
+    paused = false;
+  }
 });
 
 const settingsMenu = createSettings({
   settings,
+
   onChange: applySettings,
+
   onHudEdit: () => hudEditor.open(),
+
   onOpen: () => {
     paused = true;
     document.exitPointerLock?.();
   },
+
   onClose: () => {
     paused = false;
-    if (started && !controls.isTouch) renderer.domElement.requestPointerLock?.();
+
+    if (started && !controls.isTouch) {
+      renderer.domElement.requestPointerLock?.();
+    }
   }
 });
 
-// Menu principal: JOGAR começa a partida
+// Menu principal.
 const mainMenu = createMenu({
   onPlay: (mode, diff) => startGame(mode, diff),
   onSettings: () => settingsMenu.show()
 });
 
-// Modo atual: 'sobrevivencia' (inimigos) ou 'treino' (só alvos)
 let mode = 'sobrevivencia';
 let enemiesSpawned = false;
 let matchStart = 0;
 
-// Login: o menu só aparece depois de entrar com o perfil
 mainMenu.hide();
 showLogin(() => mainMenu.show());
 
 function startGame(chosen, diff) {
   mode = chosen || 'sobrevivencia';
+
   matchStart = performance.now();
+
   enemies.noRevive = mode === 'squad';
+
   if (mode !== 'squad') {
     enemies.tuning = { hp: 1, aim: 1, cd: 1 };
-    enemies.arena = null; // fora do squad, os inimigos andam pela cidade inteira
-    enemies.playerUnit = null; // o jogador só cai no modo squad (tem aliados para socorrer)
+    enemies.arena = null;
+    enemies.playerUnit = null;
   }
-  if (mode === 'squad') squad.enter(enemies, player, diff);
+
+  if (mode === 'squad') {
+    squad.enter(enemies, player, diff);
+  }
+
   if (mode === 'sobrevivencia' && !enemiesSpawned) {
     enemies.spawnAll(world.spawns);
     enemiesSpawned = true;
   }
+
   started = true;
   paused = false;
+
   message.textContent = '';
+
   mainMenu.hide();
   controls.activate();
 }
 
-// Treino: alvos derrubados voltam a aparecer depois de 2 segundos
+// Treino.
 const respawnLeft = new Map();
+
 function updateTargets(dt) {
   if (mode !== 'treino') return;
+
   for (const t of world.targets) {
     if (t.visible) continue;
+
     const left = (respawnLeft.get(t) ?? 2) - dt;
+
     if (left <= 0) {
       t.visible = true;
       respawnLeft.delete(t);
@@ -248,82 +321,112 @@ function updateTargets(dt) {
 
 enemies.onPlayerDeath = () => {
   if (mode === 'squad') return;
+
   started = false;
+
   recordGame(state.kills);
   saveProgress();
+
   message.textContent = 'Você morreu. Toque para jogar de novo';
   message.style.pointerEvents = 'auto';
   message.style.cursor = 'pointer';
+
   message.onclick = () => location.reload();
 };
 
-// Caído ou esperando renascer (só no squad): sem mover, atirar, pular ou recarregar
-const incapacitated = () => mode === 'squad' && squad.isPlayerIncapacitated();
+// Estado de incapacitação.
+const incapacitated = () =>
+  mode === 'squad' && squad.isPlayerIncapacitated();
 
 document.querySelector('#reload')?.addEventListener('pointerdown', e => {
   e.preventDefault();
+
   if (incapacitated()) return;
+
   weapon.startReload();
 });
 
 document.querySelector('#dash')?.addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (started && !paused && !incapacitated()) player.dash();
+
+  if (started && !paused && !incapacitated()) {
+    player.dash();
+  }
 });
 
 document.querySelector('#jump').addEventListener('pointerdown', e => {
   e.preventDefault();
+
   if (incapacitated()) return;
+
   player.jump();
 });
 
 document.querySelector('#fire').addEventListener('pointerdown', e => {
   e.preventDefault();
+
   if (started && !paused) shoot();
 });
 
 window.addEventListener('keydown', e => {
   if (incapacitated()) return;
-  if (e.code === 'Space' && !paused) player.jump();
-  if (e.code === 'ShiftLeft' && !paused) player.dash();
+
+  if (e.code === 'Space' && !paused) {
+    player.jump();
+  }
+
+  if (e.code === 'ShiftLeft' && !paused) {
+    player.dash();
+  }
 });
 
 renderer.domElement.addEventListener('click', () => {
-  if (started && !paused && !controls.isTouch) shoot();
+  if (started && !paused && !controls.isTouch) {
+    shoot();
+  }
 });
 
 function shoot() {
   if (incapacitated()) return;
+
   weapon.fire();
 }
 
 let msgTimer = null;
+
 function showMsg(text) {
   message.textContent = text;
+
   clearTimeout(msgTimer);
+
   msgTimer = setTimeout(() => {
     if (started) message.textContent = '';
   }, 2200);
 }
 
-// Painel de caído: contagem regressiva e barra de reviver (criado aqui, sem mexer no index.html)
+// HUD de jogador caído.
 const downHud = document.createElement('div');
+
 downHud.style.cssText =
   'position:fixed;left:50%;top:34%;transform:translateX(-50%);z-index:5;display:none;' +
   'text-align:center;color:#fff;font:900 18px system-ui,Arial,sans-serif;letter-spacing:2px;' +
   'text-shadow:0 2px 6px #000;pointer-events:none;';
+
 downHud.innerHTML =
   '<div>VOCÊ ESTÁ CAÍDO</div>' +
   '<div id="down-time" style="font-size:46px;line-height:1.1">30</div>' +
   '<div style="width:200px;height:8px;background:#ffffff33;border-radius:4px;margin:8px auto 0;overflow:hidden">' +
   '<div id="down-bar" style="height:100%;width:0;background:#7fe3ff"></div></div>' +
   '<div id="down-sub" style="font-size:12px;opacity:.85;margin-top:6px;letter-spacing:1px"></div>';
+
 document.body.appendChild(downHud);
 
 const downVignette = document.createElement('div');
+
 downVignette.style.cssText =
   'position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .3s;' +
   'background:radial-gradient(circle at center,rgba(120,0,0,0) 40%,rgba(120,0,0,.55) 100%);';
+
 document.body.appendChild(downVignette);
 
 const downTimeEl = downHud.querySelector('#down-time');
@@ -331,12 +434,19 @@ const downBarEl = downHud.querySelector('#down-bar');
 const downSubEl = downHud.querySelector('#down-sub');
 
 function updateDownHud() {
-  const info = started && mode === 'squad' ? squad.getPlayerDown() : null;
+  const info = started && mode === 'squad'
+    ? squad.getPlayerDown()
+    : null;
+
   if (info && info.downed) {
     downHud.style.display = 'block';
     downVignette.style.opacity = '1';
+
     downTimeEl.textContent = Math.max(0, Math.ceil(info.downT));
-    downBarEl.style.width = `${Math.round(info.progress * 100)}%`;
+
+    downBarEl.style.width =
+      `${Math.round(info.progress * 100)}%`;
+
     downSubEl.textContent = info.progress > 0
       ? 'SENDO REVIVIDO...'
       : 'AGUARDE UM ALIADO TE REVIVER';
@@ -352,50 +462,123 @@ const timerEl = document.querySelector('#timer');
 
 function updateHud() {
   const hp = Math.max(0, state.hp);
+
   healthEl.textContent = hp;
   hpFill.style.width = `${hp}%`;
-  hpFill.style.background = hp > 40 ? '#7bd88f' : '#e35d5d';
 
-  // Azul: seus abates (ou acertos no treino). Vermelho: inimigos vivos.
+  hpFill.style.background =
+    hp > 40 ? '#7bd88f' : '#e35d5d';
+
   if (mode === 'squad') {
     const sc = squad.getScore();
+
     scoreDisplay.textContent = sc.ours;
     redScore.textContent = sc.theirs;
   } else {
-    scoreDisplay.textContent = mode === 'treino' ? weapon.hits : state.kills;
-    redScore.textContent = mode === 'treino' ? '—' : enemies.list.filter(e => e.alive).length;
+    scoreDisplay.textContent =
+      mode === 'treino' ? weapon.hits : state.kills;
+
+    redScore.textContent =
+      mode === 'treino'
+        ? '—'
+        : enemies.list.filter(e => e.alive).length;
   }
 
-  const secs = started && matchStart ? Math.floor((performance.now() - matchStart) / 1000) : 0;
+  const secs = started && matchStart
+    ? Math.floor((performance.now() - matchStart) / 1000)
+    : 0;
+
   const mm = String(Math.floor(secs / 60)).padStart(2, '0');
   const ss = String(secs % 60).padStart(2, '0');
+
   timerEl.textContent = `${mm}:${ss}`;
 
   updateDownHud();
 }
 
+// Câmera.
 let lastHp = 100;
 let shake = 0;
 let bobPhase = 0;
-let crouch = 0; // 0 em pé, 1 caído (câmera baixa)
+let crouch = 0;
+
 const camOffset = new THREE.Vector3();
 const lastBase = camera.position.clone();
+
+// ==========================================
+// CONTADOR DE FPS - BLOCKFIRE
+// ==========================================
+
+const fpsCounter = document.createElement('div');
+
+fpsCounter.id = 'fps-counter';
+
+fpsCounter.style.cssText = `
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 9999;
+  padding: 5px 9px;
+  min-width: 75px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #7bd88f;
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px;
+  font: 700 13px monospace;
+  letter-spacing: 1px;
+  pointer-events: none;
+  user-select: none;
+`;
+
+fpsCounter.textContent = 'FPS: --';
+
+document.body.appendChild(fpsCounter);
+
+let fpsFrames = 0;
+let fpsLastUpdate = performance.now();
+
+function updateFPS(now) {
+  fpsFrames++;
+
+  const elapsed = now - fpsLastUpdate;
+
+  if (elapsed >= 500) {
+    const fps = Math.round((fpsFrames * 1000) / elapsed);
+
+    fpsCounter.textContent = `FPS: ${fps}`;
+
+    fpsCounter.style.color =
+      fps >= 50 ? '#7bd88f' :
+      fps >= 30 ? '#ffd166' :
+      '#ff6262';
+
+    fpsFrames = 0;
+    fpsLastUpdate = now;
+  }
+}
+
+// ==========================================
+// LOOP PRINCIPAL
+// ==========================================
 
 function loop(now) {
   requestAnimationFrame(loop);
 
+  // Atualiza o contador sem criar outro loop.
+  updateFPS(now);
+
   const dt = Math.min((now - last) / 1000, 0.04);
   last = now;
 
-  // Tira o balanço do quadro anterior antes de atualizar a posição real
+  // Remove o balanço do quadro anterior.
   camera.position.sub(camOffset);
   camOffset.set(0, 0, 0);
 
   if (started && !paused) {
     controls.update(dt);
 
-    // Caído: não anda, não atira e não usa o gelo. A física (gravidade) continua.
     const down = incapacitated();
+
     if (down) {
       player.inputX = 0;
       player.inputZ = 0;
@@ -410,49 +593,102 @@ function loop(now) {
       weapon.iceCd = Math.max(weapon.iceCd, 1);
     }
 
-    if (mode === 'sobrevivencia' || mode === 'squad') enemies.update(dt, camera.position);
+    if (mode === 'sobrevivencia' || mode === 'squad') {
+      enemies.update(dt, camera.position);
+    }
+
     if (mode === 'squad') {
-      const st = squad.update(dt, camera.position, enemies, weapon, player);
+      const st = squad.update(
+        dt,
+        camera.position,
+        enemies,
+        weapon,
+        player
+      );
+
       const sc = squad.getScore();
-      if (st === 'won_round') showMsg(`VOCÊ VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
-      if (st === 'lost_round') showMsg(`TIME ADVERSÁRIO VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
-      if (st === 'respawn') showMsg('VOCÊ RENASCEU');
-      if (st === 'down') showMsg('VOCÊ CAIU! UM ALIADO PODE TE REVIVER');
-      if (st === 'revived') showMsg('VOCÊ FOI REVIVIDO');
+
+      if (st === 'won_round') {
+        showMsg(`VOCÊ VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
+      }
+
+      if (st === 'lost_round') {
+        showMsg(`TIME ADVERSÁRIO VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
+      }
+
+      if (st === 'respawn') {
+        showMsg('VOCÊ RENASCEU');
+      }
+
+      if (st === 'down') {
+        showMsg('VOCÊ CAIU! UM ALIADO PODE TE REVIVER');
+      }
+
+      if (st === 'revived') {
+        showMsg('VOCÊ FOI REVIVIDO');
+      }
+
       if (st === 'match_won' || st === 'match_lost') {
         started = false;
+
         saveProgress();
-        const title = st === 'match_won' ? 'VITÓRIA DA PARTIDA' : 'DERROTA NA PARTIDA';
-        message.textContent = `${title} · ${sc.ours} x ${sc.theirs} · Toque para voltar`;
+
+        const title = st === 'match_won'
+          ? 'VITÓRIA DA PARTIDA'
+          : 'DERROTA NA PARTIDA';
+
+        message.textContent =
+          `${title} · ${sc.ours} x ${sc.theirs} · Toque para voltar`;
+
         message.style.pointerEvents = 'auto';
         message.style.cursor = 'pointer';
+
         message.onclick = () => location.reload();
       }
     }
+
     updateTargets(dt);
     updatePhysics(dt);
   }
 
-  // Câmera desce suavemente quando o jogador está caído
-  const downNow = started && mode === 'squad' && squad.getPlayerDown().downed ? 1 : 0;
+  // Câmera desce quando o jogador está caído.
+  const downNow =
+    started && mode === 'squad' && squad.getPlayerDown().downed
+      ? 1
+      : 0;
+
   crouch += (downNow - crouch) * Math.min(1, dt * 6);
 
-  // Balanço da cabeça ao andar; tremor em explosão ou quando leva dano
-  const speed = dt > 0 ? camera.position.distanceTo(lastBase) / dt : 0;
+  // Balanço da cabeça.
+  const speed = dt > 0
+    ? camera.position.distanceTo(lastBase) / dt
+    : 0;
+
   lastBase.copy(camera.position);
-  const moving = started && !paused && speed > 1.5 ? 1 : 0;
+
+  const moving =
+    started && !paused && speed > 1.5 ? 1 : 0;
+
   bobPhase += dt * 10 * moving;
+
   camOffset.y = Math.sin(bobPhase) * 0.04 * moving;
   camOffset.y -= 1.1 * crouch;
 
-  if (state.hp < lastHp) shake = Math.max(shake, 0.15);
+  if (state.hp < lastHp) {
+    shake = Math.max(shake, 0.15);
+  }
+
   lastHp = state.hp;
+
   if (shake > 0) {
     camOffset.x += (Math.random() - 0.5) * shake;
     camOffset.y += (Math.random() - 0.5) * shake;
+
     shake *= Math.exp(-dt * 6);
+
     if (shake < 0.002) shake = 0;
   }
+
   camera.position.add(camOffset);
 
   updateHud();
@@ -461,14 +697,17 @@ function loop(now) {
 
 requestAnimationFrame(loop);
 
+// Redimensionamento.
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// Salvamento automático do progresso (a cada 20 segundos e ao sair do app)
+// Salvamento automático.
 setInterval(() => saveProgress(), 20000);
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveProgress();
 });
