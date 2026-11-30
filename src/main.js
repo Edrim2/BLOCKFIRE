@@ -300,8 +300,7 @@ const hudEditor = createHudEditor({
   }
 });
 
-// Menu principal declarado antes das configurações.
-// Assim, o callback de saída pode acessá-lo com segurança.
+// Menu principal.
 let mainMenu = null;
 
 const settingsMenu = createSettings({
@@ -326,19 +325,7 @@ const settingsMenu = createSettings({
   },
 
   onExit: () => {
-    started = false;
-    paused = false;
-
-    weapon.clearTriggers();
-
-    document.exitPointerLock?.();
-
-    message.textContent = '';
-    message.style.pointerEvents = 'none';
-
-    if (mainMenu) {
-      mainMenu.show();
-    }
+    returnToMenu();
   }
 });
 
@@ -349,8 +336,10 @@ mainMenu = createMenu({
 });
 
 let mode = 'sobrevivencia';
-let enemiesSpawned = false;
 let matchStart = 0;
+
+// Estado do treino.
+const respawnLeft = new Map();
 
 // Inicialização da tela.
 mainMenu.hide();
@@ -359,51 +348,129 @@ showLogin(() => {
   mainMenu.show();
 });
 
+// Retorna ao menu sem recarregar a página.
+function returnToMenu() {
+  started = false;
+  paused = false;
+
+  weapon.clearTriggers();
+  document.exitPointerLock?.();
+
+  // Encerra o Squad e remove seus objetos temporários.
+  squad.exit();
+
+  // Limpa inimigos, paredes de gelo e hitboxes.
+  enemies.reset();
+
+  enemies.allies.length = 0;
+  enemies.playerUnit = null;
+  enemies.arena = null;
+  enemies.noRevive = false;
+  enemies.tuning = {
+    hp: 1,
+    aim: 1,
+    cd: 1
+  };
+
+  // Limpa estados temporários do jogador.
+  player.camera.position.set(0, 1.7, 8);
+  player.feetY = 0;
+  player.velocity.set(0, 0, 0);
+  player.onGround = true;
+  player.inputX = 0;
+  player.inputZ = 0;
+
+  state.hp = 100;
+
+  respawnLeft.clear();
+
+  message.textContent = '';
+  message.style.pointerEvents = 'none';
+  message.onclick = null;
+
+  if (mainMenu) {
+    mainMenu.show();
+  }
+}
+
+// Inicia uma partida.
 function startGame(chosen, diff) {
+  // Limpa qualquer partida anterior.
+  if (mode === 'squad') {
+    squad.exit();
+  }
+
+  // Remove inimigos e paredes temporárias.
+  enemies.reset();
+
+  enemies.allies.length = 0;
+  enemies.playerUnit = null;
+  enemies.arena = null;
+
+  // Define o modo escolhido.
   mode = chosen || 'sobrevivencia';
 
   matchStart = performance.now();
 
   weapon.clearTriggers();
 
+  // Configuração padrão dos inimigos.
+  enemies.tuning = {
+    hp: 1,
+    aim: 1,
+    cd: 1
+  };
+
   enemies.noRevive = mode === 'squad';
 
-  if (mode !== 'squad') {
-    enemies.tuning = {
-      hp: 1,
-      aim: 1,
-      cd: 1
-    };
+  // Limpa o jogador.
+  player.camera.position.set(0, 1.7, 8);
 
-    enemies.arena = null;
-    enemies.playerUnit = null;
-  }
+  player.feetY = 0;
+  player.velocity.set(0, 0, 0);
+  player.onGround = true;
 
+  player.inputX = 0;
+  player.inputZ = 0;
+
+  // Reinicia os dados da partida.
+  state.hp = 100;
+  state.kills = 0;
+
+  respawnLeft.clear();
+
+  // Modo Squad.
   if (mode === 'squad') {
     squad.enter(enemies, player, diff);
   }
 
-  if (
-    mode === 'sobrevivencia' &&
-    !enemiesSpawned
-  ) {
+  // Modo sobrevivência.
+  else if (mode === 'sobrevivencia') {
     enemies.spawnAll(world.spawns);
-    enemiesSpawned = true;
+  }
+
+  // Modo treino.
+  else if (mode === 'treino') {
+    weapon.hits = 0;
+
+    for (const target of world.targets) {
+      target.visible = true;
+    }
   }
 
   started = true;
   paused = false;
 
   message.textContent = '';
+  message.style.pointerEvents = 'none';
+  message.onclick = null;
 
   mainMenu.hide();
 
   controls.activate();
 }
 
-// Treino.
-const respawnLeft = new Map();
-
+// Reaparecimento dos alvos do treino.
 function updateTargets(dt) {
   if (mode !== 'treino') return;
 
@@ -438,12 +505,12 @@ enemies.onPlayerDeath = () => {
   saveProgress();
 
   message.textContent =
-    'Você morreu. Toque para jogar de novo';
+    'Você morreu. Toque para voltar ao menu';
 
   message.style.pointerEvents = 'auto';
   message.style.cursor = 'pointer';
 
-  message.onclick = () => location.reload();
+  message.onclick = returnToMenu;
 };
 
 // Recarga.
@@ -645,28 +712,35 @@ function updateHud() {
 
   healthEl.textContent = hp;
 
-  hpFill.style.width = `${hp}%`;
+  if (hpFill) {
+    hpFill.style.width = `${hp}%`;
 
-  hpFill.style.background =
-    hp > 40
-      ? '#7bd88f'
-      : '#e35d5d';
+    hpFill.style.background =
+      hp > 40
+        ? '#7bd88f'
+        : '#e35d5d';
+  }
 
   if (mode === 'squad') {
     const sc = squad.getScore();
 
     scoreDisplay.textContent = sc.ours;
-    redScore.textContent = sc.theirs;
+
+    if (redScore) {
+      redScore.textContent = sc.theirs;
+    }
   } else {
     scoreDisplay.textContent =
       mode === 'treino'
         ? weapon.hits
         : state.kills;
 
-    redScore.textContent =
-      mode === 'treino'
-        ? '—'
-        : enemies.list.filter(e => e.alive).length;
+    if (redScore) {
+      redScore.textContent =
+        mode === 'treino'
+          ? '—'
+          : enemies.list.filter(e => e.alive).length;
+    }
   }
 
   const secs =
@@ -684,7 +758,9 @@ function updateHud() {
     secs % 60
   ).padStart(2, '0');
 
-  timerEl.textContent = `${mm}:${ss}`;
+  if (timerEl) {
+    timerEl.textContent = `${mm}:${ss}`;
+  }
 
   updateDownHud();
 }
@@ -861,7 +937,7 @@ function loop(now) {
         message.style.pointerEvents = 'auto';
         message.style.cursor = 'pointer';
 
-        message.onclick = () => location.reload();
+        message.onclick = returnToMenu;
       }
     }
 
