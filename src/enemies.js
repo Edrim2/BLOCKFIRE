@@ -1,8 +1,7 @@
 
 const MAX_HP = 100;
 const SHOOT_RANGE = 35;
-const WAVE_SIZE = 5;
-const WAVE_DELAY = 3;
+const REVIVE_DELAY = 8;
 const SPAWNS = [
   [-12, -34], [12, -34], [-10, 32], [14, 34], [-40, 0],
   [40, 0], [0, -50], [0, 50], [-46, 20], [46, -20]
@@ -20,8 +19,6 @@ export class Enemies {
     this.tracers = [];
     this.playerPos = { x: 0, y: 1.7, z: 8 };
     this.onPlayerDeath = null;
-    this.wave = 0;
-    this.waveT = 0;
 
     this.box = new THREE.BoxGeometry(1, 1, 1);
     this.mats = new Map();
@@ -32,7 +29,6 @@ export class Enemies {
     });
     this.tracerMat = new THREE.MeshBasicMaterial({
       color: 0xff5544,
-      depthTest: false,
       transparent: true
     });
 
@@ -67,10 +63,11 @@ export class Enemies {
     m.userData = { enemy, head };
     parent.add(m);
     this.hitboxes.push(m);
+    enemy.hitboxes.push(m);
     return m;
   }
 
-  // Cria um inimigo na posição (x, z)
+  // Cria um inimigo no ponto (x, z), que também é o ponto de volta
   spawn(x, z) {
     const THREE = this.THREE;
     const group = new THREE.Group();
@@ -85,6 +82,8 @@ export class Enemies {
 
     const e = {
       group,
+      homeX: x,
+      homeZ: z,
       x,
       z,
       yaw: 0,
@@ -96,7 +95,8 @@ export class Enemies {
       lostT: 0,
       deathT: 0,
       strafe: Math.random() < 0.5 ? 1 : -1,
-      muzzle: null
+      muzzle: null,
+      hitboxes: []
     };
 
     // Corpo: pernas, tronco, cabeça, braço e arma (cano aponta para -Z)
@@ -119,13 +119,28 @@ export class Enemies {
     this.list.push(e);
   }
 
-  // Uma onda de inimigos, com um a mais a cada onda (até 8)
-  spawnWave() {
-    this.wave++;
-    const count = WAVE_SIZE + Math.min(this.wave - 1, 3);
+  spawnAll(count = 6) {
     for (let i = 0; i < count; i++) {
-      const [x, z] = SPAWNS[(i + this.wave) % SPAWNS.length];
-      this.spawn(x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2);
+      const [x, z] = SPAWNS[i];
+      this.spawn(x, z);
+    }
+  }
+
+  // Volta o inimigo ao ponto de origem com a vida cheia
+  revive(e) {
+    e.alive = true;
+    e.hp = MAX_HP;
+    e.x = e.homeX;
+    e.z = e.homeZ;
+    e.state = 'idle';
+    e.lastSeen = null;
+    e.lostT = 0;
+    e.deathT = 0;
+    e.cooldown = 1;
+    e.group.rotation.x = 0;
+
+    for (const h of e.hitboxes) {
+      if (!this.hitboxes.includes(h)) this.hitboxes.push(h);
     }
   }
 
@@ -153,20 +168,43 @@ export class Enemies {
     this.state.kills++;
   }
 
-  // Linha de visão: nenhuma parede, árvore, caixa ou janela inteira no caminho
-  lineOfSight(x0, z0, x1, z1) {
-    const steps = 14;
-    for (let i = 1; i < steps; i++) {
-      const t = i / steps;
-      const x = x0 + (x1 - x0) * t;
-      const z = z0 + (z1 - z0) * t;
-      const blocked = this.colliders.some(c =>
-        x > c.minX - 0.05 && x < c.maxX + 0.05 &&
-        z > c.minZ - 0.05 && z < c.maxZ + 0.05
-      );
-      if (blocked) return false;
+  // Teste exato: o segmento cruza a caixa de colisão?
+  segmentHitsBox(x0, z0, x1, z1, c) {
+    const m = 0.02;
+    const minX = c.minX - m, maxX = c.maxX + m;
+    const minZ = c.minZ - m, maxZ = c.maxZ + m;
+    let tmin = 0;
+    let tmax = 1;
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+
+    if (Math.abs(dx) < 1e-9) {
+      if (x0 < minX || x0 > maxX) return false;
+    } else {
+      let t1 = (minX - x0) / dx;
+      let t2 = (maxX - x0) / dx;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tmin = Math.max(tmin, t1);
+      tmax = Math.min(tmax, t2);
+      if (tmin > tmax) return false;
     }
+
+    if (Math.abs(dz) < 1e-9) {
+      if (z0 < minZ || z0 > maxZ) return false;
+    } else {
+      let t1 = (minZ - z0) / dz;
+      let t2 = (maxZ - z0) / dz;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tmin = Math.max(tmin, t1);
+      tmax = Math.min(tmax, t2);
+      if (tmin > tmax) return false;
+    }
+
     return true;
+  }
+
+  lineOfSight(x0, z0, x1, z1) {
+    return !this.colliders.some(c => this.segmentHitsBox(x0, z0, x1, z1, c));
   }
 
   // Movimento com colisão, separando X e Z como o jogador
@@ -202,12 +240,11 @@ export class Enemies {
       new THREE.Vector3(0, 1, 0),
       to.clone().sub(from).normalize()
     );
-    mesh.renderOrder = 997;
     this.scene.add(mesh);
     this.tracers.push({ mesh, life: 0.12 });
   }
 
-  // Tiro do inimigo: chance de acerto cai com a distância
+  // Tiro do inimigo: só acontece com linha de visão livre
   shoot(e, pos, dist) {
     e.group.updateMatrixWorld(true);
     const from = e.muzzle.getWorldPosition(new this.THREE.Vector3());
@@ -282,34 +319,15 @@ export class Enemies {
   update(dt, pos) {
     this.playerPos = { x: pos.x, y: pos.y, z: pos.z };
 
-    let alive = 0;
-    for (let i = this.list.length - 1; i >= 0; i--) {
-      const e = this.list[i];
-
+    for (const e of this.list) {
       if (!e.alive) {
-        // Queda e some depois de alguns segundos
+        // Cai e volta ao ponto de origem depois de REVIVE_DELAY segundos
         e.deathT += dt;
         e.group.rotation.x = -Math.min(1, e.deathT * 3) * (Math.PI / 2);
-        if (e.deathT > 6) {
-          this.scene.remove(e.group);
-          this.list.splice(i, 1);
-        }
+        if (e.deathT >= REVIVE_DELAY) this.revive(e);
         continue;
       }
-
-      alive++;
       this.updateEnemy(e, dt, pos);
-    }
-
-    // Nova onda quando todos morrem
-    if (alive === 0) {
-      this.waveT += dt;
-      if (this.waveT > WAVE_DELAY) {
-        this.waveT = 0;
-        this.spawnWave();
-      }
-    } else {
-      this.waveT = 0;
     }
 
     // Traçantes somem sozinhos
@@ -323,5 +341,4 @@ export class Enemies {
       }
     }
   }
-      }
-                                 
+}
