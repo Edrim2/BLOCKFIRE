@@ -1,6 +1,7 @@
-// Modo Squad: mapa híbrido (pátio com rampa em escada, deque elevado, prédio com escada
-// até o telhado, blocos de cobertura e muros baixos). Fica longe da cidade, em (600, 600).
-// Tem zona que encolhe, suprimentos pelo mapa e três aliados que seguem o jogador.
+// Modo Squad: mapa híbrido e pequeno (pátio com rampa em escada, deque elevado, prédio com
+// escada até o telhado, blocos de cobertura e muros baixos). Fica longe da cidade, em (600, 600).
+// Rodadas: quem elimina o time adversário vence a rodada e ganha 1 ponto. Vence a partida
+// quem chegar a 7 pontos. Zona que encolhe, suprimentos, aliados e inimigos com papéis próprios.
 
 // Níveis de dificuldade: inimigos e seu time (aliados)
 export const DIFFICULTY = {
@@ -18,19 +19,26 @@ export const DIFFICULTY = {
 
 const OX = 600;
 const OZ = 600;
+const WIN_POINTS = 7;
+const ROUND_PAUSE = 3;
+const RESPAWN_TIME = 3;
+const PLAYER_SPAWN = { x: OX, z: OZ - 30 };
 
+// Fases da zona, contadas a partir do início de cada rodada
 const PHASES = [
-  { at: 0, radius: 75 },
-  { at: 45, radius: 55 },
-  { at: 90, radius: 30 },
-  { at: 135, radius: 12 },
-  { at: 170, radius: 3 }
+  { at: 0, radius: 40 },
+  { at: 30, radius: 28 },
+  { at: 60, radius: 16 },
+  { at: 90, radius: 8 },
+  { at: 120, radius: 3 }
 ];
 
 const ENEMY_SPAWNS = [
-  [-50, -50], [50, -50], [-50, 50], [50, 50], [0, -55], [0, 55],
-  [-55, 0], [55, 0], [-30, 30], [30, -30], [35, 35], [-35, -35]
+  [-36, -36], [36, -36], [-36, 36], [36, 36], [0, -38], [0, 38],
+  [-38, 0], [38, 0], [-22, 22], [22, -22], [30, 30], [-30, -30]
 ];
+
+const SAVE_KEY = 'blockfire-squad';
 
 export function createSquad(THREE, scene, world, state, camera) {
   const colliders = world.colliders;
@@ -62,33 +70,33 @@ export function createSquad(THREE, scene, world, state, camera) {
   };
 
   // ---------- Mapa ----------
-  deco(0, -0.1, 0, 160, 0.2, 160, 0x7a7a74);       // chão
-  deco(-10, 0.02, 0, 40, 0.04, 26, 0x4f4a44);      // faixa escura do pátio
+  deco(0, -0.1, 0, 90, 0.2, 90, 0x7a7a74);     // chão
+  deco(-8, 0.02, 0, 26, 0.04, 18, 0x4f4a44);   // faixa escura do pátio
 
-  // Rampa em escada, de x -24 a -12, que sobe até o deque
+  // Rampa em escada, de x -20 a -8, que sobe até o deque
   for (let i = 0; i < 6; i++) {
-    solid(-24 + i * 2 + 1, 0, 2, (i + 1) * 0.5, 12, 0x9a9488);
+    solid(-20 + i * 2 + 1, 0, 2, (i + 1) * 0.5, 12, 0x9a9488);
   }
   // Deque elevado, ligado ao topo da rampa
-  solid(-7, 0, 10, 3, 12, 0xb9b3a7);
+  solid(-4, 0, 8, 3, 12, 0xb9b3a7);
 
   // Prédio central e escada até o telhado
-  solid(20, 0, 14, 6, 14, 0xb9b3a7);
+  solid(16, 0, 12, 6, 12, 0xb9b3a7);
   for (let i = 0; i < 12; i++) {
-    solid(5 + i * 0.667 + 0.33, 0, 0.67, (i + 1) * 0.5, 10, 0x8f8a80);
+    solid(3 + i * 0.583 + 0.29, 0, 0.6, (i + 1) * 0.5, 10, 0x8f8a80);
   }
 
-  // Blocos de cobertura espalhados, fora do pátio central
+  // Blocos de cobertura espalhados, fora do pátio e do prédio
   const coverColors = [0x5d5a54, 0x6b6660, 0x7b7468];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 10; i++) {
     let x = 0;
     let z = 0;
     for (let tries = 0; tries < 20; tries++) {
-      x = (rnd() * 2 - 1) * 48;
-      z = (rnd() * 2 - 1) * 48;
-      const nearCenter = Math.abs(x) < 9 && Math.abs(z) < 9;
-      const nearDeque = x > -14 && x < 0 && z > -8 && z < 8;
-      const nearBuilding = Math.abs(x - 20) < 9 && Math.abs(z) < 9;
+      x = (rnd() * 2 - 1) * 34;
+      z = (rnd() * 2 - 1) * 34;
+      const nearCenter = Math.abs(x) < 7 && Math.abs(z) < 7;
+      const nearDeque = x > -12 && x < 2 && z > -8 && z < 8;
+      const nearBuilding = Math.abs(x - 16) < 8 && Math.abs(z) < 8;
       if (!nearCenter && !nearDeque && !nearBuilding) break;
     }
     const h = [1.2, 1.2, 2.4][i % 3];
@@ -96,10 +104,10 @@ export function createSquad(THREE, scene, world, state, camera) {
   }
 
   // Muros baixos (dá para escalar pulando)
-  solid(-30, 20, 14, 1.1, 0.6, 0x6b6660);
-  solid(30, -24, 0.6, 1.1, 14, 0x6b6660);
-  solid(-22, -34, 10, 1.1, 0.6, 0x6b6660);
-  solid(36, 30, 12, 1.1, 0.6, 0x6b6660);
+  solid(-24, 16, 10, 1.1, 0.6, 0x6b6660);
+  solid(24, -20, 0.6, 1.1, 10, 0x6b6660);
+  solid(-16, -28, 8, 1.1, 0.6, 0x6b6660);
+  solid(26, 24, 9, 1.1, 0.6, 0x6b6660);
 
   // Desenha tudo em um lote
   const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -122,18 +130,18 @@ export function createSquad(THREE, scene, world, state, camera) {
 
   // ---------- Suprimentos ----------
   const pickups = [];
-  for (let i = 0; i < 16; i++) {
-    const x = OX + (rnd() * 2 - 1) * 50;
-    const z = OZ + (rnd() * 2 - 1) * 50;
+  for (let i = 0; i < 12; i++) {
+    const x = OX + (rnd() * 2 - 1) * 30;
+    const z = OZ + (rnd() * 2 - 1) * 30;
     const type = i % 2 ? 'ammo' : 'heal';
-    const mesh = new THREE.Mesh(
+    const pm = new THREE.Mesh(
       BOX,
       new THREE.MeshLambertMaterial({ color: type === 'heal' ? 0x3fd06b : 0xffd34d })
     );
-    mesh.scale.set(0.7, 0.7, 0.7);
-    mesh.position.set(x, 0.7, z);
-    scene.add(mesh);
-    pickups.push({ mesh, type, taken: false, baseY: 0.7 });
+    pm.scale.set(0.7, 0.7, 0.7);
+    pm.position.set(x, 0.7, z);
+    scene.add(pm);
+    pickups.push({ mesh: pm, type, taken: false, baseY: 0.7 });
   }
 
   // ---------- Zona ----------
@@ -202,16 +210,18 @@ export function createSquad(THREE, scene, world, state, camera) {
   // Anda sem atravessar paredes (objetos com topo acima de 0,6 bloqueiam)
   const moveAlly = (a, dx, dz) => {
     const r = 0.5;
-    const blockedAt = (x, z) => colliders.some(c =>
-      x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ && (c.top ?? 99) > 0.6
+    const blockedAt = (x, z) => colliders.some(co =>
+      x + r > co.minX && x - r < co.maxX && z + r > co.minZ && z - r < co.maxZ && (co.top ?? 99) > 0.6
     );
     if (!blockedAt(a.x + dx, a.z)) a.x += dx;
     if (!blockedAt(a.x, a.z + dz)) a.z += dz;
   };
 
+  let allyDmgMul = 1;
+  let allyHpMax = 100;
+
   const updateAllies = (dt, pos, enemies) => {
     allies.forEach((a, i) => {
-      // Aliado caído: some do mapa
       if (a.hp <= 0) {
         if (!a.dead) {
           a.dead = true;
@@ -225,7 +235,7 @@ export function createSquad(THREE, scene, world, state, camera) {
 
       // Inimigo mais perto deste aliado (decisão individual)
       let foe = null;
-      let foeDist = 45;
+      let foeDist = 40;
       for (const e of enemies.list) {
         if (!e.alive) continue;
         const d = Math.hypot(e.x - a.x, e.z - a.z);
@@ -240,31 +250,30 @@ export function createSquad(THREE, scene, world, state, camera) {
       let hold = false;
 
       if (role === 'ataque' && foe) {
-        // Avança e fica a uns 12 metros do inimigo
+        // Avança e fica a uns 10 metros do inimigo
         const dx = a.x - foe.x;
         const dz = a.z - foe.z;
         const d = Math.hypot(dx, dz) || 1;
-        tx = foe.x + (dx / d) * 12;
-        tz = foe.z + (dz / d) * 12;
+        tx = foe.x + (dx / d) * 10;
+        tz = foe.z + (dz / d) * 10;
       } else if (role === 'flanco' && foe) {
-        // Contorna o inimigo pelo lado, a uns 10 metros de distância
+        // Contorna o inimigo pelo lado, a uns 8 metros de distância
         const dx = foe.x - pos.x;
         const dz = foe.z - pos.z;
         const d = Math.hypot(dx, dz) || 1;
         const side = i === 2 ? 1 : -1;
-        tx = foe.x + (-dz / d) * 10 * side;
-        tz = foe.z + (dx / d) * 10 * side;
-      } else if (role === 'cobertura' && foe && foeDist < 25) {
+        tx = foe.x + (-dz / d) * 8 * side;
+        tz = foe.z + (dx / d) * 8 * side;
+      } else if (role === 'cobertura' && foe && foeDist < 22) {
         // Segura a posição perto do jogador e atira
         hold = true;
       } else {
         // Acompanha o jogador, cada um do seu jeito
         const angles = [2.6, -2.6, 0];
-        const dist = [6, 7, 9];
+        const dist = [5, 6, 8];
         const ang = angles[i % 3];
         tx = pos.x + Math.sin(ang) * dist[i % 3] * -1;
         tz = pos.z + Math.cos(ang) * dist[i % 3] * -1;
-        // Pequeno balanço para não andar como robô
         tx += Math.sin(a.jT * 1.3 + i) * 0.8;
         tz += Math.cos(a.jT * 1.1 + i) * 0.8;
       }
@@ -279,7 +288,6 @@ export function createSquad(THREE, scene, world, state, camera) {
         }
       }
 
-      // Olha para o inimigo mais perto, ou para o jogador
       const lookX = foe ? foe.x : pos.x;
       const lookZ = foe ? foe.z : pos.z;
       a.group.position.set(a.x, 0, a.z);
@@ -308,14 +316,60 @@ export function createSquad(THREE, scene, world, state, camera) {
     });
   };
 
-  // ---------- Modo ----------
+  // ---------- Partida ----------
   let active = false;
-  let allyDmgMul = 1;
-  let allyHpMax = 100;
-  let over = false;
   let t = 0;
+  let ours = 0;
+  let theirs = 0;
+  let roundPause = 0;
+  let respawnT = 0;
+  let matchOver = false;
 
-  // Entra no mapa squad: limpa a cidade, cria inimigos e aliados
+  const placeEnemies = (enemies) => {
+    for (const e of enemies.list) scene.remove(e.group);
+    enemies.list.length = 0;
+    enemies.hitboxes.length = 0;
+    enemies.noRevive = true;
+    for (const [x, z] of ENEMY_SPAWNS) enemies.spawn(OX + x, OZ + z);
+  };
+
+  // Começa uma rodada: reseta inimigos, aliados, suprimentos, zona e o jogador
+  const startRound = (enemies, player) => {
+    placeEnemies(enemies);
+
+    if (!allies.length) {
+      for (let i = 0; i < 3; i++) allies.push(makeAlly());
+    }
+    enemies.allies.length = 0;
+    for (const a of allies) {
+      a.x = PLAYER_SPAWN.x;
+      a.z = PLAYER_SPAWN.z - 4;
+      a.hp = allyHpMax;
+      a.dead = false;
+      a.cd = 0.5;
+      if (!a.group.parent) scene.add(a.group);
+      enemies.allies.push(a);
+    }
+
+    for (const pk of pickups) {
+      if (pk.taken) {
+        pk.taken = false;
+        scene.add(pk.mesh);
+      }
+    }
+
+    camera.position.set(PLAYER_SPAWN.x, 1.7, PLAYER_SPAWN.z);
+    player.feetY = 0;
+    player.velocity.set(0, 0, 0);
+    state.hp = 100;
+
+    t = 0;
+    phase = -1;
+    respawnT = 0;
+    roundPause = 0;
+  };
+
+  // Entra no modo: zera o placar e começa a primeira rodada
   const enter = (enemies, player, diff = {}) => {
     const en = DIFFICULTY.enemy[diff.enemy] || DIFFICULTY.enemy.normal;
     const tm = DIFFICULTY.team[diff.team] || DIFFICULTY.team.normal;
@@ -323,39 +377,33 @@ export function createSquad(THREE, scene, world, state, camera) {
     allyHpMax = tm.allyHp;
     allyDmgMul = tm.allyDmg;
 
-    for (const e of enemies.list) scene.remove(e.group);
-    enemies.list.length = 0;
-    enemies.hitboxes.length = 0;
-    enemies.noRevive = true;
-
-    for (const [x, z] of ENEMY_SPAWNS) enemies.spawn(OX + x, OZ + z);
-
-    if (!allies.length) {
-      for (let i = 0; i < 3; i++) allies.push(makeAlly());
-    }
-    // Aliados voltam com vida cheia e entram na lista de alvos dos inimigos
-    enemies.allies.length = 0;
-    for (const a of allies) {
-      a.x = OX;
-      a.z = OZ - 4;
-      a.hp = allyHpMax;
-      a.dead = false;
-      if (!a.group.parent) scene.add(a.group);
-      enemies.allies.push(a);
-    }
-
-    camera.position.set(OX, 1.7, OZ - 42);
-    player.feetY = 0;
-    player.velocity.set(0, 0, 0);
-
+    ours = 0;
+    theirs = 0;
+    matchOver = false;
     active = true;
-    over = false;
-    t = 0;
-    phase = -1;
+    startRound(enemies, player);
   };
 
-  // Retorna 'playing', 'won', 'dead' ou 'idle'
-  const update = (dt, pos, enemies, weapon) => {
+  // Salva as rodadas vencidas, para virar moedas depois
+  const saveResult = (won) => {
+    let data = { rodadas: 0, partidas: 0, vitorias: 0 };
+    try {
+      data = { ...data, ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') };
+    } catch (err) {
+      // Sem dados salvos, começa do zero
+    }
+    data.rodadas += ours;
+    data.partidas += 1;
+    if (won) data.vitorias += 1;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    } catch (err) {
+      // Sem armazenamento, o resultado vale só nesta sessão
+    }
+  };
+
+  // Retorna 'idle', 'playing', 'won_round', 'lost_round', 'respawn', 'match_won' ou 'match_lost'
+  const update = (dt, pos, enemies, weapon, player) => {
     for (let i = shots.length - 1; i >= 0; i--) {
       shots[i].life -= dt;
       if (shots[i].life <= 0) {
@@ -365,7 +413,15 @@ export function createSquad(THREE, scene, world, state, camera) {
       }
     }
 
-    if (!active || over) return 'idle';
+    if (!active || matchOver) return 'idle';
+
+    // Pausa entre rodadas: o próximo começa sozinho
+    if (roundPause > 0) {
+      roundPause -= dt;
+      if (roundPause <= 0) startRound(enemies, player);
+      return 'idle';
+    }
+
     t += dt;
 
     // Fase da zona
@@ -380,14 +436,14 @@ export function createSquad(THREE, scene, world, state, camera) {
 
     // Fora da zona: perde vida
     const dist = Math.hypot(pos.x - OX, pos.z - OZ);
-    if (dist > PHASES[phase].radius) state.hp -= 5 * dt;
+    if (state.hp > 0 && dist > PHASES[phase].radius) state.hp = Math.max(0, state.hp - 5 * dt);
 
     // Suprimentos
     for (const pk of pickups) {
       if (pk.taken) continue;
       pk.mesh.rotation.y += dt * 2;
       pk.mesh.position.y = pk.baseY + Math.sin(t * 3 + pk.baseY) * 0.15;
-      if (Math.hypot(pos.x - pk.mesh.position.x, pos.z - pk.mesh.position.z) < 1.8) {
+      if (state.hp > 0 && Math.hypot(pos.x - pk.mesh.position.x, pos.z - pk.mesh.position.z) < 1.8) {
         pk.taken = true;
         scene.remove(pk.mesh);
         if (pk.type === 'heal') {
@@ -400,16 +456,49 @@ export function createSquad(THREE, scene, world, state, camera) {
 
     updateAllies(dt, pos, enemies);
 
+    // Vitória na rodada: todos os inimigos caíram
     if (!enemies.list.some(e => e.alive)) {
-      over = true;
-      return 'won';
+      ours += 1;
+      roundPause = ROUND_PAUSE;
+      if (ours >= WIN_POINTS) {
+        matchOver = true;
+        saveResult(true);
+        return 'match_won';
+      }
+      return 'won_round';
     }
+
+    // Morte do jogador
     if (state.hp <= 0) {
-      over = true;
-      return 'dead';
+      const alliesAlive = allies.some(a => a.hp > 0);
+      if (alliesAlive) {
+        respawnT += dt;
+        if (respawnT >= RESPAWN_TIME) {
+          respawnT = 0;
+          camera.position.set(PLAYER_SPAWN.x, 1.7, PLAYER_SPAWN.z);
+          player.feetY = 0;
+          player.velocity.set(0, 0, 0);
+          state.hp = 100;
+          return 'respawn';
+        }
+        return 'playing';
+      }
+
+      // Sem jogador e sem aliados: o time adversário vence a rodada
+      theirs += 1;
+      roundPause = ROUND_PAUSE;
+      if (theirs >= WIN_POINTS) {
+        matchOver = true;
+        saveResult(false);
+        return 'match_lost';
+      }
+      return 'lost_round';
     }
+
     return 'playing';
   };
 
-  return { enter, update, spawn: { x: OX, z: OZ - 42 } };
+  const getScore = () => ({ ours, theirs });
+
+  return { enter, update, getScore, spawn: PLAYER_SPAWN };
 }
