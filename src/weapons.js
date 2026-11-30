@@ -161,6 +161,21 @@ function grenadeBlastSound() {
   burst(t + 0.05, 0.6, 'highpass', 600, 0.5, 0.4); // estilhaços
 }
 
+function smgSound() {
+  const t = now();
+  burst(t, 0.03, 'highpass', 2800, 0.6, 0.7, 0.0005); // estalo rápido
+  burst(t, 0.07, 'bandpass', 1200, 1, 0.4);
+  sweep(t, 0.1, 200, 90, 0.4);
+}
+
+function sniperSound() {
+  const t = now();
+  burst(t, 0.03, 'highpass', 3500, 0.6, 1.2, 0.0005); // crack muito seco
+  sweep(t, 0.9, 120, 30, 1.0);                        // estrondo longo
+  burst(t, 0.9, 'lowpass', 600, 0.5, 0.3);            // cauda
+  click(t + 0.55, 2500, 0.35);                        // ferrolho do sniper
+}
+
 const PRESETS = [
   { name: 'PISTOLA', damage: 40, auto: false, fireRate: 0.3, pellets: 1, spread: 0, range: 60,
     mag: 12, reload: 1.0, recoil: 0.10, pull: 0.03, barrel: 0.45, body: 0x2f3338,
@@ -173,7 +188,13 @@ const PRESETS = [
     sound: shotgunSound },
   { name: 'GRANADA', damage: 80, radius: 6, throwable: true, auto: false, fireRate: 1.0,
     pellets: 1, spread: 0, range: 20, mag: 3, reload: 3, recoil: 0, pull: 0, barrel: 0.2,
-    body: 0x4f5b3a, fuse: 1.4, speed: 16, sound: grenadeThrowSound }
+    body: 0x4f5b3a, fuse: 1.4, speed: 16, sound: grenadeThrowSound },
+  { name: 'SUBMETRALHADORA', damage: 16, auto: true, fireRate: 0.07, pellets: 1, spread: 0.02,
+    range: 60, mag: 30, reload: 1.5, recoil: 0.04, pull: 0.015, barrel: 0.5, body: 0x2a2f36,
+    sound: smgSound },
+  { name: 'SNIPER', damage: 100, auto: false, fireRate: 1.4, pellets: 1, spread: 0, range: 150,
+    mag: 5, reload: 2.4, recoil: 0.18, pull: 0.05, barrel: 1.1, body: 0x3b4a3a,
+    sound: sniperSound }
 ];
 
 // Cores de rastro e partículas
@@ -206,6 +227,9 @@ export class Weapon {
     this.swapT = 0;
     this.throwT = 0;
     this.lastCam = null;
+    this.iceCd = 0;
+    this.iceWalls = [];
+    this.iceGeo = this.gunBox;
 
     this.state = PRESETS.map(p => ({ ammo: p.mag, reloadT: 0 }));
     this.ammo = 0;
@@ -252,6 +276,7 @@ export class Weapon {
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
     window.addEventListener('blur', release);
+    this.bindIce();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.trigger = false;
     });
@@ -449,6 +474,80 @@ export class Weapon {
     this.spawnParticles(pos, 0xff8a2a, 30, 8, 0.6);
     this.spawnParticles(pos, 0x9a9a9a, 16, 5, 1.0);
     if (this.onExplode) this.onExplode(pos.x, pos.z, radius, damage);
+  }
+
+  bindIce() {
+    this.iceBtn = document.querySelector('#ice');
+    this.iceBtn?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.placeIceWall();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyQ' && !e.repeat) this.placeIceWall();
+    });
+  }
+
+  // Parede de gelo na frente do jogador: bloqueia tiros e passagem por 6 segundos
+  placeIceWall() {
+    if (this.iceCd > 0) return;
+    this.iceCd = 12;
+
+    const THREE = this.THREE;
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    dir.y = 0;
+    dir.normalize();
+
+    // Parede alinhada aos eixos, no lado que o jogador está olhando
+    const alongX = Math.abs(dir.x) > Math.abs(dir.z);
+    const cx = this.camera.position.x + dir.x * 3.5;
+    const cz = this.camera.position.z + dir.z * 3.5;
+    const W = 4;
+    const H = 2.6;
+    const T = 0.4;
+    const sx = alongX ? T : W;
+    const sz = alongX ? W : T;
+
+    const material = new THREE.MeshLambertMaterial({
+      color: 0xaee8ff,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false
+    });
+    const mesh = new THREE.Mesh(this.gunBox, material);
+    mesh.position.set(cx, H / 2, cz);
+    mesh.scale.set(sx, H, sz);
+    this.scene.add(mesh);
+
+    const collider = { minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2 };
+    if (this.enemies) this.enemies.colliders.push(collider);
+
+    this.iceWalls.push({ mesh, material, collider, life: 6 });
+    this.spawnParticles(new THREE.Vector3(cx, 1.2, cz), 0xdff7ff, 14, 4, 0.6);
+  }
+
+  updateIce(dt) {
+    this.iceCd = Math.max(0, this.iceCd - dt);
+    if (this.iceBtn) {
+      const text = this.iceCd > 0 ? `${Math.ceil(this.iceCd)}s` : 'GELO';
+      if (this.iceBtn.textContent !== text) this.iceBtn.textContent = text;
+    }
+
+    for (let i = this.iceWalls.length - 1; i >= 0; i--) {
+      const w = this.iceWalls[i];
+      w.life -= dt;
+      // Some devagar no último segundo
+      w.material.opacity = 0.72 * Math.min(1, Math.max(0, w.life));
+      if (w.life <= 0) {
+        this.scene.remove(w.mesh);
+        w.material.dispose();
+        if (this.enemies) {
+          const idx = this.enemies.colliders.indexOf(w.collider);
+          if (idx >= 0) this.enemies.colliders.splice(idx, 1);
+        }
+        this.iceWalls.splice(i, 1);
+      }
+    }
   }
 
   // Distância até a primeira parede sólida (janelas e vidros não contam)
@@ -682,6 +781,8 @@ export class Weapon {
         this.effects.splice(i, 1);
       }
     }
+
+    this.updateIce(dt);
 
     // Granadas: caem, quicam e explodem quando o pavio acaba
     for (let i = this.grenades.length - 1; i >= 0; i--) {
