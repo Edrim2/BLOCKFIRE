@@ -14,7 +14,6 @@ import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
 
-// Física
 let CANNON = null;
 
 try {
@@ -29,12 +28,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc4d5);
 scene.fog = new THREE.Fog(0x9bc4d5, 45, 140);
 
-const camera = new THREE.PerspectiveCamera(
-  75,
-  innerWidth / innerHeight,
-  0.1,
-  200
-);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 200);
 
 const renderer = new THREE.WebGLRenderer({
   antialias: false,
@@ -45,16 +39,13 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
 game.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x657080, 2.0));
+scene.add(new THREE.HemisphereLight(0xffffff, 0x657080, 2));
 
 const sun = new THREE.DirectionalLight(0xffffff, 1.5);
 sun.position.set(-20, 35, 15);
 scene.add(sun);
 
-const state = {
-  hp: 100,
-  kills: 0
-};
+const state = { hp: 100, kills: 0 };
 
 const QUALITY = {
   baixo: { cap: 1 },
@@ -63,10 +54,14 @@ const QUALITY = {
 };
 
 const settings = loadSettings();
-
 const world = createWorld(THREE, scene);
 const player = new Player(THREE, camera);
 const controls = new Controls(renderer.domElement, camera, player);
+
+let mode = 'sobrevivencia';
+let started = false;
+let paused = false;
+let last = performance.now();
 
 function applySettings(s) {
   const q = QUALITY[s.quality] || QUALITY.alto;
@@ -88,39 +83,26 @@ function applySettings(s) {
   );
 }
 
-// Modos
-let mode = 'sobrevivencia';
+const enemies = new Enemies(THREE, scene, state, world.colliders);
+const zombies = new Zombies(THREE, scene, state, world.colliders);
 
-const enemies = new Enemies(
-  THREE,
-  scene,
-  state,
-  world.colliders
-);
-
-const zombies = new Zombies(
-  THREE,
-  scene,
-  state,
-  world.colliders
-);
-
-// Inventário e loot
 const inventory = new Inventory();
-const inventoryUI = new InventoryUI(inventory);
 
-const loot = new Loot(
-  THREE,
-  scene,
-  world.spawns
-);
+const inventoryUI = new InventoryUI(inventory, visible => {
+  paused = visible;
 
-// Combate compartilhado
+  if (!visible && started && !controls.isTouch) {
+    renderer.domElement.requestPointerLock?.();
+  } else if (visible) {
+    document.exitPointerLock?.();
+  }
+});
+
+const loot = new Loot(THREE, scene, world.spawns);
+
 const combat = {
   get hitboxes() {
-    return mode === 'zumbi'
-      ? zombies.hitboxes
-      : enemies.hitboxes;
+    return mode === 'zumbi' ? zombies.hitboxes : enemies.hitboxes;
   },
 
   get colliders() {
@@ -128,19 +110,13 @@ const combat = {
   },
 
   applyHit(object, damage) {
-    if (mode === 'zumbi') {
-      zombies.applyHit(object, damage);
-    } else {
-      enemies.applyHit(object, damage);
-    }
+    if (mode === 'zumbi') zombies.applyHit(object, damage);
+    else enemies.applyHit(object, damage);
   },
 
   damageArea(x, z, radius, damage) {
-    if (mode === 'zumbi') {
-      zombies.damageArea(x, z, radius, damage);
-    } else {
-      enemies.damageArea(x, z, radius, damage);
-    }
+    if (mode === 'zumbi') zombies.damageArea(x, z, radius, damage);
+    else enemies.damageArea(x, z, radius, damage);
   }
 };
 
@@ -153,11 +129,8 @@ const weapon = new Weapon(
   combat
 );
 
-// Física do mundo
 const physics = CANNON
-  ? new CANNON.World({
-      gravity: new CANNON.Vec3(0, -18, 0)
-    })
+  ? new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) })
   : null;
 
 if (physics) {
@@ -176,26 +149,17 @@ const debris = [];
 const debrisGeo = new THREE.BoxGeometry(1, 1, 1);
 const debrisMats = new Map();
 
-const debrisMat = (color) => {
+function debrisMat(color) {
   if (!debrisMats.has(color)) {
-    debrisMats.set(
-      color,
-      new THREE.MeshLambertMaterial({ color })
-    );
+    debrisMats.set(color, new THREE.MeshLambertMaterial({ color }));
   }
-
   return debrisMats.get(color);
-};
+}
 
 function removeDebris(i) {
   const d = debris[i];
-
   scene.remove(d.mesh);
-
-  if (physics) {
-    physics.removeBody(d.body);
-  }
-
+  if (physics) physics.removeBody(d.body);
   debris.splice(i, 1);
 }
 
@@ -203,24 +167,14 @@ function spawnDebris(pieces, ex, ez) {
   if (!physics) return;
 
   for (const p of pieces) {
-    const mesh = new THREE.Mesh(
-      debrisGeo,
-      debrisMat(p.color)
-    );
-
+    const mesh = new THREE.Mesh(debrisGeo, debrisMat(p.color));
     mesh.scale.set(p.sx, p.sy, p.sz);
     mesh.position.set(p.x, p.y, p.z);
     scene.add(mesh);
 
     const body = new CANNON.Body({
       mass: Math.max(1, p.sx * p.sy * p.sz),
-      shape: new CANNON.Box(
-        new CANNON.Vec3(
-          p.sx / 2,
-          p.sy / 2,
-          p.sz / 2
-        )
-      )
+      shape: new CANNON.Box(new CANNON.Vec3(p.sx / 2, p.sy / 2, p.sz / 2))
     });
 
     body.position.set(p.x, p.y, p.z);
@@ -231,9 +185,9 @@ function spawnDebris(pieces, ex, ez) {
     const push = 6 + Math.random() * 3;
 
     body.velocity.set(
-      (dx / d) * push,
+      dx / d * push,
       2 + Math.random() * 4,
-      (dz / d) * push
+      dz / d * push
     );
 
     body.angularVelocity.set(
@@ -246,9 +200,7 @@ function spawnDebris(pieces, ex, ez) {
     debris.push({ mesh, body, life: 12 });
   }
 
-  while (debris.length > 160) {
-    removeDebris(0);
-  }
+  while (debris.length > 160) removeDebris(0);
 }
 
 function updatePhysics(dt) {
@@ -261,7 +213,6 @@ function updatePhysics(dt) {
 
     d.mesh.position.copy(d.body.position);
     d.mesh.quaternion.copy(d.body.quaternion);
-
     d.life -= dt;
 
     if (d.life <= 0 || d.body.position.y < -10) {
@@ -270,22 +221,17 @@ function updatePhysics(dt) {
   }
 }
 
-// Explosões
 let shake = 0;
 
 weapon.onExplode = (x, z, radius, damage) => {
   shake = Math.max(shake, 0.3);
-
   const pieces = world.explode(x, z, radius, damage);
-
   spawnDebris(pieces, x, z);
-
   combat.damageArea(x, z, radius, damage);
 };
 
 applySettings(settings);
 
-// Interface de coleta
 const lootPrompt = document.createElement('div');
 
 Object.assign(lootPrompt.style, {
@@ -329,8 +275,7 @@ actionPanel.innerHTML = `
 const actionStyle = document.createElement('style');
 
 actionStyle.textContent = `
-  #bf-pickup,
-  #bf-inventory-button {
+  #bf-pickup, #bf-inventory-button {
     border: 1px solid #9cbd60;
     border-radius: 9px;
     padding: 13px 17px;
@@ -339,11 +284,10 @@ actionStyle.textContent = `
     font-weight: bold;
     font-size: 12px;
     cursor: pointer;
+    touch-action: manipulation;
   }
 
-  #bf-pickup {
-    background: #526c32ee;
-  }
+  #bf-pickup { background: #526c32ee; }
 `;
 
 document.head.appendChild(actionStyle);
@@ -371,21 +315,21 @@ function collectLoot() {
 
 pickupButton.addEventListener('pointerdown', e => {
   e.preventDefault();
+  e.stopPropagation();
   collectLoot();
 });
 
 inventoryButton.addEventListener('pointerdown', e => {
   e.preventDefault();
+  e.stopPropagation();
 
-  if (mode !== 'zumbi' || !started) return;
-
-  inventoryUI.toggle();
-  paused = inventoryUI.visible;
+  if (mode === 'zumbi' && started) {
+    inventoryUI.toggle();
+  }
 });
 
-let started = false;
-let paused = false;
-let last = performance.now();
+let enemiesSpawned = false;
+let matchStart = 0;
 
 const startButton = document.querySelector('#start');
 const message = document.querySelector('#message');
@@ -394,14 +338,13 @@ const scoreDisplay = document.querySelector('#score');
 
 startButton.style.display = 'none';
 
-// HUD
 applyHudLayout();
 
 const hudEditor = createHudEditor({
   onOpen: () => {
     paused = true;
+    document.exitPointerLock?.();
   },
-
   onClose: () => {
     paused = false;
   }
@@ -409,19 +352,14 @@ const hudEditor = createHudEditor({
 
 const settingsMenu = createSettings({
   settings,
-
   onChange: applySettings,
-
   onHudEdit: () => hudEditor.open(),
-
   onOpen: () => {
     paused = true;
     document.exitPointerLock?.();
   },
-
   onClose: () => {
     paused = false;
-
     if (started && !controls.isTouch) {
       renderer.domElement.requestPointerLock?.();
     }
@@ -433,12 +371,8 @@ const mainMenu = createMenu({
   onSettings: () => settingsMenu.show()
 });
 
-let enemiesSpawned = false;
-let matchStart = 0;
-
 function startGame(chosen) {
   mode = chosen || 'sobrevivencia';
-
   matchStart = performance.now();
 
   if (mode === 'sobrevivencia' && !enemiesSpawned) {
@@ -450,9 +384,19 @@ function startGame(chosen) {
     inventory.clear();
     inventoryUI.render();
 
-    loot.spawnAll(world.spawns);
-    zombies.spawnAll(world.spawns);
+    const nearbySpawns = [
+      [-24, 8],
+      [24, 8],
+      [0, -28],
+      [0, 40],
+      [-32, -32],
+      [32, -32],
+      [-32, 40],
+      [32, 40]
+    ];
 
+    loot.spawnAll(nearbySpawns);
+    zombies.spawnAll(nearbySpawns);
     actionPanel.style.display = 'flex';
   } else {
     actionPanel.style.display = 'none';
@@ -462,14 +406,12 @@ function startGame(chosen) {
 
   started = true;
   paused = false;
-
   message.textContent = '';
 
   mainMenu.hide();
   controls.activate();
 }
 
-// Treino
 const respawnLeft = new Map();
 
 function updateTargets(dt) {
@@ -489,14 +431,12 @@ function updateTargets(dt) {
   }
 }
 
-// Morte
 function handlePlayerDeath() {
   started = false;
   paused = false;
 
   actionPanel.style.display = 'none';
   lootPrompt.style.display = 'none';
-
   inventoryUI.hide();
 
   recordGame(state.kills);
@@ -504,14 +444,12 @@ function handlePlayerDeath() {
   message.textContent = 'Você morreu. Toque para jogar de novo';
   message.style.pointerEvents = 'auto';
   message.style.cursor = 'pointer';
-
   message.onclick = () => location.reload();
 }
 
 enemies.onPlayerDeath = handlePlayerDeath;
 zombies.onPlayerDeath = handlePlayerDeath;
 
-// Controles existentes
 document.querySelector('#reload')?.addEventListener('pointerdown', e => {
   e.preventDefault();
   weapon.startReload();
@@ -524,40 +462,28 @@ document.querySelector('#jump').addEventListener('pointerdown', e => {
 
 document.querySelector('#fire').addEventListener('pointerdown', e => {
   e.preventDefault();
+  e.stopPropagation();
 
-  if (started && !paused) {
-    shoot();
-  }
+  if (started && !paused) shoot();
 });
 
 window.addEventListener('keydown', e => {
-  if (e.code === 'Space' && !paused) {
-    player.jump();
-  }
+  if (e.code === 'Space' && !paused) player.jump();
 
   if (e.repeat || !started || paused || mode !== 'zumbi') return;
 
-  if (e.code === 'KeyE') {
-    collectLoot();
-  }
-
-  if (e.code === 'KeyI') {
-    inventoryUI.toggle();
-    paused = inventoryUI.visible;
-  }
+  if (e.code === 'KeyE') collectLoot();
+  if (e.code === 'KeyI') inventoryUI.toggle();
 });
 
 renderer.domElement.addEventListener('click', () => {
-  if (started && !paused && !controls.isTouch) {
-    shoot();
-  }
+  if (started && !paused && !controls.isTouch) shoot();
 });
 
 function shoot() {
   weapon.fire();
 }
 
-// HUD
 const hpFill = document.querySelector('#hp-fill');
 const redScore = document.querySelector('#score-red');
 const timerEl = document.querySelector('#timer');
@@ -567,14 +493,9 @@ function updateHud() {
 
   healthEl.textContent = hp;
   hpFill.style.width = `${hp}%`;
+  hpFill.style.background = hp > 40 ? '#7bd88f' : '#e35d5d';
 
-  hpFill.style.background = hp > 40
-    ? '#7bd88f'
-    : '#e35d5d';
-
-  scoreDisplay.textContent = mode === 'treino'
-    ? weapon.hits
-    : state.kills;
+  scoreDisplay.textContent = mode === 'treino' ? weapon.hits : state.kills;
 
   if (mode === 'zumbi') {
     redScore.textContent = zombies.list.filter(z => z.alive).length;
@@ -588,13 +509,10 @@ function updateHud() {
     ? Math.floor((performance.now() - matchStart) / 1000)
     : 0;
 
-  const mm = String(Math.floor(secs / 60)).padStart(2, '0');
-  const ss = String(secs % 60).padStart(2, '0');
-
-  timerEl.textContent = `${mm}:${ss}`;
+  timerEl.textContent =
+    `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
 }
 
-// Câmera e loop
 let lastHp = 100;
 let bobPhase = 0;
 
@@ -612,9 +530,7 @@ function loop(now) {
 
   if (started && !paused) {
     controls.update(dt);
-
     player.update(dt, world.colliders);
-
     weapon.update(dt);
 
     if (mode === 'sobrevivencia') {
@@ -623,13 +539,12 @@ function loop(now) {
 
     if (mode === 'zumbi') {
       zombies.update(dt, camera.position);
-
       loot.update(dt, camera.position);
 
       const nearby = loot.getNearby();
 
       if (nearby) {
-        lootPrompt.textContent = `${nearby.name}  |  APERTE E OU PEGAR`;
+        lootPrompt.textContent = `${nearby.name} | APERTE E OU PEGAR`;
         lootPrompt.style.display = 'block';
         pickupButton.style.display = 'block';
       } else {
@@ -649,26 +564,17 @@ function loop(now) {
   lastBase.copy(camera.position);
 
   const moving = started && !paused && speed > 1.5 ? 1 : 0;
-
   bobPhase += dt * 10 * moving;
-
   camOffset.y = Math.sin(bobPhase) * 0.04 * moving;
 
-  if (state.hp < lastHp) {
-    shake = Math.max(shake, 0.15);
-  }
-
+  if (state.hp < lastHp) shake = Math.max(shake, 0.15);
   lastHp = state.hp;
 
   if (shake > 0) {
     camOffset.x += (Math.random() - 0.5) * shake;
     camOffset.y += (Math.random() - 0.5) * shake;
-
     shake *= Math.exp(-dt * 6);
-
-    if (shake < 0.002) {
-      shake = 0;
-    }
+    if (shake < 0.002) shake = 0;
   }
 
   camera.position.add(camOffset);
@@ -679,7 +585,6 @@ function loop(now) {
 
 requestAnimationFrame(loop);
 
-// Redimensionamento
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
