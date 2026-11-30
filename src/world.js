@@ -1,6 +1,6 @@
 
 
-export function createMap(THREE, scene) {
+export function createWorld(THREE, scene) {
   const colliders = [];
   const targets = [];
 
