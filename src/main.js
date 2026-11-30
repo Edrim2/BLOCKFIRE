@@ -213,7 +213,11 @@ function startGame(chosen, diff) {
   mode = chosen || 'sobrevivencia';
   matchStart = performance.now();
   enemies.noRevive = mode === 'squad';
-  if (mode !== 'squad') enemies.tuning = { hp: 1, aim: 1, cd: 1 };
+  if (mode !== 'squad') {
+    enemies.tuning = { hp: 1, aim: 1, cd: 1 };
+    enemies.arena = null; // fora do squad, os inimigos andam pela cidade inteira
+    enemies.playerUnit = null; // o jogador só cai no modo squad (tem aliados para socorrer)
+  }
   if (mode === 'squad') squad.enter(enemies, player, diff);
   if (mode === 'sobrevivencia' && !enemiesSpawned) {
     enemies.spawnAll(world.spawns);
@@ -253,18 +257,23 @@ enemies.onPlayerDeath = () => {
   message.onclick = () => location.reload();
 };
 
+// Caído ou esperando renascer (só no squad): sem mover, atirar, pular ou recarregar
+const incapacitated = () => mode === 'squad' && squad.isPlayerIncapacitated();
+
 document.querySelector('#reload')?.addEventListener('pointerdown', e => {
   e.preventDefault();
+  if (incapacitated()) return;
   weapon.startReload();
 });
 
 document.querySelector('#dash')?.addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (started && !paused) player.dash();
+  if (started && !paused && !incapacitated()) player.dash();
 });
 
 document.querySelector('#jump').addEventListener('pointerdown', e => {
   e.preventDefault();
+  if (incapacitated()) return;
   player.jump();
 });
 
@@ -274,6 +283,7 @@ document.querySelector('#fire').addEventListener('pointerdown', e => {
 });
 
 window.addEventListener('keydown', e => {
+  if (incapacitated()) return;
   if (e.code === 'Space' && !paused) player.jump();
   if (e.code === 'ShiftLeft' && !paused) player.dash();
 });
@@ -283,6 +293,7 @@ renderer.domElement.addEventListener('click', () => {
 });
 
 function shoot() {
+  if (incapacitated()) return;
   weapon.fire();
 }
 
@@ -293,6 +304,46 @@ function showMsg(text) {
   msgTimer = setTimeout(() => {
     if (started) message.textContent = '';
   }, 2200);
+}
+
+// Painel de caído: contagem regressiva e barra de reviver (criado aqui, sem mexer no index.html)
+const downHud = document.createElement('div');
+downHud.style.cssText =
+  'position:fixed;left:50%;top:34%;transform:translateX(-50%);z-index:5;display:none;' +
+  'text-align:center;color:#fff;font:900 18px system-ui,Arial,sans-serif;letter-spacing:2px;' +
+  'text-shadow:0 2px 6px #000;pointer-events:none;';
+downHud.innerHTML =
+  '<div>VOCÊ ESTÁ CAÍDO</div>' +
+  '<div id="down-time" style="font-size:46px;line-height:1.1">30</div>' +
+  '<div style="width:200px;height:8px;background:#ffffff33;border-radius:4px;margin:8px auto 0;overflow:hidden">' +
+  '<div id="down-bar" style="height:100%;width:0;background:#7fe3ff"></div></div>' +
+  '<div id="down-sub" style="font-size:12px;opacity:.85;margin-top:6px;letter-spacing:1px"></div>';
+document.body.appendChild(downHud);
+
+const downVignette = document.createElement('div');
+downVignette.style.cssText =
+  'position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .3s;' +
+  'background:radial-gradient(circle at center,rgba(120,0,0,0) 40%,rgba(120,0,0,.55) 100%);';
+document.body.appendChild(downVignette);
+
+const downTimeEl = downHud.querySelector('#down-time');
+const downBarEl = downHud.querySelector('#down-bar');
+const downSubEl = downHud.querySelector('#down-sub');
+
+function updateDownHud() {
+  const info = started && mode === 'squad' ? squad.getPlayerDown() : null;
+  if (info && info.downed) {
+    downHud.style.display = 'block';
+    downVignette.style.opacity = '1';
+    downTimeEl.textContent = Math.max(0, Math.ceil(info.downT));
+    downBarEl.style.width = `${Math.round(info.progress * 100)}%`;
+    downSubEl.textContent = info.progress > 0
+      ? 'SENDO REVIVIDO...'
+      : 'AGUARDE UM ALIADO TE REVIVER';
+  } else {
+    downHud.style.display = 'none';
+    downVignette.style.opacity = '0';
+  }
 }
 
 const hpFill = document.querySelector('#hp-fill');
@@ -319,11 +370,14 @@ function updateHud() {
   const mm = String(Math.floor(secs / 60)).padStart(2, '0');
   const ss = String(secs % 60).padStart(2, '0');
   timerEl.textContent = `${mm}:${ss}`;
+
+  updateDownHud();
 }
 
 let lastHp = 100;
 let shake = 0;
 let bobPhase = 0;
+let crouch = 0; // 0 em pé, 1 caído (câmera baixa)
 const camOffset = new THREE.Vector3();
 const lastBase = camera.position.clone();
 
@@ -339,8 +393,23 @@ function loop(now) {
 
   if (started && !paused) {
     controls.update(dt);
+
+    // Caído: não anda, não atira e não usa o gelo. A física (gravidade) continua.
+    const down = incapacitated();
+    if (down) {
+      player.inputX = 0;
+      player.inputZ = 0;
+      weapon.trigger = false;
+    }
+
     player.update(dt, world.colliders);
     weapon.update(dt);
+
+    if (down) {
+      weapon.cooldown = Math.max(weapon.cooldown, 0.5);
+      weapon.iceCd = Math.max(weapon.iceCd, 1);
+    }
+
     if (mode === 'sobrevivencia' || mode === 'squad') enemies.update(dt, camera.position);
     if (mode === 'squad') {
       const st = squad.update(dt, camera.position, enemies, weapon, player);
@@ -348,6 +417,8 @@ function loop(now) {
       if (st === 'won_round') showMsg(`VOCÊ VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
       if (st === 'lost_round') showMsg(`TIME ADVERSÁRIO VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
       if (st === 'respawn') showMsg('VOCÊ RENASCEU');
+      if (st === 'down') showMsg('VOCÊ CAIU! UM ALIADO PODE TE REVIVER');
+      if (st === 'revived') showMsg('VOCÊ FOI REVIVIDO');
       if (st === 'match_won' || st === 'match_lost') {
         started = false;
         saveProgress();
@@ -362,12 +433,17 @@ function loop(now) {
     updatePhysics(dt);
   }
 
+  // Câmera desce suavemente quando o jogador está caído
+  const downNow = started && mode === 'squad' && squad.getPlayerDown().downed ? 1 : 0;
+  crouch += (downNow - crouch) * Math.min(1, dt * 6);
+
   // Balanço da cabeça ao andar; tremor em explosão ou quando leva dano
   const speed = dt > 0 ? camera.position.distanceTo(lastBase) / dt : 0;
   lastBase.copy(camera.position);
   const moving = started && !paused && speed > 1.5 ? 1 : 0;
   bobPhase += dt * 10 * moving;
   camOffset.y = Math.sin(bobPhase) * 0.04 * moving;
+  camOffset.y -= 1.1 * crouch;
 
   if (state.hp < lastHp) shake = Math.max(shake, 0.15);
   lastHp = state.hp;
