@@ -1,0 +1,327 @@
+
+const MAX_HP = 100;
+const SHOOT_RANGE = 35;
+const WAVE_SIZE = 5;
+const WAVE_DELAY = 3;
+const SPAWNS = [
+  [-12, -34], [12, -34], [-10, 32], [14, 34], [-40, 0],
+  [40, 0], [0, -50], [0, 50], [-46, 20], [46, -20]
+];
+
+export class Enemies {
+  constructor(THREE, scene, state, colliders) {
+    this.THREE = THREE;
+    this.scene = scene;
+    this.state = state; // { hp, kills }
+    this.colliders = colliders;
+
+    this.list = [];
+    this.hitboxes = [];
+    this.tracers = [];
+    this.playerPos = { x: 0, y: 1.7, z: 8 };
+    this.onPlayerDeath = null;
+    this.wave = 0;
+    this.waveT = 0;
+
+    this.box = new THREE.BoxGeometry(1, 1, 1);
+    this.mats = new Map();
+    this.hitMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false
+    });
+    this.tracerMat = new THREE.MeshBasicMaterial({
+      color: 0xff5544,
+      depthTest: false,
+      transparent: true
+    });
+
+    // Tela vermelha quando o jogador leva dano
+    this.flashEl = document.createElement('div');
+    this.flashEl.style.cssText =
+      'position:fixed;left:0;top:0;width:100%;height:100%;' +
+      'background:rgba(200,0,0,.35);opacity:0;pointer-events:none;' +
+      'transition:opacity .25s;z-index:4;';
+    document.body.appendChild(this.flashEl);
+  }
+
+  mat(color) {
+    if (!this.mats.has(color)) {
+      this.mats.set(color, new this.THREE.MeshLambertMaterial({ color }));
+    }
+    return this.mats.get(color);
+  }
+
+  part(parent, color, x, y, z, sx, sy, sz) {
+    const m = new this.THREE.Mesh(this.box, this.mat(color));
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    parent.add(m);
+    return m;
+  }
+
+  hitbox(parent, enemy, head, x, y, z, sx, sy, sz) {
+    const m = new this.THREE.Mesh(this.box, this.hitMat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.userData = { enemy, head };
+    parent.add(m);
+    this.hitboxes.push(m);
+    return m;
+  }
+
+  // Cria um inimigo na posição (x, z)
+  spawn(x, z) {
+    const THREE = this.THREE;
+    const group = new THREE.Group();
+    group.rotation.order = 'YXZ'; // a queda acontece no sentido em que ele olha
+    group.position.set(x, 0, z);
+    this.scene.add(group);
+
+    const shirt = 0x8c2f2f;
+    const pants = 0x2d3446;
+    const skin = 0xd9a77e;
+    const dark = 0x222222;
+
+    const e = {
+      group,
+      x,
+      z,
+      yaw: 0,
+      hp: MAX_HP,
+      alive: true,
+      state: 'idle',
+      cooldown: 1 + Math.random(),
+      lastSeen: null,
+      lostT: 0,
+      deathT: 0,
+      strafe: Math.random() < 0.5 ? 1 : -1,
+      muzzle: null
+    };
+
+    // Corpo: pernas, tronco, cabeça, braço e arma (cano aponta para -Z)
+    this.part(group, pants, -0.2, 0.45, 0, 0.3, 0.9, 0.3);
+    this.part(group, pants, 0.2, 0.45, 0, 0.3, 0.9, 0.3);
+    this.part(group, shirt, 0, 1.2, 0, 0.7, 0.9, 0.4);
+    this.part(group, skin, 0, 1.85, 0, 0.4, 0.4, 0.4);
+    this.part(group, shirt, 0.5, 1.2, -0.05, 0.25, 0.8, 0.25);
+    this.part(group, dark, 0.45, 1.25, -0.45, 0.12, 0.12, 0.7);
+
+    const muzzle = new THREE.Object3D();
+    muzzle.position.set(0.45, 1.25, -0.85);
+    group.add(muzzle);
+    e.muzzle = muzzle;
+
+    // Hitboxes invisíveis para o tiro
+    this.hitbox(group, e, false, 0, 1.2, 0, 0.8, 1.0, 0.5);
+    this.hitbox(group, e, true, 0, 1.85, 0, 0.5, 0.5, 0.5);
+
+    this.list.push(e);
+  }
+
+  // Uma onda de inimigos, com um a mais a cada onda (até 8)
+  spawnWave() {
+    this.wave++;
+    const count = WAVE_SIZE + Math.min(this.wave - 1, 3);
+    for (let i = 0; i < count; i++) {
+      const [x, z] = SPAWNS[(i + this.wave) % SPAWNS.length];
+      this.spawn(x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2);
+    }
+  }
+
+  // Chamado pela arma quando o tiro acerta uma hitbox
+  applyHit(obj, damage) {
+    const e = obj.userData.enemy;
+    if (!e || !e.alive) return false;
+
+    const dmg = obj.userData.head ? damage * 2.5 : damage;
+    e.hp -= dmg;
+
+    // Quem foi atingido passa a reagir e olha para o jogador
+    e.state = 'combat';
+    e.lostT = 0;
+    e.lastSeen = { x: this.playerPos.x, z: this.playerPos.z };
+
+    if (e.hp <= 0) this.kill(e);
+    return e.hp <= 0;
+  }
+
+  kill(e) {
+    e.alive = false;
+    e.deathT = 0;
+    this.hitboxes = this.hitboxes.filter(h => h.userData.enemy !== e);
+    this.state.kills++;
+  }
+
+  // Linha de visão: nenhuma parede, árvore, caixa ou janela inteira no caminho
+  lineOfSight(x0, z0, x1, z1) {
+    const steps = 14;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const x = x0 + (x1 - x0) * t;
+      const z = z0 + (z1 - z0) * t;
+      const blocked = this.colliders.some(c =>
+        x > c.minX - 0.05 && x < c.maxX + 0.05 &&
+        z > c.minZ - 0.05 && z < c.maxZ + 0.05
+      );
+      if (blocked) return false;
+    }
+    return true;
+  }
+
+  // Movimento com colisão, separando X e Z como o jogador
+  moveEnemy(e, dx, dz) {
+    const r = 0.4;
+    const blocked = (x, z) => this.colliders.some(c =>
+      x + r > c.minX && x - r < c.maxX &&
+      z + r > c.minZ && z - r < c.maxZ
+    );
+    if (!blocked(e.x + dx, e.z)) e.x += dx;
+    if (!blocked(e.x, e.z + dz)) e.z += dz;
+    e.x = Math.max(-95, Math.min(95, e.x));
+    e.z = Math.max(-95, Math.min(95, e.z));
+  }
+
+  damagePlayer(amount) {
+    if (this.state.hp <= 0) return;
+    this.state.hp = Math.max(0, this.state.hp - amount);
+
+    this.flashEl.style.opacity = '1';
+    setTimeout(() => { this.flashEl.style.opacity = '0'; }, 120);
+
+    if (this.state.hp <= 0 && this.onPlayerDeath) this.onPlayerDeath();
+  }
+
+  tracer(from, to) {
+    const THREE = this.THREE;
+    const len = from.distanceTo(to);
+    const geo = new THREE.CylinderGeometry(0.03, 0.03, len, 4);
+    const mesh = new THREE.Mesh(geo, this.tracerMat);
+    mesh.position.copy(from).add(to).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      to.clone().sub(from).normalize()
+    );
+    mesh.renderOrder = 997;
+    this.scene.add(mesh);
+    this.tracers.push({ mesh, life: 0.12 });
+  }
+
+  // Tiro do inimigo: chance de acerto cai com a distância
+  shoot(e, pos, dist) {
+    e.group.updateMatrixWorld(true);
+    const from = e.muzzle.getWorldPosition(new this.THREE.Vector3());
+
+    const jitter = 0.8;
+    const to = new this.THREE.Vector3(
+      pos.x + (Math.random() - 0.5) * jitter,
+      1.3 + (Math.random() - 0.5) * jitter,
+      pos.z + (Math.random() - 0.5) * jitter
+    );
+    this.tracer(from, to);
+
+    const chance = Math.max(0.2, Math.min(0.7, 0.75 - dist / 80));
+    if (Math.random() < chance) this.damagePlayer(8);
+  }
+
+  updateEnemy(e, dt, pos) {
+    const dx = pos.x - e.x;
+    const dz = pos.z - e.z;
+    const dist = Math.hypot(dx, dz);
+    const sees = dist < SHOOT_RANGE && this.lineOfSight(e.x, e.z, pos.x, pos.z);
+
+    if (sees) {
+      e.state = 'combat';
+      e.lastSeen = { x: pos.x, z: pos.z };
+      e.lostT = 0;
+    } else if (e.state === 'combat') {
+      e.lostT += dt;
+      if (e.lostT > 3) e.state = 'idle';
+    }
+
+    if (e.state === 'combat' && e.lastSeen) {
+      const tx = e.lastSeen.x - e.x;
+      const tz = e.lastSeen.z - e.z;
+      const td = Math.hypot(tx, tz) || 1;
+
+      // Olha para o alvo: a frente do modelo é -Z
+      e.yaw = Math.atan2(-tx, -tz);
+
+      if (Math.random() < 0.01) e.strafe *= -1;
+
+      let mx = 0;
+      let mz = 0;
+      let speed;
+      if (td > 12) {
+        mx = tx / td;
+        mz = tz / td;
+        speed = 2.5;
+      } else if (td < 6) {
+        mx = -tx / td;
+        mz = -tz / td;
+        speed = 2;
+      } else {
+        mx = (-tz / td) * e.strafe;
+        mz = (tx / td) * e.strafe;
+        speed = 1.8;
+      }
+      this.moveEnemy(e, mx * speed * dt, mz * speed * dt);
+    }
+
+    e.group.position.set(e.x, 0, e.z);
+    e.group.rotation.y = e.yaw;
+    e.group.updateMatrixWorld(true);
+
+    e.cooldown -= dt;
+    if (sees && e.cooldown <= 0) {
+      this.shoot(e, pos, dist);
+      e.cooldown = 1.1 + Math.random() * 0.7;
+    }
+  }
+
+  update(dt, pos) {
+    this.playerPos = { x: pos.x, y: pos.y, z: pos.z };
+
+    let alive = 0;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const e = this.list[i];
+
+      if (!e.alive) {
+        // Queda e some depois de alguns segundos
+        e.deathT += dt;
+        e.group.rotation.x = -Math.min(1, e.deathT * 3) * (Math.PI / 2);
+        if (e.deathT > 6) {
+          this.scene.remove(e.group);
+          this.list.splice(i, 1);
+        }
+        continue;
+      }
+
+      alive++;
+      this.updateEnemy(e, dt, pos);
+    }
+
+    // Nova onda quando todos morrem
+    if (alive === 0) {
+      this.waveT += dt;
+      if (this.waveT > WAVE_DELAY) {
+        this.waveT = 0;
+        this.spawnWave();
+      }
+    } else {
+      this.waveT = 0;
+    }
+
+    // Traçantes somem sozinhos
+    for (let i = this.tracers.length - 1; i >= 0; i--) {
+      const t = this.tracers[i];
+      t.life -= dt;
+      if (t.life <= 0) {
+        this.scene.remove(t.mesh);
+        t.mesh.geometry.dispose();
+        this.tracers.splice(i, 1);
+      }
+    }
+  }
+      }
+                                 
