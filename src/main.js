@@ -65,6 +65,15 @@ const controls = new Controls(renderer.domElement, camera, player);
 const enemies = new Enemies(THREE, scene, state, world.colliders);
 const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, enemies);
 
+// Granada: derruba prédios próximos e causa dano em área
+weapon.onExplode = (x, z, radius, damage) => {
+  const fallen = world.explode(x, z, radius);
+  for (const f of fallen) {
+    weapon.spawnParticles(new THREE.Vector3(f.x, f.y, f.z), 0x8a7a6a, 24, 6, 1.4);
+  }
+  enemies.damageArea(x, z, radius, damage);
+};
+
 applySettings(settings);
 
 let started = false;
@@ -99,9 +108,11 @@ const mainMenu = createMenu({
 // Modo atual: 'sobrevivencia' (inimigos) ou 'treino' (só alvos)
 let mode = 'sobrevivencia';
 let enemiesSpawned = false;
+let matchStart = 0;
 
 function startGame(chosen) {
   mode = chosen || 'sobrevivencia';
+  matchStart = performance.now();
   if (mode === 'sobrevivencia' && !enemiesSpawned) {
     enemies.spawnAll(world.spawns);
     enemiesSpawned = true;
@@ -138,6 +149,11 @@ enemies.onPlayerDeath = () => {
   message.onclick = () => location.reload();
 };
 
+document.querySelector('#reload')?.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  weapon.startReload();
+});
+
 document.querySelector('#jump').addEventListener('pointerdown', e => {
   e.preventDefault();
   player.jump();
@@ -160,12 +176,24 @@ function shoot() {
   weapon.fire();
 }
 
+const hpFill = document.querySelector('#hp-fill');
+const redScore = document.querySelector('#score-red');
+const timerEl = document.querySelector('#timer');
+
 function updateHud() {
   const hp = Math.max(0, state.hp);
   healthEl.textContent = hp;
-  healthEl.style.color = hp > 40 ? '#b7ff8a' : '#ff7a7a';
-  // No treino, o contador mostra acertos em alvos; na sobrevivência, abates
+  hpFill.style.width = `${hp}%`;
+  hpFill.style.background = hp > 40 ? '#7bd88f' : '#e35d5d';
+
+  // Azul: seus abates (ou acertos no treino). Vermelho: inimigos vivos.
   scoreDisplay.textContent = mode === 'treino' ? weapon.hits : state.kills;
+  redScore.textContent = mode === 'treino' ? '—' : enemies.list.filter(e => e.alive).length;
+
+  const secs = started && matchStart ? Math.floor((performance.now() - matchStart) / 1000) : 0;
+  const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+  const ss = String(secs % 60).padStart(2, '0');
+  timerEl.textContent = `${mm}:${ss}`;
 }
 
 function loop(now) {
