@@ -1,150 +1,174 @@
 
-export class Inventory {
-  constructor() {
-    this.baseCapacity = 8;
-    this.capacity = this.baseCapacity;
+export class Loot {
+  constructor(THREE, scene, spawnPoints = []) {
+    this.THREE = THREE;
+    this.scene = scene;
+    this.spawnPoints = spawnPoints;
     this.items = [];
-    this.backpackLevel = 0;
+    this.nearby = null;
+    this.pickupDistance = 2.8;
 
-    this.backpacks = {
-      pequena: { capacity: 4, level: 1 },
-      media: { capacity: 8, level: 2 },
-      grande: { capacity: 12, level: 3 }
+    this.definitions = [
+      {
+        id: 'kit-cura',
+        name: 'Kit de primeiros socorros',
+        type: 'cura',
+        color: 0x42c878,
+        stackable: true,
+        slots: 1,
+        quantity: 1
+      },
+      {
+        id: 'suprimentos',
+        name: 'Suprimentos',
+        type: 'suprimento',
+        color: 0xe0b84d,
+        stackable: true,
+        slots: 1,
+        quantity: 1
+      },
+      {
+        id: 'mochila-pequena',
+        name: 'Mochila pequena',
+        type: 'mochila',
+        backpack: 'pequena',
+        color: 0x4b91d1,
+        slots: 1,
+        quantity: 1
+      },
+      {
+        id: 'mochila-media',
+        name: 'Mochila média',
+        type: 'mochila',
+        backpack: 'media',
+        color: 0x3978b8,
+        slots: 1,
+        quantity: 1
+      },
+      {
+        id: 'mochila-grande',
+        name: 'Mochila grande',
+        type: 'mochila',
+        backpack: 'grande',
+        color: 0x28558c,
+        slots: 1,
+        quantity: 1
+      }
+    ];
+  }
+
+  spawn(x, z, definition = null) {
+    const item = definition || this.definitions[
+      Math.floor(Math.random() * this.definitions.length)
+    ];
+
+    const geometry = new this.THREE.BoxGeometry(
+      0.65, 0.45, 0.65
+    );
+
+    const material = new this.THREE.MeshLambertMaterial({
+      color: item.color
+    });
+
+    const mesh = new this.THREE.Mesh(geometry, material);
+
+    mesh.position.set(x, 0.45, z);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+
+    this.scene.add(mesh);
+
+    const drop = {
+      mesh,
+      item: { ...item },
+      baseY: 0.45,
+      phase: Math.random() * Math.PI * 2
     };
+
+    this.items.push(drop);
+
+    return drop;
   }
 
-  get usedSlots() {
-    return this.items.reduce(
-      (total, item) => total + (item.slots || 1),
-      0
-    );
-  }
+  spawnAll(points = this.spawnPoints) {
+    this.clear();
 
-  get freeSlots() {
-    return Math.max(0, this.capacity - this.usedSlots);
-  }
+    for (const point of points) {
+      if (Math.random() > 0.65) continue;
 
-  getItemCount(id) {
-    return this.items
-      .filter(item => item.id === id)
-      .reduce((total, item) => total + item.quantity, 0);
-  }
+      const x = Array.isArray(point) ? point[0] : point.x;
+      const z = Array.isArray(point) ? point[1] : point.z;
 
-  canAdd(item) {
-    if (!item || !item.id || !item.name) return false;
+      if (!Number.isFinite(x) || !Number.isFinite(z)) {
+        continue;
+      }
 
-    const quantity = Math.max(1, item.quantity || 1);
-    const slots = Math.max(1, item.slots || 1);
-
-    const existing = this.items.find(
-      entry => entry.id === item.id && entry.stackable
-    );
-
-    if (existing && item.stackable) {
-      return true;
+      this.spawn(x, z);
     }
-
-    return this.freeSlots >= slots * quantity;
   }
 
-  add(item) {
-    if (!item || !item.id || !item.name) return false;
+  update(dt, playerPosition) {
+    this.nearby = null;
 
-    const quantity = Math.max(1, item.quantity || 1);
-    const slots = Math.max(1, item.slots || 1);
+    let closestDistance = this.pickupDistance;
 
-    if (item.type === 'mochila') {
-      return this.equipBackpack(item.backpack || 'pequena');
-    }
+    for (const drop of this.items) {
+      drop.phase += dt * 2;
 
-    if (item.stackable) {
-      const existing = this.items.find(
-        entry => entry.id === item.id && entry.stackable
-      );
+      drop.mesh.rotation.y += dt * 0.8;
+      drop.mesh.position.y =
+        drop.baseY + Math.sin(drop.phase) * 0.08;
 
-      if (existing) {
-        existing.quantity += quantity;
-        return true;
+      const dx = drop.mesh.position.x - playerPosition.x;
+      const dz = drop.mesh.position.z - playerPosition.z;
+      const distance = Math.hypot(dx, dz);
+
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        this.nearby = drop;
       }
     }
+  }
 
-    if (this.freeSlots < slots * quantity) {
+  getNearby() {
+    return this.nearby
+      ? this.nearby.item
+      : null;
+  }
+
+  collect(inventory) {
+    if (!this.nearby) return false;
+
+    const drop = this.nearby;
+
+    if (!inventory.add(drop.item)) {
       return false;
     }
 
-    this.items.push({
-      id: item.id,
-      name: item.name,
-      type: item.type || 'suprimento',
-      quantity,
-      slots,
-      stackable: Boolean(item.stackable),
-      description: item.description || ''
-    });
+    this.scene.remove(drop.mesh);
 
-    return true;
-  }
+    drop.mesh.geometry.dispose();
+    drop.mesh.material.dispose();
 
-  remove(id, quantity = 1) {
-    const index = this.items.findIndex(item => item.id === id);
+    const index = this.items.indexOf(drop);
 
-    if (index === -1 || quantity <= 0) return false;
-
-    const item = this.items[index];
-
-    if (item.quantity < quantity) return false;
-
-    item.quantity -= quantity;
-
-    if (item.quantity <= 0) {
+    if (index !== -1) {
       this.items.splice(index, 1);
     }
 
-    return true;
-  }
-
-  equipBackpack(name) {
-    const backpack = this.backpacks[name];
-
-    if (!backpack || backpack.level <= this.backpackLevel) {
-      return false;
-    }
-
-    this.capacity = this.baseCapacity + backpack.capacity;
-    this.backpackLevel = backpack.level;
+    this.nearby = null;
 
     return true;
-  }
-
-  use(id) {
-    const item = this.items.find(entry => entry.id === id);
-
-    if (!item) return null;
-
-    if (!['cura', 'suprimento'].includes(item.type)) {
-      return null;
-    }
-
-    const usedItem = { ...item, quantity: 1 };
-
-    this.remove(id, 1);
-
-    return usedItem;
-  }
-
-  hasWeapon(id) {
-    return this.items.some(
-      item => item.id === id && item.type === 'arma'
-    );
-  }
-
-  getAll() {
-    return this.items.map(item => ({ ...item }));
   }
 
   clear() {
+    for (const drop of this.items) {
+      this.scene.remove(drop.mesh);
+      drop.mesh.geometry.dispose();
+      drop.mesh.material.dispose();
+    }
+
     this.items = [];
-    this.capacity = this.baseCapacity;
-    this.backpackLevel = 0;
+    this.nearby = null;
   }
 }
