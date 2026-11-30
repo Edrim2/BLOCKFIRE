@@ -73,6 +73,7 @@ const settings = loadSettings();
 
 const world = createWorld(THREE, scene);
 const player = new Player(THREE, camera);
+
 const controls = new Controls(
   renderer.domElement,
   camera,
@@ -281,7 +282,9 @@ const message = document.querySelector('#message');
 const healthEl = document.querySelector('#health');
 const scoreDisplay = document.querySelector('#score');
 
-startButton.style.display = 'none';
+if (startButton) {
+  startButton.style.display = 'none';
+}
 
 // HUD.
 applyHudLayout();
@@ -296,6 +299,10 @@ const hudEditor = createHudEditor({
     paused = false;
   }
 });
+
+// Menu principal declarado antes das configurações.
+// Assim, o callback de saída pode acessá-lo com segurança.
+let mainMenu = null;
 
 const settingsMenu = createSettings({
   settings,
@@ -329,21 +336,14 @@ const settingsMenu = createSettings({
     message.textContent = '';
     message.style.pointerEvents = 'none';
 
-    mainMenu.show();
-  }
-});
-
-  onClose: () => {
-    paused = false;
-
-    if (started && !controls.isTouch) {
-      renderer.domElement.requestPointerLock?.();
+    if (mainMenu) {
+      mainMenu.show();
     }
   }
 });
 
 // Menu principal.
-const mainMenu = createMenu({
+mainMenu = createMenu({
   onPlay: (mode, diff) => startGame(mode, diff),
   onSettings: () => settingsMenu.show()
 });
@@ -352,9 +352,12 @@ let mode = 'sobrevivencia';
 let enemiesSpawned = false;
 let matchStart = 0;
 
+// Inicialização da tela.
 mainMenu.hide();
 
-showLogin(() => mainMenu.show());
+showLogin(() => {
+  mainMenu.show();
+});
 
 function startGame(chosen, diff) {
   mode = chosen || 'sobrevivencia';
@@ -491,8 +494,6 @@ document.querySelector('#jump')?.addEventListener(
 );
 
 // Disparo pelo botão de toque.
-// O weapons.js controla o estado de pressionamento
-// e libera o gatilho quando o dedo sai do botão.
 document.querySelector('#fire')?.addEventListener(
   'pointerdown',
   e => {
@@ -525,7 +526,6 @@ window.addEventListener('keydown', e => {
 });
 
 // Disparo pelo mouse no PC.
-// Não interfere nos toques da tela.
 renderer.domElement.addEventListener(
   'pointerdown',
   e => {
@@ -698,10 +698,7 @@ let crouch = 0;
 const camOffset = new THREE.Vector3();
 const lastBase = camera.position.clone();
 
-// ==========================================
-// CONTADOR DE FPS
-// ==========================================
-
+// Contador de FPS.
 const fpsCounter = document.createElement('div');
 
 fpsCounter.id = 'fps-counter';
@@ -754,10 +751,7 @@ function updateFPS(now) {
   }
 }
 
-// ==========================================
-// LOOP PRINCIPAL
-// ==========================================
-
+// Loop principal.
 function loop(now) {
   requestAnimationFrame(loop);
 
@@ -783,7 +777,6 @@ function loop(now) {
       player.inputX = 0;
       player.inputZ = 0;
 
-      // Impede disparo enquanto estiver caído.
       weapon.clearTriggers();
     }
 
