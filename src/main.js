@@ -14,10 +14,6 @@ import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
 
-// ============================================================
-// FÍSICA OPCIONAL
-// ============================================================
-
 let CANNON = null;
 
 try {
@@ -27,10 +23,6 @@ try {
 } catch (error) {
   console.warn('Física adicional indisponível:', error);
 }
-
-// ============================================================
-// ELEMENTOS PRINCIPAIS
-// ============================================================
 
 const game = document.querySelector('#game');
 
@@ -56,10 +48,10 @@ const renderer = new THREE.WebGLRenderer({
 });
 
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
 
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 
 game.appendChild(renderer.domElement);
 
@@ -72,12 +64,12 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.5);
 sun.position.set(-20, 60, 15);
 sun.castShadow = true;
 
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(512, 512);
 
-sun.shadow.camera.left = -205;
-sun.shadow.camera.right = 205;
-sun.shadow.camera.top = 205;
-sun.shadow.camera.bottom = -205;
+sun.shadow.camera.left = -120;
+sun.shadow.camera.right = 120;
+sun.shadow.camera.top = 120;
+sun.shadow.camera.bottom = -120;
 
 sun.shadow.camera.near = 0.5;
 sun.shadow.camera.far = 250;
@@ -88,19 +80,15 @@ sun.shadow.radius = 2;
 
 scene.add(sun);
 
-// ============================================================
-// ESTADO DO JOGO
-// ============================================================
-
 const state = {
   hp: 100,
   kills: 0
 };
 
 const QUALITY = {
-  baixo: { cap: 1 },
-  medio: { cap: 1.25 },
-  alto: { cap: 1.5 }
+  baixo: { cap: 0.75 },
+  medio: { cap: 0.9 },
+  alto: { cap: 1 }
 };
 
 const settings = loadSettings();
@@ -114,10 +102,6 @@ let matchStart = 0;
 let enemiesSpawned = false;
 let gameRecorded = false;
 
-// ============================================================
-// MUNDO E JOGADOR
-// ============================================================
-
 const world = createWorld(THREE, scene);
 
 const player = new Player(THREE, camera);
@@ -127,10 +111,6 @@ const controls = new Controls(
   camera,
   player
 );
-
-// ============================================================
-// CONFIGURAÇÕES
-// ============================================================
 
 function applySettings(s) {
   const quality = QUALITY[s.quality] || QUALITY.alto;
@@ -160,10 +140,6 @@ function applySettings(s) {
   );
 }
 
-// ============================================================
-// INIMIGOS, INVENTÁRIO E ITENS
-// ============================================================
-
 const enemies = new Enemies(
   THREE,
   scene,
@@ -186,10 +162,6 @@ const loot = new Loot(
   world.spawns
 );
 
-// ============================================================
-// INTERFACE DO INVENTÁRIO
-// ============================================================
-
 const inventoryUI = new InventoryUI(
   inventory,
   visible => {
@@ -203,10 +175,6 @@ const inventoryUI = new InventoryUI(
     }
   }
 );
-
-// ============================================================
-// SISTEMA DE COMBATE
-// ============================================================
 
 const combat = {
   get hitboxes() {
@@ -244,10 +212,6 @@ const weapon = new Weapon(
   world.windows,
   combat
 );
-
-// ============================================================
-// FÍSICA DOS DESTROÇOS
-// ============================================================
 
 const physics = CANNON
   ? new CANNON.World({
@@ -400,10 +364,6 @@ function updatePhysics(dt) {
   }
 }
 
-// ============================================================
-// EXPLOSÕES
-// ============================================================
-
 let shake = 0;
 
 weapon.onExplode = (x, z, radius, damage) => {
@@ -426,15 +386,7 @@ weapon.onExplode = (x, z, radius, damage) => {
   );
 };
 
-// ============================================================
-// CONFIGURAÇÕES INICIAIS
-// ============================================================
-
 applySettings(settings);
-
-// ============================================================
-// AVISO DE ITENS
-// ============================================================
 
 const lootPrompt = document.createElement('div');
 
@@ -457,10 +409,6 @@ Object.assign(lootPrompt.style, {
 });
 
 document.body.appendChild(lootPrompt);
-
-// ============================================================
-// BOTÕES DO MODO ZUMBI
-// ============================================================
 
 const actionPanel = document.createElement('div');
 
@@ -510,10 +458,6 @@ const inventoryButton = actionPanel.querySelector(
   '#bf-inventory-button'
 );
 
-// ============================================================
-// COLETA DE ITENS
-// ============================================================
-
 function collectLoot() {
   if (!started || paused || mode !== 'zumbi') {
     return;
@@ -551,10 +495,6 @@ inventoryButton.addEventListener('pointerdown', event => {
   }
 });
 
-// ============================================================
-// ELEMENTOS DO HUD
-// ============================================================
-
 const startButton = document.querySelector('#start');
 const message = document.querySelector('#message');
 
@@ -570,10 +510,6 @@ if (startButton) {
 }
 
 applyHudLayout();
-
-// ============================================================
-// EDITOR DO HUD
-// ============================================================
 
 const hudEditor = createHudEditor({
   onOpen: () => {
@@ -591,10 +527,6 @@ const hudEditor = createHudEditor({
     }
   }
 });
-
-// ============================================================
-// MENU DE CONFIGURAÇÕES
-// ============================================================
 
 const settingsMenu = createSettings({
   settings,
@@ -621,10 +553,6 @@ const settingsMenu = createSettings({
   }
 });
 
-// ============================================================
-// MENU PRINCIPAL
-// ============================================================
-
 const mainMenu = createMenu({
   onPlay: chosen => startGame(chosen),
 
@@ -632,10 +560,6 @@ const mainMenu = createMenu({
     settingsMenu.show();
   }
 });
-
-// ============================================================
-// INICIAR PARTIDA
-// ============================================================
 
 function startGame(chosen) {
   if (started) return;
@@ -697,10 +621,6 @@ function startGame(chosen) {
   controls.activate();
 }
 
-// ============================================================
-// ALVOS DE TREINO
-// ============================================================
-
 const respawnLeft = new Map();
 
 function updateTargets(dt) {
@@ -721,10 +641,6 @@ function updateTargets(dt) {
     }
   }
 }
-
-// ============================================================
-// MORTE DO JOGADOR
-// ============================================================
 
 function handlePlayerDeath() {
   if (!started) return;
@@ -761,17 +677,11 @@ function handlePlayerDeath() {
 enemies.onPlayerDeath = handlePlayerDeath;
 zombies.onPlayerDeath = handlePlayerDeath;
 
-// ============================================================
-// CONTROLES DE DISPARO
-// ============================================================
-
 function beginFire() {
   if (!started || paused) return;
 
-  // O áudio é ativado a partir da interação do jogador.
   weapon.trigger = true;
 
-  // Armas sem disparo automático disparam uma vez.
   if (!weapon.preset?.auto) {
     weapon.fire();
 
@@ -802,10 +712,6 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// ============================================================
-// RECARREGAR E PULAR
-// ============================================================
-
 document.querySelector('#reload')?.addEventListener(
   'pointerdown',
   event => {
@@ -831,10 +737,6 @@ document.querySelector('#jump')?.addEventListener(
   }
 );
 
-// ============================================================
-// TECLADO
-// ============================================================
-
 window.addEventListener('keydown', event => {
   if (!started || paused) return;
 
@@ -854,10 +756,6 @@ window.addEventListener('keydown', event => {
   }
 });
 
-// ============================================================
-// DISPARO PELO MOUSE
-// ============================================================
-
 renderer.domElement.addEventListener('pointerdown', event => {
   if (controls.isTouch) return;
 
@@ -871,10 +769,6 @@ window.addEventListener('pointerup', event => {
     stopFire();
   }
 });
-
-// ============================================================
-// HUD
-// ============================================================
 
 function updateHud() {
   const hp = Math.max(
@@ -925,19 +819,11 @@ function updateHud() {
   }
 }
 
-// ============================================================
-// CÂMERA E MOVIMENTO
-// ============================================================
-
 let lastHp = 100;
 let bobPhase = 0;
 
 const camOffset = new THREE.Vector3();
 const lastBase = camera.position.clone();
-
-// ============================================================
-// LOOP PRINCIPAL
-// ============================================================
 
 function loop(now) {
   requestAnimationFrame(loop);
@@ -949,13 +835,11 @@ function loop(now) {
 
   last = now;
 
-  // Remove o deslocamento visual anterior.
   camera.position.sub(camOffset);
 
   camOffset.set(0, 0, 0);
 
   if (started && !paused) {
-    // Controles e movimento.
     controls.update();
 
     player.update(
@@ -963,10 +847,8 @@ function loop(now) {
       world.colliders
     );
 
-    // Armas, animação e disparo automático.
     weapon.update(dt);
 
-    // Modo sobrevivência.
     if (mode === 'sobrevivencia') {
       enemies.update(
         dt,
@@ -974,7 +856,6 @@ function loop(now) {
       );
     }
 
-    // Modo zumbi.
     if (mode === 'zumbi') {
       zombies.update(
         dt,
@@ -1000,14 +881,10 @@ function loop(now) {
       }
     }
 
-    // Alvos de treino.
     updateTargets(dt);
-
-    // Física dos destroços.
     updatePhysics(dt);
   }
 
-  // Movimento visual da câmera.
   const speed = dt > 0
     ? camera.position.distanceTo(lastBase) / dt
     : 0;
@@ -1022,7 +899,6 @@ function loop(now) {
   camOffset.y =
     Math.sin(bobPhase) * 0.04 * moving;
 
-  // Efeito visual de dano.
   if (state.hp < lastHp) {
     shake = Math.max(shake, 0.15);
   }
@@ -1050,15 +926,7 @@ function loop(now) {
   renderer.render(scene, camera);
 }
 
-// ============================================================
-// INICIALIZAÇÃO
-// ============================================================
-
 requestAnimationFrame(loop);
-
-// ============================================================
-// REDIMENSIONAMENTO
-// ============================================================
 
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
