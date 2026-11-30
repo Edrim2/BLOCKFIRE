@@ -57,7 +57,9 @@ const renderer = new THREE.WebGLRenderer({
 
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.shadowMap.enabled = false;
+
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 game.appendChild(renderer.domElement);
 
@@ -67,7 +69,23 @@ scene.add(
 
 const sun = new THREE.DirectionalLight(0xffffff, 1.5);
 
-sun.position.set(-20, 35, 15);
+sun.position.set(-20, 60, 15);
+sun.castShadow = true;
+
+sun.shadow.mapSize.set(1024, 1024);
+
+sun.shadow.camera.left = -205;
+sun.shadow.camera.right = 205;
+sun.shadow.camera.top = 205;
+sun.shadow.camera.bottom = -205;
+
+sun.shadow.camera.near = 0.5;
+sun.shadow.camera.far = 250;
+
+sun.shadow.bias = -0.0002;
+sun.shadow.normalBias = 0.03;
+sun.shadow.radius = 2;
+
 scene.add(sun);
 
 // ============================================================
