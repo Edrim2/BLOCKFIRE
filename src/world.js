@@ -1,10 +1,20 @@
+
 export function createWorld(THREE, scene) {
   const colliders = [];
   const targets = [];
+  const windows = [];
 
   const BOX = new THREE.BoxGeometry(1, 1, 1);
   const CONE = new THREE.ConeGeometry(1, 1, 6);
   const materials = new Map();
+
+  // Vidro transparente, compartilhado por todas as janelas
+  const glassMat = new THREE.MeshLambertMaterial({
+    color: 0xbfe6f2,
+    transparent: true,
+    opacity: 0.35,
+    depthWrite: false
+  });
 
   const mat = (color) => {
     if (!materials.has(color)) {
@@ -54,47 +64,94 @@ export function createWorld(THREE, scene) {
 
   // ---------- Casa com interior ----------
   // door: 'z-', 'z+', 'x-' ou 'x+' indica a parede com a porta.
+  // Cada parede externa tem uma janela de vidro que quebra com tiro.
   const house = ({ x, z, w, d, h, color, door, furniture = true }) => {
     const t = 0.3;
     const gap = 1.8;
     const hw = w / 2;
     const hd = d / 2;
-    const glass = 0xbfe6f2;
-    const winY = h * 0.6;
+    const winW = 1.2;
+    const sillY = 1.2;
+    const lintelY = 2.4;
 
-    // Parede reta entre a e b. Se opening é true, deixa a porta no meio.
-    const wall = (a, b, fixed, horizontal, opening) => {
-      const pieces = opening
-        ? [[a, (a + b) / 2 - gap / 2], [(a + b) / 2 + gap / 2, b]]
-        : [[a, b]];
+    const winCut = (c) => ({ s: c - winW / 2, e: c + winW / 2, window: true });
+    const doorCut = (c) => ({ s: c - gap / 2, e: c + gap / 2, window: false });
 
-      for (const [s, e] of pieces) {
-        const len = e - s;
-        const c = (s + e) / 2;
-        if (horizontal) {
-          block(c, h / 2, fixed, len, h, t, color, true);
-        } else {
-          block(fixed, h / 2, c, t, h, len, color, true);
-        }
+    // Cada parede tem uma janela em +30% do vão; se tiver porta, ela vai no centro
+    const cutsFor = (center, span, hasDoor) => {
+      const list = [winCut(center + 0.3 * span)];
+      if (hasDoor) list.push(doorCut(center));
+      return list.sort((p, q) => p.s - q.s);
+    };
+
+    // Cria o vidro de uma janela e seu colisor, que sai ao quebrar
+    const addWindow = (cut, fixed, horizontal) => {
+      const len = cut.e - cut.s;
+      const c = (cut.s + cut.e) / 2;
+      const gh = lintelY - sillY;
+      const gy = sillY + gh / 2;
+      const mesh = new THREE.Mesh(BOX, glassMat);
+
+      let collider;
+      if (horizontal) {
+        mesh.position.set(c, gy, fixed);
+        mesh.scale.set(len, gh, 0.08);
+        collider = { minX: c - len / 2, maxX: c + len / 2, minZ: fixed - 0.04, maxZ: fixed + 0.04 };
+      } else {
+        mesh.position.set(fixed, gy, c);
+        mesh.scale.set(0.08, gh, len);
+        collider = { minX: fixed - 0.04, maxX: fixed + 0.04, minZ: c - len / 2, maxZ: c + len / 2 };
       }
+
+      scene.add(mesh);
+      colliders.push(collider);
+
+      windows.push({
+        mesh,
+        break() {
+          if (!mesh.visible) return;
+          mesh.visible = false;
+          const i = colliders.indexOf(collider);
+          if (i >= 0) colliders.splice(i, 1);
+        }
+      });
+    };
+
+    // Parede reta entre a e b, com cortes (porta ou janela) em ordem
+    const wall = (a, b, fixed, horizontal, cuts) => {
+      // Bloco de parede. Peitoril e verga não colidem, para passar pela janela quebrada.
+      const solid = (s, e, y0, height, collide) => {
+        if (e - s < 0.01) return;
+        const c = (s + e) / 2;
+        const len = e - s;
+        if (horizontal) {
+          block(c, y0 + height / 2, fixed, len, height, t, color, collide);
+        } else {
+          block(fixed, y0 + height / 2, c, t, height, len, color, collide);
+        }
+      };
+
+      let pos = a;
+      for (const cut of cuts) {
+        solid(pos, cut.s, 0, h, true);
+        if (cut.window) {
+          solid(cut.s, cut.e, 0, sillY, false);
+          solid(cut.s, cut.e, lintelY, h - lintelY, false);
+          addWindow(cut, fixed, horizontal);
+        }
+        pos = cut.e;
+      }
+      solid(pos, b, 0, h, true);
     };
 
     // Paredes externas
-    wall(x - hw, x + hw, z - hd, true, door === 'z-');
-    wall(x - hw, x + hw, z + hd, true, door === 'z+');
-    wall(z - hd, z + hd, x - hw, false, door === 'x-');
-    wall(z - hd, z + hd, x + hw, false, door === 'x+');
+    wall(x - hw, x + hw, z - hd, true, cutsFor(x, w, door === 'z-'));
+    wall(x - hw, x + hw, z + hd, true, cutsFor(x, w, door === 'z+'));
+    wall(z - hd, z + hd, x - hw, false, cutsFor(z, d, door === 'x-'));
+    wall(z - hd, z + hd, x + hw, false, cutsFor(z, d, door === 'x+'));
 
     // Divisória interna com passagem
-    wall(x - hw + t, x + hw - t, z, true, true);
-
-    // Janelas: duas em cada parede externa, logo fora da superfície
-    for (const side of [-1, 1]) {
-      for (const off of [-0.3, 0.3]) {
-        block(x + off * w, winY, z + side * (hd + 0.16), 1.2, 1.0, 0.04, glass);
-        block(x + side * (hw + 0.16), winY, z + off * d, 0.04, 1.0, 1.2, glass);
-      }
-    }
+    wall(x - hw + t, x + hw - t, z, true, [doorCut(x)]);
 
     // Degrau da porta
     if (door === 'z+') block(x, 0.08, z + hd + 0.7, 2.2, 0.16, 1.2, 0x9a9a9a);
@@ -212,5 +269,5 @@ export function createWorld(THREE, scene) {
     }
   }
 
-  return { colliders, targets };
+  return { colliders, targets, windows };
 }
