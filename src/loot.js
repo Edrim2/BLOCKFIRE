@@ -10,6 +10,17 @@ export class Loot {
     this.pickupDistance = 3;
 
     this.textures = new Map();
+    this.materials = new Map();
+
+    this.geometry = {
+      box: new THREE.BoxGeometry(0.8, 0.55, 0.8),
+      band: new THREE.BoxGeometry(0.84, 0.07, 0.84),
+      detail: new THREE.BoxGeometry(0.12, 0.12, 0.12)
+    };
+
+    this.darkMaterial = new THREE.MeshLambertMaterial({
+      color: 0x252a30
+    });
 
     this.definitions = [
       {
@@ -39,6 +50,7 @@ export class Loot {
         backpack: 'pequena',
         color: '#4b91d1',
         symbol: 'P',
+        stackable: false,
         slots: 1,
         quantity: 1
       },
@@ -49,6 +61,7 @@ export class Loot {
         backpack: 'media',
         color: '#3978b8',
         symbol: 'M',
+        stackable: false,
         slots: 1,
         quantity: 1
       },
@@ -59,6 +72,7 @@ export class Loot {
         backpack: 'grande',
         color: '#28558c',
         symbol: 'G',
+        stackable: false,
         slots: 1,
         quantity: 1
       }
@@ -71,83 +85,121 @@ export class Loot {
     }
 
     const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 128;
+    canvas.width = 256;
+    canvas.height = 256;
 
     const ctx = canvas.getContext('2d');
 
+    if (!ctx) return null;
+
+    // Fundo principal.
     ctx.fillStyle = item.color;
-    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillRect(0, 0, 256, 256);
 
-    // Textura de tecido
-    for (let i = 0; i < 220; i++) {
-      const x = Math.random() * 128;
-      const y = Math.random() * 128;
+    // Degradê para dar profundidade.
+    const gradient = ctx.createLinearGradient(0, 0, 256, 256);
+    gradient.addColorStop(0, '#ffffff44');
+    gradient.addColorStop(1, '#00000066');
 
-      ctx.fillStyle = Math.random() > 0.5
-        ? '#ffffff18'
-        : '#00000018';
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 256, 256);
 
-      ctx.fillRect(x, y, 2, 2);
+    // Textura visual.
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = i % 2 === 0
+        ? '#ffffff20'
+        : '#00000020';
+
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+
+      ctx.fillRect(x, y, 3, 3);
     }
 
-    // Bordas
+    // Moldura externa.
     ctx.strokeStyle = '#17202a';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, 120, 120);
+    ctx.lineWidth = 15;
+    ctx.strokeRect(8, 8, 240, 240);
 
-    // Detalhes
+    // Faixa superior.
     ctx.fillStyle = '#202830';
-    ctx.fillRect(12, 12, 104, 12);
+    ctx.fillRect(18, 18, 220, 28);
 
+    // Símbolo central.
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 66px Arial';
+    ctx.font = 'bold 150px Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(item.symbol, 64, 72);
+    ctx.fillText(item.symbol, 128, 140);
 
-    ctx.fillStyle = '#ffffffaa';
-    ctx.fillRect(12, 105, 104, 5);
+    // Faixa inferior.
+    ctx.fillStyle = '#202830';
+    ctx.fillRect(18, 218, 220, 20);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(30, 224, 196, 5);
 
     const texture = new this.THREE.CanvasTexture(canvas);
+
     texture.colorSpace = this.THREE.SRGBColorSpace;
-    texture.anisotropy = 2;
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
 
     this.textures.set(item.id, texture);
 
     return texture;
   }
 
-  createMesh(item, x, z) {
-    const THREE = this.THREE;
-
-    const group = new THREE.Group();
+  getMaterial(item) {
+    if (this.materials.has(item.id)) {
+      return this.materials.get(item.id);
+    }
 
     const texture = this.createTexture(item);
 
-    const material = new THREE.MeshLambertMaterial({
-      map: texture
+    const material = new this.THREE.MeshLambertMaterial({
+      map: texture,
+      color: 0xffffff
     });
 
+    this.materials.set(item.id, material);
+
+    return material;
+  }
+
+  createMesh(item, x, z) {
+    const THREE = this.THREE;
+    const group = new THREE.Group();
+
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.8, 0.55, 0.8),
-      material
+      this.geometry.box,
+      this.getMaterial(item)
     );
 
     body.castShadow = false;
     body.receiveShadow = false;
+    body.userData.lootItem = item;
 
     group.add(body);
 
     const strap = new THREE.Mesh(
-      new THREE.BoxGeometry(0.84, 0.07, 0.84),
-      new THREE.MeshLambertMaterial({
-        color: 0x252a30
-      })
+      this.geometry.band,
+      this.darkMaterial
     );
 
     strap.position.y = -0.12;
     group.add(strap);
+
+    // Pequenos detalhes laterais.
+    for (const side of [-1, 1]) {
+      const detail = new THREE.Mesh(
+        this.geometry.detail,
+        this.darkMaterial
+      );
+
+      detail.position.set(side * 0.34, 0.12, 0.34);
+      group.add(detail);
+    }
 
     group.position.set(x, 0.55, z);
 
@@ -157,16 +209,17 @@ export class Loot {
   }
 
   spawn(x, z, definition = null) {
-    const item = definition ||
+    const source = definition ||
       this.definitions[
         Math.floor(Math.random() * this.definitions.length)
       ];
 
+    const item = { ...source };
     const mesh = this.createMesh(item, x, z);
 
     const drop = {
       mesh,
-      item: { ...item },
+      item,
       baseY: 0.55,
       phase: Math.random() * Math.PI * 2,
       rotationSpeed: 0.5 + Math.random() * 0.5
@@ -184,7 +237,6 @@ export class Loot {
 
     const available = [...points];
 
-    // Embaralha os pontos
     for (let i = available.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
 
@@ -192,7 +244,6 @@ export class Loot {
         [available[j], available[i]];
     }
 
-    // Garante uma quantidade inicial de itens
     const count = Math.min(
       available.length,
       Math.max(4, Math.ceil(available.length * 0.65))
@@ -204,9 +255,7 @@ export class Loot {
       const x = Array.isArray(point) ? point[0] : point.x;
       const z = Array.isArray(point) ? point[1] : point.z;
 
-      if (!Number.isFinite(x) || !Number.isFinite(z)) {
-        continue;
-      }
+      if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
 
       this.spawn(x, z);
     }
@@ -214,6 +263,8 @@ export class Loot {
 
   update(dt, playerPosition) {
     this.nearby = null;
+
+    if (!playerPosition) return;
 
     let closestDistance = this.pickupDistance;
 
@@ -242,7 +293,7 @@ export class Loot {
   }
 
   collect(inventory) {
-    if (!this.nearby) return false;
+    if (!this.nearby || !inventory) return false;
 
     const drop = this.nearby;
 
@@ -251,21 +302,6 @@ export class Loot {
     }
 
     this.scene.remove(drop.mesh);
-
-    drop.mesh.traverse(object => {
-      if (object.geometry) {
-        object.geometry.dispose();
-      }
-
-      // A textura é compartilhada e não deve ser descartada aqui.
-      if (object.material && object.material !== undefined) {
-        if (Array.isArray(object.material)) {
-          object.material.forEach(material => material.dispose());
-        } else {
-          object.material.dispose();
-        }
-      }
-    });
 
     const index = this.items.indexOf(drop);
 
@@ -281,23 +317,21 @@ export class Loot {
   clear() {
     for (const drop of this.items) {
       this.scene.remove(drop.mesh);
-
-      drop.mesh.traverse(object => {
-        if (object.geometry) {
-          object.geometry.dispose();
-        }
-
-        if (object.material) {
-          if (Array.isArray(object.material)) {
-            object.material.forEach(material => material.dispose());
-          } else {
-            object.material.dispose();
-          }
-        }
-      });
     }
 
     this.items = [];
     this.nearby = null;
+
+    // Recursos compartilhados são liberados uma única vez.
+    for (const material of this.materials.values()) {
+      material.dispose();
+    }
+
+    for (const texture of this.textures.values()) {
+      texture.dispose();
+    }
+
+    this.materials.clear();
+    this.textures.clear();
   }
 }
