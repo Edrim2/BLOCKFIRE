@@ -108,6 +108,7 @@ export class Enemies {
       lostT: 0,
       deathT: 0,
       strafe: Math.random() < 0.5 ? 1 : -1,
+      role: ['agressivo', 'cauteloso', 'flanqueador'][Math.floor(Math.random() * 3)],
       muzzle: null,
       hitboxes: []
     };
@@ -417,6 +418,25 @@ export class Enemies {
     }
 
     let moving = 0;
+
+    // Separação: não fica empilhado com outros inimigos
+    let sepX = 0;
+    let sepZ = 0;
+    for (const o of this.list) {
+      if (o === e || !o.alive) continue;
+      const ox = e.x - o.x;
+      const oz = e.z - o.z;
+      const od = Math.hypot(ox, oz);
+      if (od > 0 && od < 2.5) {
+        sepX += (ox / od) * (2.5 - od);
+        sepZ += (oz / od) * (2.5 - od);
+      }
+    }
+
+    // Fuga: perto de morrer, o cauteloso e o agressivo se afastam
+    const hpFrac = e.hp / (MAX_HP * this.tuning.hp);
+    const fleeing = hpFrac < 0.3 && e.state === 'combat' && e.role !== 'flanqueador';
+
     if (e.state === 'combat' && e.lastSeen) {
       const tx = e.lastSeen.x - e.x;
       const tz = e.lastSeen.z - e.z;
@@ -427,24 +447,58 @@ export class Enemies {
 
       if (Math.random() < 0.01) e.strafe *= -1;
 
+      // Cada papel prefere uma distância diferente do alvo
+      const pref = e.role === 'cauteloso' ? 16 : e.role === 'flanqueador' ? 11 : 8;
+
       let mx = 0;
       let mz = 0;
-      let speed;
-      if (td > 12) {
+      let speed = 2.2;
+      if (fleeing) {
+        mx = -tx / td;
+        mz = -tz / td;
+        speed = 3;
+      } else if (td > pref + 2) {
         mx = tx / td;
         mz = tz / td;
         speed = 2.5;
-      } else if (td < 6) {
+      } else if (td < pref - 2) {
         mx = -tx / td;
         mz = -tz / td;
         speed = 2;
       } else {
-        mx = (-tz / td) * e.strafe;
-        mz = (tx / td) * e.strafe;
+        // Flanqueador lateraliza com mais força
+        const k = e.role === 'flanqueador' ? 1.4 : 1.0;
+        mx = (-tz / td) * e.strafe * k;
+        mz = (tx / td) * e.strafe * k;
         speed = 1.8;
       }
-      this.moveEnemy(e, mx * speed * dt, mz * speed * dt);
+
+      mx += sepX * 0.4;
+      mz += sepZ * 0.4;
+      const ml = Math.hypot(mx, mz) || 1;
+      this.moveEnemy(e, (mx / ml) * speed * dt, (mz / ml) * speed * dt);
       moving = 1;
+    } else {
+      // Patrulha: anda devagar pela área onde nasceu, escolhendo um ponto novo de tempos em tempos
+      e.patrolT = (e.patrolT || 0) - dt;
+      if (e.patrolT <= 0) {
+        const ang = Math.random() * Math.PI * 2;
+        const r = 2 + Math.random() * 5;
+        e.patrolX = e.homeX + Math.cos(ang) * r;
+        e.patrolZ = e.homeZ + Math.sin(ang) * r;
+        e.patrolT = 3 + Math.random() * 4;
+      }
+      const px = (e.patrolX ?? e.homeX) - e.x;
+      const pz = (e.patrolZ ?? e.homeZ) - e.z;
+      const pd = Math.hypot(px, pz);
+      if (pd > 0.6) {
+        const mx = px / pd + sepX * 0.4;
+        const mz = pz / pd + sepZ * 0.4;
+        const ml = Math.hypot(mx, mz) || 1;
+        this.moveEnemy(e, (mx / ml) * 1.2 * dt, (mz / ml) * 1.2 * dt);
+        e.yaw = Math.atan2(-px, -pz);
+        moving = 1;
+      }
     }
 
     // Animação: pernas balançam ao andar, braço sobe com o recuo do tiro
