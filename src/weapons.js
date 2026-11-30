@@ -164,17 +164,23 @@ export class Weapon {
     window.addEventListener('pointercancel', up);
   }
 
-  // Nome da arma e munição no canto, clicável para trocar no celular
+  // Nome da arma e munição aparecem no HUD (#weapon). Se o elemento não existir,
+  // cria um no canto superior direito.
   buildLabel() {
-    const label = document.createElement('div');
-    label.style.cssText =
-      'position:fixed;top:46px;right:14px;padding:4px 10px;border-radius:6px;' +
-      'background:rgba(0,0,0,.35);color:#fff;font:600 13px system-ui,sans-serif;' +
-      'letter-spacing:1px;z-index:5;cursor:pointer;user-select:none;';
+    let label = document.querySelector('#weapon');
+    if (!label) {
+      label = document.createElement('div');
+      label.style.cssText =
+        'position:fixed;top:46px;right:14px;padding:4px 10px;border-radius:6px;' +
+        'background:rgba(0,0,0,.35);color:#fff;font:600 13px system-ui,sans-serif;' +
+        'letter-spacing:1px;z-index:5;';
+      document.body.appendChild(label);
+    }
+    label.style.pointerEvents = 'auto';
+    label.style.cursor = 'pointer';
     label.addEventListener('click', () => {
       this.select((this.index + 1) % PRESETS.length);
     });
-    document.body.appendChild(label);
     this.label = label;
   }
 
