@@ -27,7 +27,7 @@ function el(tag, css = '', text = '') {
   return node;
 }
 
-export function createSettings({ settings, onChange, onOpen, onClose }) {
+export function createSettings({ settings, onChange, onOpen, onClose, onHudEdit = () => {} }) {
   const button = el(
     'button',
     'position:fixed;left:14px;top:88px;z-index:6;border:0;border-radius:6px;' +
@@ -118,6 +118,17 @@ export function createSettings({ settings, onChange, onOpen, onClose }) {
     'background:#ff9f1c;color:#1c1c1c;font-weight:900;letter-spacing:1px;',
     'VOLTAR AO JOGO'
   );
+  const hudBtn = el(
+    'button',
+    'width:100%;margin-top:8px;padding:12px;border:0;border-radius:8px;' +
+    'background:#3a7bd5;color:#fff;font-weight:800;letter-spacing:1px;',
+    'EDITAR BOTÕES DA TELA'
+  );
+  hudBtn.addEventListener('click', () => {
+    hide();
+    onHudEdit();
+  });
+  box.appendChild(hudBtn);
   box.appendChild(close);
 
   const show = () => {
