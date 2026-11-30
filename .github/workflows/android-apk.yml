@@ -1,4 +1,3 @@
-
 name: Build BLOCKFIRE APK
 
 on:
@@ -39,6 +38,21 @@ jobs:
 
       - name: Sincronizar Android
         run: npx cap sync android
+
+      - name: Travar em paisagem
+        run: |
+          python3 - << 'PY'
+          import re, pathlib
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          new, n = re.subn(
+              r'(<activity\b[^>]*android:name="\.MainActivity")',
+              r'\1 android:screenOrientation="landscape"',
+              s, count=1)
+          assert n == 1, 'MainActivity nao encontrada no AndroidManifest.xml'
+          p.write_text(new)
+          print('Orientacao travada em paisagem')
+          PY
 
       - name: Construir APK
         run: |
