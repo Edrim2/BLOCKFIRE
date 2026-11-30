@@ -233,6 +233,11 @@ export function createMenu({ onPlay, onSettings }) {
 
   return {
     show() {
+      const savedName = localStorage.getItem(NAME_KEY);
+      if (savedName) {
+        nameInput.value = savedName;
+        initial.textContent = savedName.charAt(0).toUpperCase();
+      }
       refreshStats();
       showView('home');
       root.style.display = 'flex';
