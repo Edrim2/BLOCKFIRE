@@ -10,13 +10,13 @@ const game = document.querySelector('#game');
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc4d5);
-scene.fog = new THREE.Fog(0x9bc4d5, 35, 105);
+scene.fog = new THREE.Fog(0x9bc4d5, 45, 140);
 
 const camera = new THREE.PerspectiveCamera(
   75,
   innerWidth / innerHeight,
   0.1,
-  180
+  200
 );
 
 const renderer = new THREE.WebGLRenderer({
@@ -39,9 +39,9 @@ const state = { hp: 100, kills: 0 };
 
 // Qualidade: distância de desenho, neblina e limite de resolução
 const QUALITY = {
-  baixo: { far: 150, fogNear: 22, fogFar: 70, cap: 1 },
-  medio: { far: 170, fogNear: 30, fogFar: 95, cap: 1.25 },
-  alto: { far: 180, fogNear: 35, fogFar: 105, cap: 1.5 }
+  baixo: { far: 170, fogNear: 30, fogFar: 110, cap: 1 },
+  medio: { far: 185, fogNear: 38, fogFar: 125, cap: 1.25 },
+  alto: { far: 200, fogNear: 45, fogFar: 140, cap: 1.5 }
 };
 
 const settings = loadSettings();
@@ -90,7 +90,7 @@ const menu = createSettings({
   }
 });
 
-enemies.spawnAll(6);
+enemies.spawnAll(world.spawns);
 
 enemies.onPlayerDeath = () => {
   started = false;
