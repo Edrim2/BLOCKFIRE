@@ -465,7 +465,7 @@ export class Enemies {
         // Cai e volta ao ponto de origem depois de REVIVE_DELAY segundos
         e.deathT += dt;
         e.group.rotation.x = -Math.min(1, e.deathT * 3) * (Math.PI / 2);
-        if (e.deathT >= REVIVE_DELAY) this.revive(e);
+        if (e.deathT >= REVIVE_DELAY && !this.noRevive) this.revive(e);
         continue;
       }
       this.updateEnemy(e, dt, pos);
