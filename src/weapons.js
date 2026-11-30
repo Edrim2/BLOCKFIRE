@@ -1,3 +1,8 @@
+// Armas com características, som, corpo do personagem na tela e rastros.
+// PISTOLA: semiautomática, pente de 12. RIFLE: automática, pente de 30.
+// ESPINGARDA: 6 projéteis espalhados, pente de 6.
+// Troca: teclas 1, 2 e 3, ou tocando no nome da arma. Recarga: tecla R ou automática.
+// Tiro bloqueado por paredes: o rastro para na parede. Vidro quebra com tiro.
 
 let audioCtx = null;
 let noiseBuffer = null;
@@ -10,13 +15,13 @@ export function setVolume(v) {
   if (masterGain) masterGain.gain.value = v;
 }
 
-// Cria o contexto de áudio na primeira vez (já existe um toque ou clique nesse ponto)
 function ac() {
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     masterGain = audioCtx.createGain();
     masterGain.gain.value = masterVol;
     masterGain.connect(audioCtx.destination);
+
     noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.5, audioCtx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -27,7 +32,6 @@ function ac() {
 
 const now = () => ac().currentTime;
 
-// Ruído com filtro e envelope de volume
 function noise(t, dur, { type = 'bandpass', freq = 1000, q = 1, gain = 0.5 }) {
   const ctx = ac();
   const src = ctx.createBufferSource();
@@ -48,7 +52,6 @@ function noise(t, dur, { type = 'bandpass', freq = 1000, q = 1, gain = 0.5 }) {
   src.stop(t + dur);
 }
 
-// Tom que cai de uma frequência para outra (graves de tiro, bipes de acerto)
 function tone(t, dur, { freq = 100, endFreq = 40, gain = 0.5, type = 'sine' }) {
   const ctx = ac();
   const osc = ctx.createOscillator();
@@ -65,7 +68,6 @@ function tone(t, dur, { freq = 100, endFreq = 40, gain = 0.5, type = 'sine' }) {
   osc.stop(t + dur);
 }
 
-// Sons de cada arma
 function pistolSound() {
   const t = now();
   noise(t, 0.12, { type: 'bandpass', freq: 2200, q: 1.2, gain: 0.6 });
@@ -82,7 +84,6 @@ function shotgunSound() {
   const t = now();
   noise(t, 0.4, { type: 'lowpass', freq: 900, q: 0.7, gain: 0.9 });
   tone(t, 0.45, { freq: 120, endFreq: 35, gain: 0.7 });
-  // Bomba: clique da espingarda depois do tiro
   noise(t + 0.35, 0.05, { type: 'highpass', freq: 3000, q: 0.5, gain: 0.3 });
 }
 
@@ -112,6 +113,9 @@ const PRESETS = [
     sound: shotgunSound }
 ];
 
+// Cores de rastro e partículas
+const BEAM_CORE = 0xfff6c8;
+
 export class Weapon {
   constructor(THREE, camera, scene, targets, windows = [], enemies = null) {
     this.THREE = THREE;
@@ -131,25 +135,22 @@ export class Weapon {
     this.trigger = false;
     this.lastLabel = '';
 
-    // Munição de cada arma guardada separadamente
     this.state = PRESETS.map(p => ({ ammo: p.mag, reloadT: 0 }));
     this.ammo = 0;
     this.reloadT = 0;
 
-    // Cacos de vidro: geometria e material compartilhados
-    this.shards = [];
-    this.shardGeo = new THREE.BoxGeometry(0.12, 0.12, 0.02);
-    this.shardMat = new THREE.MeshBasicMaterial({
-      color: 0xcfeef7,
-      transparent: true,
-      opacity: 0.7
-    });
+    // Partículas (cacos de vidro e faíscas): uma lista, geometria e materiais compartilhados
+    this.particles = [];
+    this.particleGeo = new THREE.BoxGeometry(0.1, 0.1, 0.02);
+    this.particleMats = new Map();
 
-    // Modelo da arma, preso na frente da câmera
+    // Modelo do personagem na frente da câmera
     this.gunBox = new THREE.BoxGeometry(1, 1, 1);
     this.gunMats = new Map();
     this.flashMat = new THREE.MeshBasicMaterial({
-      color: 0xffe27a,
+      color: 0xffe9a0,
+      transparent: true,
+      opacity: 0.95,
       depthTest: false
     });
     this.model = new THREE.Group();
@@ -159,14 +160,12 @@ export class Weapon {
     this.buildLabel();
     this.select(0);
 
-    // Teclas: 1, 2, 3 trocam; R recarrega
     window.addEventListener('keydown', (e) => {
       const n = Number(e.key);
       if (n >= 1 && n <= PRESETS.length) this.select(n - 1);
       if (e.key === 'r' || e.key === 'R') this.startReload();
     });
 
-    // Botão de tiro e toque na tela: segurar atira em armas automáticas
     const down = () => { this.trigger = true; };
     const up = () => { this.trigger = false; };
     document.querySelector('#fire')?.addEventListener('pointerdown', down);
@@ -175,8 +174,6 @@ export class Weapon {
     window.addEventListener('pointercancel', up);
   }
 
-  // Nome da arma e munição aparecem no HUD (#weapon). Se o elemento não existir,
-  // cria um no canto superior direito.
   buildLabel() {
     let label = document.querySelector('#weapon');
     if (!label) {
@@ -207,10 +204,7 @@ export class Weapon {
 
   gunMat(color) {
     if (!this.gunMats.has(color)) {
-      this.gunMats.set(
-        color,
-        new this.THREE.MeshLambertMaterial({ color, depthTest: false })
-      );
+      this.gunMats.set(color, new this.THREE.MeshLambertMaterial({ color, depthTest: false }));
     }
     return this.gunMats.get(color);
   }
@@ -229,19 +223,36 @@ export class Weapon {
       this.model.remove(this.model.children[0]);
     }
 
-    // Corpo, cano, empunhadura e mira. O cano aponta para -Z.
+    const sleeve = 0x3d4a5a;
+    const skin = 0xd9a77e;
+    const grip = 0x1b1d20;
+
+    // Arma: corpo, cano, empunhadura, mira
     this.gunPart(p.body, 0, 0, -0.2, 0.12, 0.14, 0.5);
     this.gunPart(0x1f2226, 0, 0.02, -0.45 - p.barrel / 2, 0.06, 0.06, p.barrel);
-    this.gunPart(0x1b1d20, 0, -0.14, 0.02, 0.08, 0.16, 0.1);
+    this.gunPart(grip, 0, -0.14, 0.02, 0.08, 0.16, 0.1);
     this.gunPart(0xdddddd, 0, 0.1, -0.35, 0.03, 0.03, 0.05);
+
+    // Corpo: braço direito segurando a empunhadura e braço esquerdo sob o cano
+    this.gunPart(sleeve, 0.2, -0.26, 0.22, 0.13, 0.13, 0.45).rotation.y = -0.25;
+    this.gunPart(skin, 0.05, -0.17, 0.02, 0.09, 0.09, 0.1);
+    this.gunPart(sleeve, -0.22, -0.3, -0.12, 0.13, 0.13, 0.45).rotation.y = 0.3;
+    this.gunPart(skin, -0.1, -0.12, -0.42 - p.barrel * 0.3, 0.1, 0.1, 0.12);
 
     // Ponta do cano: origem dos tiros e lugar do flash
     this.muzzle = new this.THREE.Object3D();
     this.muzzle.position.set(0, 0.02, -(0.45 + p.barrel));
     this.model.add(this.muzzle);
 
-    this.flash = new this.THREE.Mesh(this.gunBox, this.flashMat);
-    this.flash.scale.set(0.16, 0.16, 0.16);
+    // Flash em estrela: duas barras cruzadas e um núcleo
+    this.flash = new this.THREE.Group();
+    const a = new this.THREE.Mesh(this.gunBox, this.flashMat);
+    a.scale.set(0.5, 0.08, 0.08);
+    const b = new this.THREE.Mesh(this.gunBox, this.flashMat);
+    b.scale.set(0.08, 0.5, 0.08);
+    const c = new this.THREE.Mesh(this.gunBox, this.flashMat);
+    c.scale.set(0.22, 0.22, 0.08);
+    this.flash.add(a, b, c);
     this.flash.position.set(0, 0, -0.06);
     this.flash.visible = false;
     this.muzzle.add(this.flash);
@@ -282,6 +293,7 @@ export class Weapon {
     this.kick = p.recoil;
     this.pull = p.pull;
     this.flash.visible = true;
+    this.flash.rotation.z = Math.random() * Math.PI;
     this.flashT = 0.05;
     p.sound();
 
@@ -307,32 +319,75 @@ export class Weapon {
     return hitTarget;
   }
 
-  // Um raio: acerta janela (quebra) ou alvo (cai). Retorna true se acertou alvo.
+  // Distância até a primeira parede sólida (janelas e vidros não contam)
+  wallDistance(o, d, range) {
+    const cols = this.enemies ? this.enemies.colliders : [];
+    let best = range;
+
+    for (const c of cols) {
+      if (c.glass) continue;
+      let t0 = 0;
+      let t1 = range;
+
+      if (Math.abs(d.x) < 1e-9) {
+        if (o.x < c.minX || o.x > c.maxX) continue;
+      } else {
+        let a = (c.minX - o.x) / d.x;
+        let b = (c.maxX - o.x) / d.x;
+        if (a > b) [a, b] = [b, a];
+        t0 = Math.max(t0, a);
+        t1 = Math.min(t1, b);
+        if (t0 > t1) continue;
+      }
+
+      if (Math.abs(d.z) < 1e-9) {
+        if (o.z < c.minZ || o.z > c.maxZ) continue;
+      } else {
+        let a = (c.minZ - o.z) / d.z;
+        let b = (c.maxZ - o.z) / d.z;
+        if (a > b) [a, b] = [b, a];
+        t0 = Math.max(t0, a);
+        t1 = Math.min(t1, b);
+        if (t0 > t1) continue;
+      }
+
+      if (t0 < best) best = t0;
+    }
+    return best;
+  }
+
+  // Um raio: bate na parede (rastro para), numa janela (quebra), num alvo ou num inimigo
   shootRay(origin, dir, muzzle, p) {
     this.raycaster.set(origin, dir);
     this.raycaster.far = p.range;
 
+    const wallT = this.wallDistance(origin, dir, p.range);
+
     const visibleTargets = this.targets.filter(t => t.visible);
-    const visibleGlass = this.windows
-      .filter(w => w.mesh.visible)
-      .map(w => w.mesh);
+    const visibleGlass = this.windows.filter(w => w.mesh.visible).map(w => w.mesh);
+    const hitboxes = this.enemies ? this.enemies.hitboxes : [];
 
     const hits = this.raycaster.intersectObjects(
-      [...visibleTargets, ...visibleGlass, ...(this.enemies ? this.enemies.hitboxes : [])],
+      [...visibleTargets, ...visibleGlass, ...hitboxes],
       false
     );
-    const hit = hits.length ? hits[0] : null;
+    const hit = hits.length && hits[0].distance < wallT ? hits[0] : null;
 
     const end = hit
       ? hit.point.clone()
-      : origin.clone().add(dir.clone().multiplyScalar(p.range));
+      : origin.clone().add(dir.clone().multiplyScalar(wallT));
 
-    this.drawBeam(muzzle, end, p.pellets > 1 ? 0.03 : 0.07);
+    this.drawBeam(muzzle, end, p.pellets > 1 ? 0.03 : 0.06);
 
-    if (!hit) return false;
+    if (!hit) {
+      // Bateu na parede: faísca pequena no ponto de impacto
+      if (wallT < p.range) this.spawnParticles(end, 0xd9d9d9, 4, 1.5, 0.25);
+      return false;
+    }
 
     if (hit.object.userData.enemy) {
       this.enemies.applyHit(hit.object, p.damage);
+      this.spawnParticles(hit.point, 0xff4a3a, 8, 3, 0.4);
       hitSound();
       return false;
     }
@@ -340,42 +395,77 @@ export class Weapon {
     const win = this.windows.find(w => w.mesh === hit.object);
     if (win) {
       win.break();
-      this.spawnShards(hit.point);
+      this.spawnParticles(hit.point, 0xcfeef7, 8, 3, 0.8);
       glassSound();
       return false;
     }
 
     hit.object.visible = false;
     this.hits++;
+    this.spawnParticles(hit.point, 0xffdd00, 8, 3, 0.4);
     hitSound();
     return true;
   }
 
-  drawBeam(from, to, radius) {
+  // Rastro com núcleo brilhante e halo que some aos poucos
+  drawBeam(from, to, radius, color = 0xffdd00) {
+    const THREE = this.THREE;
     const len = from.distanceTo(to);
     if (len < 0.01) return;
 
-    const geometry = new this.THREE.CylinderGeometry(radius, radius, len, 6);
-    const material = new this.THREE.MeshBasicMaterial({
-      color: 0xffdd00,
-      depthTest: false,
-      transparent: true,
-      opacity: 1
-    });
+    const dir = to.clone().sub(from).normalize();
+    const group = new THREE.Group();
+    group.position.copy(from).add(to).multiplyScalar(0.5);
+    group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
 
-    const beam = new this.THREE.Mesh(geometry, material);
-    beam.position.copy(from).add(to).multiplyScalar(0.5);
-    beam.quaternion.setFromUnitVectors(
-      new this.THREE.Vector3(0, 1, 0),
-      to.clone().sub(from).normalize()
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.5, radius * 0.5, len, 6),
+      new THREE.MeshBasicMaterial({ color: BEAM_CORE, transparent: true, opacity: 1, depthTest: false })
+    );
+    const glow = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 2.2, radius * 2.2, len, 6),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false })
     );
 
-    beam.renderOrder = 998;
-    this.scene.add(beam);
-    this.effects.push({ beam, life: 0.3 });
+    group.add(glow, core);
+    group.renderOrder = 998;
+    this.scene.add(group);
+    this.effects.push({ group, core, glow, life: 0.22, max: 0.22 });
   }
 
-  // Modelo acompanha a câmera, com recuo aplicado
+  particleMat(color) {
+    if (!this.particleMats.has(color)) {
+      this.particleMats.set(color, new this.THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.9
+      }));
+    }
+    return this.particleMats.get(color);
+  }
+
+  // Cacos e faíscas: pedaços que voam, caem e somem
+  spawnParticles(point, color, count, speed, life) {
+    const mat = this.particleMat(color);
+    for (let i = 0; i < count; i++) {
+      const mesh = new this.THREE.Mesh(this.particleGeo, mat);
+      mesh.position.copy(point);
+      mesh.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+      this.scene.add(mesh);
+
+      const vel = new this.THREE.Vector3(
+        (Math.random() - 0.5) * speed,
+        Math.random() * speed * 0.6,
+        (Math.random() - 0.5) * speed
+      );
+      this.particles.push({ mesh, vel, life, max: life });
+    }
+  }
+
+  spawnShards(point) {
+    this.spawnParticles(point, 0xcfeef7, 8, 3, 0.8);
+  }
+
   updateModel() {
     this.model.visible = true;
     this.camera.updateMatrixWorld();
@@ -391,30 +481,11 @@ export class Weapon {
     this.model.updateMatrixWorld(true);
   }
 
-  spawnShards(point) {
-    for (let i = 0; i < 8; i++) {
-      const mesh = new this.THREE.Mesh(this.shardGeo, this.shardMat);
-      mesh.position.copy(point);
-      mesh.rotation.set(Math.random() * 3, Math.random() * 3, 0);
-      this.scene.add(mesh);
-
-      const vel = new this.THREE.Vector3(
-        (Math.random() - 0.5) * 3,
-        Math.random() * 1.5,
-        (Math.random() - 0.5) * 3
-      );
-
-      this.shards.push({ mesh, vel, life: 0.8 });
-    }
-  }
-
   update(dt) {
     this.cooldown = Math.max(0, this.cooldown - dt);
 
-    // Arma automática: atira enquanto o botão estiver segurado
     if (this.trigger && this.preset.auto) this.fire();
 
-    // Recarga termina e enche o pente
     if (this.reloadT > 0) {
       this.reloadT -= dt;
       if (this.reloadT <= 0) {
@@ -423,7 +494,6 @@ export class Weapon {
       }
     }
 
-    // Recuo e puxada voltam ao normal
     this.kick *= Math.max(0, 1 - dt * 14);
     this.pull *= Math.max(0, 1 - dt * 14);
 
@@ -433,29 +503,33 @@ export class Weapon {
     this.updateModel();
     this.updateLabel();
 
+    // Rastros: o halo some mais rápido que o núcleo
     for (let i = this.effects.length - 1; i >= 0; i--) {
-      const effect = this.effects[i];
-      effect.life -= dt;
-      effect.beam.material.opacity = Math.max(0, effect.life / 0.3);
+      const e = this.effects[i];
+      e.life -= dt;
+      const k = Math.max(0, e.life / e.max);
+      e.core.material.opacity = k;
+      e.glow.material.opacity = 0.45 * k;
 
-      if (effect.life <= 0) {
-        this.scene.remove(effect.beam);
-        effect.beam.geometry.dispose();
-        effect.beam.material.dispose();
+      if (e.life <= 0) {
+        this.scene.remove(e.group);
+        e.group.children.forEach(m => m.geometry.dispose());
+        e.core.material.dispose();
+        e.glow.material.dispose();
         this.effects.splice(i, 1);
       }
     }
 
-    // Cacos caem com gravidade e somem ao tocar o chão ou acabar o tempo
-    for (let i = this.shards.length - 1; i >= 0; i--) {
-      const s = this.shards[i];
+    // Partículas caem com gravidade e somem ao tocar o chão ou acabar o tempo
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const s = this.particles[i];
       s.life -= dt;
       s.vel.y -= 14 * dt;
       s.mesh.position.addScaledVector(s.vel, dt);
 
       if (s.life <= 0 || s.mesh.position.y < 0) {
         this.scene.remove(s.mesh);
-        this.shards.splice(i, 1);
+        this.particles.splice(i, 1);
       }
     }
   }
