@@ -48,19 +48,8 @@ let last = performance.now();
 
 const startButton = document.querySelector('#start');
 const message = document.querySelector('#message');
+const healthEl = document.querySelector('#health');
 const scoreDisplay = document.querySelector('#score');
-
-// Barra de vida na parte de baixo da tela
-const hpWrap = document.createElement('div');
-hpWrap.style.cssText =
-  'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);' +
-  'width:180px;height:10px;background:rgba(0,0,0,.35);border-radius:5px;' +
-  'overflow:hidden;z-index:5;pointer-events:none;';
-const hpFill = document.createElement('div');
-hpFill.style.cssText =
-  'width:100%;height:100%;background:#7bd88f;transition:width .15s,background .15s;';
-hpWrap.appendChild(hpFill);
-document.body.appendChild(hpWrap);
 
 enemies.spawnWave();
 
@@ -101,10 +90,11 @@ function shoot() {
   weapon.fire();
 }
 
+// HUD: vida e abates usam os elementos que já existem no index.html
 function updateHud() {
   const hp = Math.max(0, state.hp);
-  hpFill.style.width = `${hp}%`;
-  hpFill.style.background = hp > 40 ? '#7bd88f' : '#e35d5d';
+  healthEl.textContent = hp;
+  healthEl.style.color = hp > 40 ? '#b7ff8a' : '#ff7a7a';
   scoreDisplay.textContent = state.kills;
 }
 
