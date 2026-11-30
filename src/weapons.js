@@ -1,16 +1,26 @@
 
 export class Weapon {
-  constructor(THREE, camera, scene, targets) {
+  constructor(THREE, camera, scene, targets, windows = []) {
     this.THREE = THREE;
     this.camera = camera;
     this.scene = scene;
     this.targets = targets;
+    this.windows = windows;
     this.raycaster = new THREE.Raycaster();
     this.center = new THREE.Vector2(0, 0);
     this.cooldown = 0;
     this.fireRate = 0.25;
     this.hits = 0;
     this.effects = [];
+
+    // Cacos de vidro: geometria e material compartilhados
+    this.shards = [];
+    this.shardGeo = new THREE.BoxGeometry(0.12, 0.12, 0.02);
+    this.shardMat = new THREE.MeshBasicMaterial({
+      color: 0xcfeef7,
+      transparent: true,
+      opacity: 0.7
+    });
   }
 
   fire() {
@@ -24,16 +34,21 @@ export class Weapon {
       .add(direction.clone().multiplyScalar(0.8));
 
     const visibleTargets = this.targets.filter(t => t.visible);
-    const hits = this.raycaster.intersectObjects(visibleTargets, false);
+    const visibleGlass = this.windows
+      .filter(w => w.mesh.visible)
+      .map(w => w.mesh);
+
+    const hits = this.raycaster.intersectObjects(
+      [...visibleTargets, ...visibleGlass],
+      false
+    );
 
     const end = hits.length
       ? hits[0].point.clone()
       : start.clone().add(direction.clone().multiplyScalar(60));
 
     const distance = start.distanceTo(end);
-    const geometry = new this.THREE.CylinderGeometry(
-      0.07, 0.07, distance, 6
-    );
+    const geometry = new this.THREE.CylinderGeometry(0.07, 0.07, distance, 6);
 
     const material = new this.THREE.MeshBasicMaterial({
       color: 0xffdd00,
@@ -57,12 +72,39 @@ export class Weapon {
     this.effects.push({ beam, life: 0.3 });
 
     if (hits.length) {
-      hits[0].object.visible = false;
+      const hit = hits[0].object;
+      const win = this.windows.find(w => w.mesh === hit);
+
+      // Janela: quebra, solta cacos e não conta como alvo
+      if (win) {
+        win.break();
+        this.spawnShards(hits[0].point);
+        return false;
+      }
+
+      hit.visible = false;
       this.hits++;
       return true;
     }
 
     return false;
+  }
+
+  spawnShards(point) {
+    for (let i = 0; i < 8; i++) {
+      const mesh = new this.THREE.Mesh(this.shardGeo, this.shardMat);
+      mesh.position.copy(point);
+      mesh.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+      this.scene.add(mesh);
+
+      const vel = new this.THREE.Vector3(
+        (Math.random() - 0.5) * 3,
+        Math.random() * 1.5,
+        (Math.random() - 0.5) * 3
+      );
+
+      this.shards.push({ mesh, vel, life: 0.8 });
+    }
   }
 
   update(dt) {
@@ -78,6 +120,19 @@ export class Weapon {
         effect.beam.geometry.dispose();
         effect.beam.material.dispose();
         this.effects.splice(i, 1);
+      }
+    }
+
+    // Cacos caem com gravidade e somem ao tocar o chão ou acabar o tempo
+    for (let i = this.shards.length - 1; i >= 0; i--) {
+      const s = this.shards[i];
+      s.life -= dt;
+      s.vel.y -= 14 * dt;
+      s.mesh.position.addScaledVector(s.vel, dt);
+
+      if (s.life <= 0 || s.mesh.position.y < 0) {
+        this.scene.remove(s.mesh);
+        this.shards.splice(i, 1);
       }
     }
   }
