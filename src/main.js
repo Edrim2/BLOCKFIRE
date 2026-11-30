@@ -6,6 +6,7 @@ import { Weapon, setVolume } from './weapons.js';
 import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
+import { applyHudLayout, createHudEditor } from './hud-editor.js';
 
 // Física (escombros). Se o CDN falhar, o jogo continua sem física.
 let CANNON = null;
@@ -164,9 +165,17 @@ const healthEl = document.querySelector('#health');
 const scoreDisplay = document.querySelector('#score');
 startButton.style.display = 'none';
 
+// Disposição da tela salva pelo jogador
+applyHudLayout();
+const hudEditor = createHudEditor({
+  onOpen: () => { paused = true; },
+  onClose: () => { paused = false; }
+});
+
 const settingsMenu = createSettings({
   settings,
   onChange: applySettings,
+  onHudEdit: () => hudEditor.open(),
   onOpen: () => {
     paused = true;
     document.exitPointerLock?.();
