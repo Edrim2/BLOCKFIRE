@@ -109,14 +109,16 @@ export function createWorld(THREE, scene) {
   const windowItems = [];
 
   const pushWall = (x, y, z, sx, sy, sz, color, collide) => {
-    wallItems.push({ x, y, z, sx, sy, sz, color });
+    const it = { x, y, z, sx, sy, sz, color, collider: null, hidden: false };
+    wallItems.push(it);
     if (collide) {
-      colliders.push({
+      it.collider = {
         minX: x - sx / 2,
         maxX: x + sx / 2,
         minZ: z - sz / 2,
         maxZ: z + sz / 2
-      });
+      };
+      colliders.push(it.collider);
     }
   };
 
@@ -471,7 +473,8 @@ export function createWorld(THREE, scene) {
       wFrom: wallFrom, wTo: wallItems.length,
       winFrom, winTo: windowItems.length,
       colliders: colliders.slice(cStart),
-      destroyed: false
+      destroyed: false,
+      hp: 100
     });
   };
 
@@ -580,41 +583,63 @@ export function createWorld(THREE, scene) {
     const m = new THREE.Matrix4();
     const p = new THREE.Vector3();
     const q = new THREE.Quaternion();
-    const s = new THREE.Vector3(0.0001, 0.0001, 0.0001);
+    const sc = new THREE.Vector3(0.0001, 0.0001, 0.0001);
     for (let i = from; i < to; i++) {
       const it = items[i];
       p.set(it.x, it.y, it.z);
-      m.compose(p, q, s);
+      m.compose(p, q, sc);
       mesh.setMatrixAt(i, m);
     }
     mesh.instanceMatrix.needsUpdate = true;
   };
 
-  // Derruba um prédio: some com as paredes e janelas, perde as colisões e deixa escombros
-  const destroyBuilding = (b) => {
-    b.destroyed = true;
-    hideRange(wallMesh, wallItems, b.wFrom, b.wTo);
-    hideRange(windowMesh, windowItems, b.winFrom, b.winTo);
-    for (const c of b.colliders) {
-      const i = colliders.indexOf(c);
-      if (i >= 0) colliders.splice(i, 1);
+  // Tira uma peça: esconde a instância e tira a colisão. Devolve a peça para virar escombro.
+  const takeItem = (items, mesh, i) => {
+    const it = items[i];
+    if (it.hidden) return null;
+    it.hidden = true;
+    hideRange(mesh, items, i, i + 1);
+    if (it.collider) {
+      const idx = colliders.indexOf(it.collider);
+      if (idx >= 0) colliders.splice(idx, 1);
     }
-    block(b.cx, 0.3, b.cz, b.w * 0.9, 0.6, b.d * 0.9, 0x6b6b6b);
+    return { x: it.x, y: it.y, z: it.z, sx: it.sx, sy: it.sy, sz: it.sz, color: it.color };
   };
 
-  // Explosão: derruba os prédios que estiverem dentro do raio. Retorna os centros derrubados.
-  const explode = (x, z, radius) => {
-    const fallen = [];
+  // Explosão: cada prédio aguenta dano. Perto do impacto caem paredes do térreo;
+  // com dano total suficiente, o prédio desaba inteiro. Devolve as peças que viraram escombro.
+  const explode = (x, z, radius, damage) => {
+    const debris = [];
     for (const b of buildings) {
       if (b.destroyed) continue;
       const nx = Math.max(b.x0, Math.min(x, b.x1));
       const nz = Math.max(b.z0, Math.min(z, b.z1));
-      if (Math.hypot(x - nx, z - nz) < radius) {
-        destroyBuilding(b);
-        fallen.push({ x: b.cx, y: b.h / 2, z: b.cz });
+      if (Math.hypot(x - nx, z - nz) >= radius) continue;
+
+      b.hp -= damage;
+      if (b.hp <= 0) {
+        b.destroyed = true;
+        for (let i = b.wFrom; i < b.wTo; i++) {
+          const p = takeItem(wallItems, wallMesh, i);
+          if (p) debris.push(p);
+        }
+        hideRange(windowMesh, windowItems, b.winFrom, b.winTo);
+        for (const c of b.colliders) {
+          const idx = colliders.indexOf(c);
+          if (idx >= 0) colliders.splice(idx, 1);
+        }
+      } else {
+        for (let i = b.wFrom; i < b.wTo; i++) {
+          const it = wallItems[i];
+          if (it.hidden || it.y > CEIL + 0.5 || it.sy < 0.5) continue;
+          if (Math.hypot(it.x - x, it.z - z) < radius) {
+            const p = takeItem(wallItems, wallMesh, i);
+            if (p) debris.push(p);
+          }
+        }
       }
     }
-    return fallen;
+    return debris;
   };
 
   instanced(trunks);
