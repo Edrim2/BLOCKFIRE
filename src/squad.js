@@ -694,6 +694,9 @@ export function createSquad(THREE, scene, world, state, camera) {
     theirs = 0;
     matchOver = false;
     active = true;
+    if (!mesh.parent) {
+  scene.add(mesh);
+    }
     startRound(enemies, player);
   };
 
