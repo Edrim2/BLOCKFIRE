@@ -1,8 +1,9 @@
 
 export class InventoryUI {
-  constructor(inventory) {
+  constructor(inventory, onVisibilityChange = null) {
     this.inventory = inventory;
     this.visible = false;
+    this.onVisibilityChange = onVisibilityChange;
 
     this.root = document.createElement('div');
     this.root.id = 'bf-inventory';
@@ -44,6 +45,8 @@ export class InventoryUI {
     style.textContent = `
       .bf-inv-panel {
         width: min(430px, 92vw);
+        max-height: 90vh;
+        overflow-y: auto;
         padding: 20px;
         border: 1px solid #42536a;
         border-radius: 12px;
@@ -79,7 +82,7 @@ export class InventoryUI {
 
       #bf-inv-grid {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 9px;
       }
 
@@ -179,9 +182,7 @@ export class InventoryUI {
     for (let i = used; i < capacity; i++) {
       const slot = document.createElement('div');
       slot.className = 'bf-inv-slot empty';
-
       slot.innerHTML = '<span>＋</span><strong>VAZIO</strong>';
-
       this.grid.appendChild(slot);
     }
   }
@@ -199,14 +200,20 @@ export class InventoryUI {
   }
 
   show() {
+    if (this.visible) return;
+
     this.render();
     this.visible = true;
     this.root.style.display = 'flex';
+    this.onVisibilityChange?.(true);
   }
 
   hide() {
+    if (!this.visible) return;
+
     this.visible = false;
     this.root.style.display = 'none';
+    this.onVisibilityChange?.(false);
   }
 
   toggle() {
