@@ -1,4 +1,3 @@
-
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { createWorld } from './world.js';
 import { Player } from './player.js';
@@ -37,7 +36,7 @@ scene.add(sun);
 const world = createWorld(THREE, scene);
 const player = new Player(THREE, camera);
 const controls = new Controls(renderer.domElement, camera, player);
-const weapon = new Weapon(THREE, camera, scene, world.targets);
+const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows);
 
 let started = false;
 let last = performance.now();
