@@ -15,69 +15,81 @@ export class InventoryUI {
       display: 'none',
       alignItems: 'center',
       justifyContent: 'center',
-      background: '#000b',
-      color: 'white',
+      background: '#000c',
+      color: '#fff',
       fontFamily: 'Arial, sans-serif',
-      pointerEvents: 'auto'
+      pointerEvents: 'auto',
+      touchAction: 'none'
     });
 
     this.root.innerHTML = `
       <div class="bf-inv-panel">
-        <header>
+        <header class="bf-inv-header">
           <div>
             <h2>INVENTÁRIO</h2>
             <small id="bf-inv-capacity">0 / 8 ESPAÇOS</small>
           </div>
-          <button id="bf-inv-close">✕</button>
+          <button id="bf-inv-close" type="button">✕</button>
         </header>
 
         <div id="bf-inv-grid"></div>
 
-        <div class="bf-inv-footer">
+        <footer class="bf-inv-footer">
           <span id="bf-inv-backpack">MOCHILA BÁSICA</span>
-          <button id="bf-inv-refresh">ATUALIZAR</button>
-        </div>
+          <button id="bf-inv-refresh" type="button">ATUALIZAR</button>
+        </footer>
       </div>
     `;
 
     const style = document.createElement('style');
 
     style.textContent = `
+      #bf-inventory,
+      #bf-inventory * {
+        box-sizing: border-box;
+      }
+
       .bf-inv-panel {
         width: min(430px, 92vw);
-        max-height: 90vh;
+        max-height: 88vh;
         overflow-y: auto;
         padding: 20px;
         border: 1px solid #42536a;
-        border-radius: 12px;
+        border-radius: 14px;
         background: #101a29;
         box-shadow: 0 20px 60px #000a;
       }
 
-      .bf-inv-panel header {
+      .bf-inv-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
         margin-bottom: 18px;
       }
 
-      .bf-inv-panel h2 {
+      .bf-inv-header h2 {
         margin: 0 0 5px;
-        letter-spacing: 2px;
         font-size: 19px;
+        letter-spacing: 2px;
       }
 
-      .bf-inv-panel small {
+      .bf-inv-header small {
         color: #9eb0c5;
       }
 
-      .bf-inv-panel button {
+      #bf-inventory button {
         border: 1px solid #465a73;
-        border-radius: 6px;
-        padding: 9px 13px;
+        border-radius: 7px;
+        padding: 10px 14px;
         background: #1b2b40;
         color: white;
+        font-weight: bold;
         cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      #bf-inventory button:active {
+        background: #344d69;
       }
 
       #bf-inv-grid {
@@ -87,7 +99,7 @@ export class InventoryUI {
       }
 
       .bf-inv-slot {
-        min-height: 78px;
+        min-height: 82px;
         padding: 8px 4px;
         display: flex;
         flex-direction: column;
@@ -95,7 +107,7 @@ export class InventoryUI {
         align-items: center;
         gap: 7px;
         border: 1px solid #35465c;
-        border-radius: 7px;
+        border-radius: 8px;
         background: #172438;
         text-align: center;
         overflow-wrap: anywhere;
@@ -104,14 +116,20 @@ export class InventoryUI {
       .bf-inv-slot.empty {
         background: #0d1623;
         border-style: dashed;
+        color: #65778d;
       }
 
       .bf-inv-slot strong {
         font-size: 10px;
       }
 
+      .bf-inv-slot small {
+        font-size: 10px;
+        color: #a8bbd0;
+      }
+
       .bf-inv-slot span {
-        font-size: 21px;
+        font-size: 22px;
       }
 
       .bf-inv-footer {
@@ -123,6 +141,12 @@ export class InventoryUI {
         font-size: 11px;
         color: #a8bbd0;
       }
+
+      @media (max-width: 380px) {
+        #bf-inv-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
     `;
 
     document.head.appendChild(style);
@@ -132,16 +156,40 @@ export class InventoryUI {
     this.capacityLabel = this.root.querySelector('#bf-inv-capacity');
     this.backpackLabel = this.root.querySelector('#bf-inv-backpack');
 
-    this.root.querySelector('#bf-inv-close')
-      .addEventListener('click', () => this.hide());
+    this.closeButton = this.root.querySelector('#bf-inv-close');
+    this.refreshButton = this.root.querySelector('#bf-inv-refresh');
 
-    this.root.querySelector('#bf-inv-refresh')
-      .addEventListener('click', () => this.render());
+    this.closeButton.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.hide();
+    });
+
+    this.refreshButton.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.render();
+    });
+
+    this.root.addEventListener('pointerdown', e => {
+      if (e.target === this.root) {
+        this.hide();
+      }
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Escape' && this.visible) {
+        e.preventDefault();
+        this.hide();
+      }
+    });
 
     this.render();
   }
 
   render() {
+    if (!this.grid) return;
+
     const items = this.inventory.getAll();
     const capacity = this.inventory.capacity;
     const used = this.inventory.usedSlots;
@@ -159,30 +207,36 @@ export class InventoryUI {
     this.backpackLabel.textContent =
       backpackNames[this.inventory.backpackLevel] || 'MOCHILA';
 
-    this.grid.innerHTML = '';
+    this.grid.replaceChildren();
 
     for (const item of items) {
       const slot = document.createElement('div');
       slot.className = 'bf-inv-slot';
 
-      const icon = this.getIcon(item.type);
+      const icon = document.createElement('span');
+      icon.textContent = this.getIcon(item.type);
 
-      slot.innerHTML = `
-        <span>${icon}</span>
-        <strong></strong>
-        <small></small>
-      `;
+      const name = document.createElement('strong');
+      name.textContent = item.name;
 
-      slot.querySelector('strong').textContent = item.name;
-      slot.querySelector('small').textContent = `x${item.quantity}`;
+      const quantity = document.createElement('small');
+      quantity.textContent = `x${item.quantity}`;
 
+      slot.append(icon, name, quantity);
       this.grid.appendChild(slot);
     }
 
     for (let i = used; i < capacity; i++) {
       const slot = document.createElement('div');
       slot.className = 'bf-inv-slot empty';
-      slot.innerHTML = '<span>＋</span><strong>VAZIO</strong>';
+
+      const icon = document.createElement('span');
+      icon.textContent = '＋';
+
+      const label = document.createElement('strong');
+      label.textContent = 'VAZIO';
+
+      slot.append(icon, label);
       this.grid.appendChild(slot);
     }
   }
@@ -203,8 +257,10 @@ export class InventoryUI {
     if (this.visible) return;
 
     this.render();
+
     this.visible = true;
     this.root.style.display = 'flex';
+
     this.onVisibilityChange?.(true);
   }
 
@@ -213,6 +269,7 @@ export class InventoryUI {
 
     this.visible = false;
     this.root.style.display = 'none';
+
     this.onVisibilityChange?.(false);
   }
 
