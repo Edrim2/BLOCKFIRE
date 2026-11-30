@@ -13,18 +13,29 @@ import { loadProgress, saveProgress } from './save.js';
 import { showLogin } from './login.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
 
-// Física opcional.
+
+// Física opcional: carrega em segundo plano.
 let CANNON = null;
 
-try {
-  CANNON = await import(
-    'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js'
-  );
-} catch (err) {
-  console.warn('Física indisponível:', err);
-}
+const cannonLoading = import(
+  'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js'
+).then(module => {
+  CANNON = module;
+  return module;
+}).catch(err => {
+  console.warn('Física opcional indisponível:', err);
+  return null;
+});
 
-await loadProgress();
+// Não deixa a restauração do progresso travar a abertura.
+await Promise.race([
+  loadProgress().catch(err => {
+    console.warn('Erro ao carregar progresso:', err);
+    return false;
+  }),
+  new Promise(resolve => setTimeout(() => resolve(false), 1500))
+]);
+
 
 const game = document.querySelector('#game');
 
