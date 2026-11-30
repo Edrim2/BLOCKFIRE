@@ -188,6 +188,20 @@ export class Enemies {
     return e.hp <= 0;
   }
 
+  // Dano em área (granada): quem está mais perto do centro leva mais dano
+  damageArea(x, z, radius, damage) {
+    for (const e of this.list) {
+      if (!e.alive) continue;
+      const d = Math.hypot(e.x - x, e.z - z);
+      if (d > radius) continue;
+      e.hp -= damage * (1 - (d / radius) * 0.5);
+      e.state = 'combat';
+      e.lostT = 0;
+      e.lastSeen = { x: this.playerPos.x, z: this.playerPos.z };
+      if (e.hp <= 0) this.kill(e);
+    }
+  }
+
   kill(e) {
     e.alive = false;
     e.deathT = 0;
