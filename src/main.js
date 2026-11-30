@@ -2,8 +2,9 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import { createWorld } from './world.js';
 import { Player } from './player.js';
 import { Controls } from './controls.js';
-import { Weapon } from './weapons.js';
+import { Weapon, setVolume } from './weapons.js';
 import { Enemies } from './enemies.js';
+import { loadSettings, createSettings } from './settings.js';
 
 const game = document.querySelector('#game');
 
@@ -23,7 +24,6 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance'
 });
 
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
 game.appendChild(renderer.domElement);
@@ -37,13 +37,39 @@ scene.add(sun);
 // Estado do jogador: vida e abates
 const state = { hp: 100, kills: 0 };
 
+// Qualidade: distância de desenho, neblina e limite de resolução
+const QUALITY = {
+  baixo: { far: 150, fogNear: 22, fogFar: 70, cap: 1 },
+  medio: { far: 170, fogNear: 30, fogFar: 95, cap: 1.25 },
+  alto: { far: 180, fogNear: 35, fogFar: 105, cap: 1.5 }
+};
+
+const settings = loadSettings();
+
+function applySettings(s) {
+  const q = QUALITY[s.quality] || QUALITY.alto;
+
+  controls.sensitivity = s.sens;
+  setVolume(s.volume / 100);
+
+  camera.far = q.far;
+  camera.updateProjectionMatrix();
+  scene.fog.near = q.fogNear;
+  scene.fog.far = q.fogFar;
+
+  renderer.setPixelRatio(Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
+}
+
 const world = createWorld(THREE, scene);
 const player = new Player(THREE, camera);
 const controls = new Controls(renderer.domElement, camera, player);
 const enemies = new Enemies(THREE, scene, state, world.colliders);
 const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, enemies);
 
+applySettings(settings);
+
 let started = false;
+let paused = false;
 let last = performance.now();
 
 const startButton = document.querySelector('#start');
@@ -51,7 +77,20 @@ const message = document.querySelector('#message');
 const healthEl = document.querySelector('#health');
 const scoreDisplay = document.querySelector('#score');
 
-enemies.spawnWave();
+const menu = createSettings({
+  settings,
+  onChange: applySettings,
+  onOpen: () => {
+    paused = true;
+    document.exitPointerLock?.();
+  },
+  onClose: () => {
+    paused = false;
+    if (started && !controls.isTouch) renderer.domElement.requestPointerLock?.();
+  }
+});
+
+enemies.spawnAll(6);
 
 enemies.onPlayerDeath = () => {
   started = false;
@@ -75,15 +114,15 @@ document.querySelector('#jump').addEventListener('pointerdown', e => {
 
 document.querySelector('#fire').addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (started) shoot();
+  if (started && !paused) shoot();
 });
 
 window.addEventListener('keydown', e => {
-  if (e.code === 'Space') player.jump();
+  if (e.code === 'Space' && !paused) player.jump();
 });
 
 renderer.domElement.addEventListener('click', () => {
-  if (started && !controls.isTouch) shoot();
+  if (started && !paused && !controls.isTouch) shoot();
 });
 
 function shoot() {
@@ -104,7 +143,7 @@ function loop(now) {
   const dt = Math.min((now - last) / 1000, 0.04);
   last = now;
 
-  if (started) {
+  if (started && !paused) {
     controls.update(dt);
     player.update(dt, world.colliders);
     weapon.update(dt);
