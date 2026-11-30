@@ -73,10 +73,7 @@ renderer.domElement.addEventListener('click', () => {
 });
 
 function shoot() {
-  if (weapon.fire()) {
-    score++;
-    scoreDisplay.textContent = score;
-  }
+  weapon.fire();
 }
 
 function loop(now) {
