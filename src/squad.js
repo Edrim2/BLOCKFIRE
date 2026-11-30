@@ -2,6 +2,20 @@
 // até o telhado, blocos de cobertura e muros baixos). Fica longe da cidade, em (600, 600).
 // Tem zona que encolhe, suprimentos pelo mapa e três aliados que seguem o jogador.
 
+// Níveis de dificuldade: inimigos e seu time (aliados)
+export const DIFFICULTY = {
+  enemy: {
+    facil: { hp: 0.7, aim: 0.6, cd: 1.4 },
+    normal: { hp: 1, aim: 1, cd: 1 },
+    dificil: { hp: 1.4, aim: 1.25, cd: 0.75 }
+  },
+  team: {
+    facil: { allyHp: 150, allyDmg: 1.4 },
+    normal: { allyHp: 100, allyDmg: 1 },
+    dificil: { allyHp: 60, allyDmg: 0.7 }
+  }
+};
+
 const OX = 600;
 const OZ = 600;
 
@@ -163,7 +177,7 @@ export function createSquad(THREE, scene, world, state, camera) {
       group.add(part);
     }
     scene.add(group);
-    return { group, x: OX, z: OZ, cd: 0.5 };
+    return { group, x: OX, z: OZ, cd: 0.5, hp: 100, dead: false };
   };
 
   // Traçante azul dos aliados
@@ -185,6 +199,14 @@ export function createSquad(THREE, scene, world, state, camera) {
   const updateAllies = (dt, pos, enemies) => {
     const offsets = [[-2.5, -2.2], [2.5, -2.2], [0, -3.8]];
     allies.forEach((a, i) => {
+      // Aliado caído: some do mapa
+      if (a.hp <= 0) {
+        if (!a.dead) {
+          a.dead = true;
+          scene.remove(a.group);
+        }
+        return;
+      }
       const dx = pos.x + offsets[i][0] - a.x;
       const dz = pos.z + offsets[i][1] - a.z;
       const d = Math.hypot(dx, dz);
@@ -211,7 +233,7 @@ export function createSquad(THREE, scene, world, state, camera) {
       }
       if (best) {
         tracer(a.x, 1.4, a.z, best.x, 1.3, best.z);
-        enemies.applyHit({ userData: { enemy: best, head: false } }, 14);
+        enemies.applyHit({ userData: { enemy: best, head: false } }, 14 * allyDmgMul);
         a.cd = 0.9 + Math.random() * 0.4;
       } else {
         a.cd = 0.4;
@@ -221,11 +243,19 @@ export function createSquad(THREE, scene, world, state, camera) {
 
   // ---------- Modo ----------
   let active = false;
+  let allyDmgMul = 1;
+  let allyHpMax = 100;
   let over = false;
   let t = 0;
 
   // Entra no mapa squad: limpa a cidade, cria inimigos e aliados
-  const enter = (enemies, player) => {
+  const enter = (enemies, player, diff = {}) => {
+    const en = DIFFICULTY.enemy[diff.enemy] || DIFFICULTY.enemy.normal;
+    const tm = DIFFICULTY.team[diff.team] || DIFFICULTY.team.normal;
+    enemies.tuning = { hp: en.hp, aim: en.aim, cd: en.cd };
+    allyHpMax = tm.allyHp;
+    allyDmgMul = tm.allyDmg;
+
     for (const e of enemies.list) scene.remove(e.group);
     enemies.list.length = 0;
     enemies.hitboxes.length = 0;
@@ -236,9 +266,15 @@ export function createSquad(THREE, scene, world, state, camera) {
     if (!allies.length) {
       for (let i = 0; i < 3; i++) allies.push(makeAlly());
     }
+    // Aliados voltam com vida cheia e entram na lista de alvos dos inimigos
+    enemies.allies.length = 0;
     for (const a of allies) {
       a.x = OX;
       a.z = OZ - 4;
+      a.hp = allyHpMax;
+      a.dead = false;
+      if (!a.group.parent) scene.add(a.group);
+      enemies.allies.push(a);
     }
 
     camera.position.set(OX, 1.7, OZ - 42);
