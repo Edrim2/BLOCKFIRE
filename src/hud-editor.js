@@ -26,16 +26,16 @@ function saveLayout(layout) {
   }
 }
 
-function setImp(element, property, value) {
+function setImportant(element, property, value) {
   element.style.setProperty(property, value, 'important');
 }
 
 function placeItem(element, position) {
-  setImp(element, 'left', `${position.x * innerWidth}px`);
-  setImp(element, 'top', `${position.y * innerHeight}px`);
-  setImp(element, 'right', 'auto');
-  setImp(element, 'bottom', 'auto');
-  setImp(element, 'transform', `scale(${position.s})`);
+  setImportant(element, 'left', `${position.x * innerWidth}px`);
+  setImportant(element, 'top', `${position.y * innerHeight}px`);
+  setImportant(element, 'right', 'auto');
+  setImportant(element, 'bottom', 'auto');
+  setImportant(element, 'transform', `scale(${position.s})`);
 
   element.style.transformOrigin = 'top left';
 }
@@ -66,7 +66,7 @@ export function applyHudLayout() {
   }
 }
 
-export function createHudEditor({ onOpen, onClose }) {
+export function createHudEditor({ onOpen, onClose } = {}) {
   const style = document.createElement('style');
 
   style.textContent = `
@@ -76,53 +76,62 @@ export function createHudEditor({ onOpen, onClose }) {
       cursor: move !important;
       touch-action: none !important;
       user-select: none !important;
+      -webkit-user-select: none !important;
     }
 
     .bf-edit * {
       touch-action: none !important;
       user-select: none !important;
+      -webkit-user-select: none !important;
     }
 
     #bf-hud-editor {
       touch-action: manipulation !important;
+      -webkit-user-select: none !important;
+    }
+
+    #bf-hud-editor button,
+    #bf-hud-editor select,
+    #bf-hud-editor input {
+      font: inherit;
     }
   `;
 
   document.head.appendChild(style);
 
   const panel = document.createElement('div');
-
   panel.id = 'bf-hud-editor';
 
   panel.style.cssText = `
     position: fixed;
+    top: 72px;
     left: 50%;
-    bottom: 8px;
     transform: translateX(-50%);
-    z-index: 2000;
+    z-index: 3000;
     display: none;
-    background: #0b1218f2;
+    background: #0b1218f5;
     color: white;
     border: 1px solid #52647b;
     border-radius: 12px;
     padding: 12px;
-    width: min(420px, 94vw);
+    width: min(360px, 92vw);
     font: 600 13px system-ui, Arial, sans-serif;
     pointer-events: auto;
-    touch-action: manipulation;
+    box-shadow: 0 8px 30px #0009;
   `;
 
   panel.innerHTML = `
-    <div style="margin-bottom:8px;letter-spacing:1px">
-      EDITAR HUD
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
+      <strong style="letter-spacing:1px">EDITAR HUD</strong>
+      <span style="font-size:10px;color:#ffd34d">ARRASTE OS CONTROLES</span>
     </div>
 
     <div style="font-size:11px;color:#aab8c8;margin-bottom:8px">
-      Selecione um item e arraste pela tela.
+      Escolha um elemento e arraste diretamente pela tela.
     </div>
 
     <select id="hud-pick"
-      style="width:100%;padding:9px;border-radius:6px;margin-bottom:10px;font-size:14px">
+      style="width:100%;padding:9px;border-radius:6px;margin-bottom:9px;background:#172438;color:white;border:1px solid #52647b">
     </select>
 
     <div style="display:flex;justify-content:space-between">
@@ -137,18 +146,23 @@ export function createHudEditor({ onOpen, onClose }) {
       max="1.8"
       step="0.05"
       value="1"
-      style="width:100%;margin:6px 0 12px"
+      style="width:100%;margin:6px 0 10px"
     >
 
     <div style="display:flex;gap:8px">
       <button id="hud-reset"
-        style="flex:1;padding:11px;border:0;border-radius:8px;background:#ffffff22;color:#fff;font-weight:700">
+        style="flex:1;padding:10px;border:0;border-radius:7px;background:#ffffff22;color:white;font-weight:700">
         RESTAURAR
       </button>
 
       <button id="hud-save"
-        style="flex:1;padding:11px;border:0;border-radius:8px;background:#ff9f1c;color:#1c1c1c;font-weight:900">
+        style="flex:1;padding:10px;border:0;border-radius:7px;background:#ff9f1c;color:#1c1c1c;font-weight:900">
         SALVAR
+      </button>
+
+      <button id="hud-cancel"
+        style="padding:10px;border:1px solid #52647b;border-radius:7px;background:#263647;color:white;font-weight:700">
+        SAIR
       </button>
     </div>
   `;
@@ -160,6 +174,7 @@ export function createHudEditor({ onOpen, onClose }) {
   const valueLabel = panel.querySelector('#hud-val');
 
   let working = {};
+  let original = {};
   let selected = ITEMS[0].id;
   let drag = null;
   let editing = false;
@@ -168,19 +183,13 @@ export function createHudEditor({ onOpen, onClose }) {
 
   for (const item of ITEMS) {
     const option = document.createElement('option');
-
     option.value = item.id;
     option.textContent = item.label;
-
     pick.appendChild(option);
   }
 
-  function currentScale(id) {
-    return working[id]?.s ?? 1;
-  }
-
   function getPosition(id) {
-    if (working[id]) return working[id];
+    if (working[id]) return { ...working[id] };
 
     const element = elementOf(id);
 
@@ -191,23 +200,43 @@ export function createHudEditor({ onOpen, onClose }) {
     const rect = element.getBoundingClientRect();
 
     return {
-      x: rect.left / innerWidth,
-      y: rect.top / innerHeight,
+      x: Math.max(0, Math.min(1, rect.left / innerWidth)),
+      y: Math.max(0, Math.min(1, rect.top / innerHeight)),
       s: 1
     };
   }
 
-  function refreshScale() {
-    scale.value = currentScale(selected);
+  function currentScale(id) {
+    return working[id]?.s ?? 1;
+  }
 
-    valueLabel.textContent =
-      `${Math.round(currentScale(selected) * 100)}%`;
+  function refreshScale() {
+    const current = currentScale(selected);
+
+    scale.value = current;
+    valueLabel.textContent = `${Math.round(current * 100)}%`;
   }
 
   function selectItem(id) {
+    if (!elementOf(id)) return;
+
     selected = id;
     pick.value = id;
     refreshScale();
+  }
+
+  function markElements(enabled) {
+    for (const item of ITEMS) {
+      const element = elementOf(item.id);
+
+      if (!element) continue;
+
+      if (enabled) {
+        element.classList.add('bf-edit');
+      } else {
+        element.classList.remove('bf-edit');
+      }
+    }
   }
 
   pick.addEventListener('change', () => {
@@ -216,7 +245,6 @@ export function createHudEditor({ onOpen, onClose }) {
 
   scale.addEventListener('input', () => {
     const element = elementOf(selected);
-
     if (!element) return;
 
     const position = getPosition(selected);
@@ -233,7 +261,7 @@ export function createHudEditor({ onOpen, onClose }) {
       `${Math.round(Number(scale.value) * 100)}%`;
   });
 
-  // Captura os toques antes dos controles do jogo.
+  // Inicia o arrasto antes que os controles do jogo recebam o toque.
   window.addEventListener('pointerdown', event => {
     if (!editing || panel.contains(event.target)) return;
 
@@ -260,36 +288,28 @@ export function createHudEditor({ onOpen, onClose }) {
     try {
       target.setPointerCapture(event.pointerId);
     } catch {
-      // O movimento continua sendo acompanhado pela janela.
+      // O acompanhamento global continua funcionando.
     }
   }, true);
 
   window.addEventListener('pointermove', event => {
     if (!editing || !drag) return;
-
     if (event.pointerId !== drag.pointerId) return;
 
     event.preventDefault();
     event.stopPropagation();
 
     const element = drag.element;
-
     const rect = element.getBoundingClientRect();
 
     const left = Math.max(
       0,
-      Math.min(
-        innerWidth - rect.width,
-        event.clientX - drag.dx
-      )
+      Math.min(innerWidth - rect.width, event.clientX - drag.dx)
     );
 
     const top = Math.max(
       0,
-      Math.min(
-        innerHeight - rect.height,
-        event.clientY - drag.dy
-      )
+      Math.min(innerHeight - rect.height, event.clientY - drag.dy)
     );
 
     working[drag.id] = {
@@ -305,8 +325,7 @@ export function createHudEditor({ onOpen, onClose }) {
     if (!drag) return;
 
     if (
-      event &&
-      event.pointerId !== undefined &&
+      event?.pointerId !== undefined &&
       event.pointerId !== drag.pointerId
     ) {
       return;
@@ -321,7 +340,6 @@ export function createHudEditor({ onOpen, onClose }) {
   panel.querySelector('#hud-reset').addEventListener('click', () => {
     for (const item of ITEMS) {
       const element = elementOf(item.id);
-
       if (element) resetItem(element);
     }
 
@@ -335,23 +353,41 @@ export function createHudEditor({ onOpen, onClose }) {
     close();
   });
 
+  panel.querySelector('#hud-cancel').addEventListener('click', () => {
+    for (const item of ITEMS) {
+      const element = elementOf(item.id);
+      if (!element) continue;
+
+      resetItem(element);
+
+      if (original[item.id]) {
+        placeItem(element, original[item.id]);
+      }
+    }
+
+    working = { ...original };
+    close();
+  });
+
   function open() {
     if (editing) return;
 
-    working = loadLayout();
+    original = loadLayout();
+    working = { ...original };
     editing = true;
     drag = null;
+
+    markElements(true);
 
     for (const item of ITEMS) {
       const element = elementOf(item.id);
 
-      if (element) {
-        element.classList.add('bf-edit');
+      if (element && working[item.id]) {
+        placeItem(element, working[item.id]);
       }
     }
 
     selectItem(ITEMS[0].id);
-
     panel.style.display = 'block';
 
     onOpen?.();
@@ -363,14 +399,7 @@ export function createHudEditor({ onOpen, onClose }) {
     editing = false;
     drag = null;
 
-    for (const item of ITEMS) {
-      const element = elementOf(item.id);
-
-      if (element) {
-        element.classList.remove('bf-edit');
-      }
-    }
-
+    markElements(false);
     panel.style.display = 'none';
 
     onClose?.();
