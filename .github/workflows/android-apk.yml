@@ -42,14 +42,16 @@ jobs:
       - name: Aplicar ícone da logo
         run: |
           B=assets/branding
-          declare -A MAP=( [mdpi]=48 [hdpi]=72 [xhdpi]=96 [xxhdpi]=144 [xxxhdpi]=192 )
-          for d in "${!MAP[@]}"; do
+          declare -A LEGACY=( [mdpi]=48 [hdpi]=72 [xhdpi]=96 [xxhdpi]=144 [xxxhdpi]=192 )
+          for d in "${!LEGACY[@]}"; do
             dir=android/app/src/main/res/mipmap-$d
             mkdir -p "$dir"
-            for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
-              cp "$B/icone-${MAP[$d]}.png" "$dir/$n.png"
-            done
+            cp "$B/icone-${LEGACY[$d]}.png" "$dir/ic_launcher.png"
+            cp "$B/icone-${LEGACY[$d]}.png" "$dir/ic_launcher_round.png"
+            cp "$B/fg-$d.png" "$dir/ic_launcher_foreground.png"
           done
+          mkdir -p android/app/src/main/res/values
+          printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources>' '    <color name="ic_launcher_background">#1C2A33</color>' '</resources>' > android/app/src/main/res/values/ic_launcher_background.xml
           echo "Ícones aplicados"
 
       - name: Travar em paisagem
