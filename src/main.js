@@ -148,6 +148,7 @@ function updatePhysics(dt) {
 
 // Granada: dano em área e prédios que aguentam dano antes de desabar
 weapon.onExplode = (x, z, radius, damage) => {
+  shake = Math.max(shake, 0.3);
   const pieces = world.explode(x, z, radius, damage);
   spawnDebris(pieces, x, z);
   enemies.damageArea(x, z, radius, damage);
@@ -283,11 +284,21 @@ function updateHud() {
   timerEl.textContent = `${mm}:${ss}`;
 }
 
+let lastHp = 100;
+let shake = 0;
+let bobPhase = 0;
+const camOffset = new THREE.Vector3();
+const lastBase = camera.position.clone();
+
 function loop(now) {
   requestAnimationFrame(loop);
 
   const dt = Math.min((now - last) / 1000, 0.04);
   last = now;
+
+  // Tira o balanço do quadro anterior antes de atualizar a posição real
+  camera.position.sub(camOffset);
+  camOffset.set(0, 0, 0);
 
   if (started && !paused) {
     controls.update(dt);
@@ -297,6 +308,23 @@ function loop(now) {
     updateTargets(dt);
     updatePhysics(dt);
   }
+
+  // Balanço da cabeça ao andar; tremor em explosão ou quando leva dano
+  const speed = dt > 0 ? camera.position.distanceTo(lastBase) / dt : 0;
+  lastBase.copy(camera.position);
+  const moving = started && !paused && speed > 1.5 ? 1 : 0;
+  bobPhase += dt * 10 * moving;
+  camOffset.y = Math.sin(bobPhase) * 0.04 * moving;
+
+  if (state.hp < lastHp) shake = Math.max(shake, 0.15);
+  lastHp = state.hp;
+  if (shake > 0) {
+    camOffset.x += (Math.random() - 0.5) * shake;
+    camOffset.y += (Math.random() - 0.5) * shake;
+    shake *= Math.exp(-dt * 6);
+    if (shake < 0.002) shake = 0;
+  }
+  camera.position.add(camOffset);
 
   updateHud();
   renderer.render(scene, camera);
