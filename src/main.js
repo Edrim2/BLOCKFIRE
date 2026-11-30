@@ -37,18 +37,9 @@ window.addEventListener('keydown', e => {if(e.code==='Space') player.jump();});
 renderer.domElement.addEventListener('click', () => {if(started && !controls.isTouch) shoot();});
 
 function shoot(){
-  const start = camera.position.clone();
-  const direction = new THREE.Vector3(0, 0, -1)
-    .applyQuaternion(camera.quaternion);
-
-  const end = start.clone().add(direction.multiplyScalar(15));
-
-  const geometry = new THREE.CylinderGeometry(0.12, 0.12, 15, 8);
-
-  const material = new THREE.MeshBasicMaterial({
-    color: 0xff0000,
-    depthTest: false
-  });
+  alert("DISPARO DETECTADO!");
+  weapon.fire();
+}
 
   const beam = new THREE.Mesh(geometry, material);
 
