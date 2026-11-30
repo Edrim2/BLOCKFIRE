@@ -49,6 +49,42 @@ export function createWorld(THREE, scene) {
     scene.add(mesh);
   };
 
+  // ---------- Céu ----------
+  // Esfera invertida com gradiente: azul no alto, claro no horizonte.
+  // Raio 100 para ficar dentro do plano distante da câmera (180).
+  const skyGeo = new THREE.SphereGeometry(100, 16, 10);
+  const skyPos = skyGeo.attributes.position;
+  const skyColors = [];
+  const skyTop = new THREE.Color(0x4f8fd6);
+  const skyHorizon = new THREE.Color(0xc4e4f2);
+  for (let i = 0; i < skyPos.count; i++) {
+    const t = Math.max(0, Math.min(1, skyPos.getY(i) / 100));
+    const c = skyHorizon.clone().lerp(skyTop, Math.pow(t, 0.6));
+    skyColors.push(c.r, c.g, c.b);
+  }
+  skyGeo.setAttribute('color', new THREE.Float32BufferAttribute(skyColors, 3));
+  const sky = new THREE.Mesh(
+    skyGeo,
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false
+    })
+  );
+  sky.renderOrder = -1;
+  scene.add(sky);
+
+  // Nuvens: duas caixas brancas por nuvem, sem colisor
+  const clouds = [
+    [-40, 52, -60], [20, 56, -72], [62, 48, 28], [-66, 50, 22],
+    [8, 52, 66], [-18, 58, -34], [46, 54, -44]
+  ];
+  for (const [x, y, z] of clouds) {
+    block(x, y, z, 12, 3, 7, 0xffffff);
+    block(x + 4, y + 1, z + 1, 7, 2.5, 5, 0xffffff);
+  }
+
   // ---------- Chão e ruas ----------
   block(0, -0.1, 0, 200, 0.2, 200, 0x59636b);
   block(0, 0.02, 0, 14, 0.04, 140, 0x30343a); // rua norte-sul
@@ -65,14 +101,22 @@ export function createWorld(THREE, scene) {
   // ---------- Casa com interior ----------
   // door: 'z-', 'z+', 'x-' ou 'x+' indica a parede com a porta.
   // Cada parede externa tem uma janela de vidro que quebra com tiro.
-  const house = ({ x, z, w, d, h, color, door, furniture = true }) => {
+  // As medidas de w, d e h são multiplicadas por SCALE.
+  const SCALE = 1.5;
+
+  const house = (opts) => {
+    const { x, z, color, door, furniture = true } = opts;
+    const w = opts.w * SCALE;
+    const d = opts.d * SCALE;
+    const h = opts.h * SCALE;
+
     const t = 0.3;
-    const gap = 1.8;
+    const gap = 2.4;
     const hw = w / 2;
     const hd = d / 2;
-    const winW = 1.2;
-    const sillY = 1.2;
-    const lintelY = 2.4;
+    const winW = 1.6;
+    const sillY = 1.4;
+    const lintelY = 3.0;
 
     const winCut = (c) => ({ s: c - winW / 2, e: c + winW / 2, window: true });
     const doorCut = (c) => ({ s: c - gap / 2, e: c + gap / 2, window: false });
@@ -153,11 +197,11 @@ export function createWorld(THREE, scene) {
     // Divisória interna com passagem
     wall(x - hw + t, x + hw - t, z, true, [doorCut(x)]);
 
-    // Degrau da porta
-    if (door === 'z+') block(x, 0.08, z + hd + 0.7, 2.2, 0.16, 1.2, 0x9a9a9a);
-    if (door === 'z-') block(x, 0.08, z - hd - 0.7, 2.2, 0.16, 1.2, 0x9a9a9a);
-    if (door === 'x+') block(x + hw + 0.7, 0.08, z, 1.2, 0.16, 2.2, 0x9a9a9a);
-    if (door === 'x-') block(x - hw - 0.7, 0.08, z, 1.2, 0.16, 2.2, 0x9a9a9a);
+    // Degrau da porta, mais largo que a porta
+    if (door === 'z+') block(x, 0.08, z + hd + 0.7, gap + 0.6, 0.16, 1.2, 0x9a9a9a);
+    if (door === 'z-') block(x, 0.08, z - hd - 0.7, gap + 0.6, 0.16, 1.2, 0x9a9a9a);
+    if (door === 'x+') block(x + hw + 0.7, 0.08, z, 1.2, 0.16, gap + 0.6, 0x9a9a9a);
+    if (door === 'x-') block(x - hw - 0.7, 0.08, z, 1.2, 0.16, gap + 0.6, 0x9a9a9a);
 
     // Piso, teto e tapete
     block(x, 0.03, z, w - t * 2, 0.06, d - t * 2, 0x8a6d4f);
@@ -238,7 +282,8 @@ export function createWorld(THREE, scene) {
     bush(x, z);
   }
 
-  for (const z of [-40, -20, 20, 40]) {
+  // Postes fora das casas (z -42, -28, 24 e 42)
+  for (const z of [-42, -28, 24, 42]) {
     lamp(-8, z);
     lamp(8, z);
   }
@@ -253,7 +298,7 @@ export function createWorld(THREE, scene) {
   crate(9.5, -4);
 
   // Banco de praça
-  block(9.5, 0.4, 20, 2.0, 0.8, 0.5, 0x7a5a3a, true);
+  block(9.5, 0.4, 27, 2.0, 0.8, 0.5, 0x7a5a3a, true);
 
   // ---------- Alvos ----------
   // Treino na rua central (mesma área de sempre)
@@ -262,7 +307,7 @@ export function createWorld(THREE, scene) {
   }
 
   // Estande de tiro: barreira e alvos em várias distâncias
-  block(31, 0.6, 9, 22, 1.2, 0.4, 0x6b6f75, true);
+  block(33, 0.6, 9, 20, 1.2, 0.4, 0x6b6f75, true);
   for (const z of [16, 22, 28, 34]) {
     for (const x of [24, 30, 36]) {
       target(x, z);
