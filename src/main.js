@@ -191,7 +191,7 @@ const settingsMenu = createSettings({
 
 // Menu principal: JOGAR começa a partida
 const mainMenu = createMenu({
-  onPlay: (mode) => startGame(mode),
+  onPlay: (mode, diff) => startGame(mode, diff),
   onSettings: () => settingsMenu.show()
 });
 
@@ -200,11 +200,12 @@ let mode = 'sobrevivencia';
 let enemiesSpawned = false;
 let matchStart = 0;
 
-function startGame(chosen) {
+function startGame(chosen, diff) {
   mode = chosen || 'sobrevivencia';
   matchStart = performance.now();
   enemies.noRevive = mode === 'squad';
-  if (mode === 'squad') squad.enter(enemies, player);
+  if (mode !== 'squad') enemies.tuning = { hp: 1, aim: 1, cd: 1 };
+  if (mode === 'squad') squad.enter(enemies, player, diff);
   if (mode === 'sobrevivencia' && !enemiesSpawned) {
     enemies.spawnAll(world.spawns);
     enemiesSpawned = true;
