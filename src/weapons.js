@@ -10,24 +10,18 @@ export class Weapon {
     this.cooldown = 0;
     this.fireRate = 0.25;
     this.hits = 0;
-    this.tracers = [];
-
-    this.bulletGeometry = new THREE.SphereGeometry(0.055, 6, 6);
-    this.bulletMaterial = new THREE.MeshBasicMaterial({
-      color: 0xffd000,
-      depthTest: false
-    });
+    this.effects = [];
   }
 
   fire() {
     if (this.cooldown > 0) return false;
-
     this.cooldown = this.fireRate;
+
     this.raycaster.setFromCamera(this.center, this.camera);
 
     const direction = this.raycaster.ray.direction.clone();
     const start = this.camera.position.clone()
-      .add(direction.clone().multiplyScalar(1));
+      .add(direction.clone().multiplyScalar(0.8));
 
     const visibleTargets = this.targets.filter(t => t.visible);
     const hits = this.raycaster.intersectObjects(visibleTargets, false);
@@ -36,25 +30,31 @@ export class Weapon {
       ? hits[0].point.clone()
       : start.clone().add(direction.clone().multiplyScalar(60));
 
-    const bullet = new this.THREE.Mesh(
-      this.bulletGeometry,
-      this.bulletMaterial
+    const distance = start.distanceTo(end);
+    const geometry = new this.THREE.CylinderGeometry(
+      0.07, 0.07, distance, 6
     );
 
-    bullet.position.copy(start);
-    bullet.renderOrder = 1000;
-    this.scene.add(bullet);
-
-    const distance = start.distanceTo(end);
-    const duration = Math.min(0.18, Math.max(0.06, distance / 180));
-
-    this.tracers.push({
-      bullet,
-      start,
-      end,
-      life: duration,
-      duration
+    const material = new this.THREE.MeshBasicMaterial({
+      color: 0xffdd00,
+      depthTest: false,
+      transparent: true,
+      opacity: 1
     });
+
+    const beam = new this.THREE.Mesh(geometry, material);
+    const middle = start.clone().add(end).multiplyScalar(0.5);
+
+    beam.position.copy(middle);
+    beam.quaternion.setFromUnitVectors(
+      new this.THREE.Vector3(0, 1, 0),
+      end.clone().sub(start).normalize()
+    );
+
+    beam.renderOrder = 999;
+    this.scene.add(beam);
+
+    this.effects.push({ beam, life: 0.3 });
 
     if (hits.length) {
       hits[0].object.visible = false;
@@ -68,22 +68,16 @@ export class Weapon {
   update(dt) {
     this.cooldown = Math.max(0, this.cooldown - dt);
 
-    for (let i = this.tracers.length - 1; i >= 0; i--) {
-      const tracer = this.tracers[i];
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const effect = this.effects[i];
+      effect.life -= dt;
+      effect.beam.material.opacity = Math.max(0, effect.life / 0.3);
 
-      tracer.life -= dt;
-
-      const progress = 1 - Math.max(0, tracer.life) / tracer.duration;
-
-      tracer.bullet.position.lerpVectors(
-        tracer.start,
-        tracer.end,
-        progress
-      );
-
-      if (tracer.life <= 0) {
-        this.scene.remove(tracer.bullet);
-        this.tracers.splice(i, 1);
+      if (effect.life <= 0) {
+        this.scene.remove(effect.beam);
+        effect.beam.geometry.dispose();
+        effect.beam.material.dispose();
+        this.effects.splice(i, 1);
       }
     }
   }
