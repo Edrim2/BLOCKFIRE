@@ -307,9 +307,31 @@ const settingsMenu = createSettings({
   onOpen: () => {
     paused = true;
     weapon.clearTriggers();
-
     document.exitPointerLock?.();
   },
+
+  onClose: () => {
+    paused = false;
+
+    if (started && !controls.isTouch) {
+      renderer.domElement.requestPointerLock?.();
+    }
+  },
+
+  onExit: () => {
+    started = false;
+    paused = false;
+
+    weapon.clearTriggers();
+
+    document.exitPointerLock?.();
+
+    message.textContent = '';
+    message.style.pointerEvents = 'none';
+
+    mainMenu.show();
+  }
+});
 
   onClose: () => {
     paused = false;
