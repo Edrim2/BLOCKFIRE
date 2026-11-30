@@ -66,6 +66,10 @@ const CSS = `
 .bf-back{grid-column:1 / span 3;border:0;border-radius:10px;padding:12px;background:#ffffff1a;color:#fff;
   font:800 14px system-ui,Arial,sans-serif;letter-spacing:2px;cursor:pointer;}
 .bf-sec{font-size:13px;letter-spacing:2px;opacity:.7;margin:0 0 10px;}
+.bf-dif-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;font:700 12px system-ui,Arial,sans-serif;letter-spacing:1px;}
+.bf-dif-row span{width:90px;opacity:.8;}
+.bf-dif{padding:8px 12px;border:0;border-radius:8px;background:#ffffff1a;color:#fff;font:800 12px system-ui,Arial,sans-serif;cursor:pointer;}
+.bf-dif.on{background:#ff9f1c;color:#1c1c1c;}
 @media (max-width:700px){
   .bf-body{flex-direction:column;overflow:auto;}
   .bf-side{width:100%;flex-direction:row;}
@@ -121,6 +125,18 @@ export function createMenu({ onPlay, onSettings }) {
       <div class="bf-view" id="bf-modes">
         <div class="bf-modes">
           <p class="bf-sec" style="grid-column:1 / span 3;margin:0">ESCOLHA O MODO</p>
+          <div class="bf-diff" style="grid-column:1 / -1">
+            <div class="bf-dif-row"><span>INIMIGOS</span>
+              <button class="bf-dif" data-k="enemy" data-v="facil">FÁCIL</button>
+              <button class="bf-dif" data-k="enemy" data-v="normal">NORMAL</button>
+              <button class="bf-dif" data-k="enemy" data-v="dificil">DIFÍCIL</button>
+            </div>
+            <div class="bf-dif-row"><span>SEU TIME</span>
+              <button class="bf-dif" data-k="team" data-v="facil">FÁCIL</button>
+              <button class="bf-dif" data-k="team" data-v="normal">NORMAL</button>
+              <button class="bf-dif" data-k="team" data-v="dificil">DIFÍCIL</button>
+            </div>
+          </div>
           <button class="bf-tile bf-mode bf-cfg" data-mode="sobrevivencia">
             <strong>SOBREVIVÊNCIA</strong>
             <small>Inimigos atacam e voltam a nascer. Quanto mais abates, melhor.</small>
@@ -181,9 +197,36 @@ export function createMenu({ onPlay, onSettings }) {
     alert('PISTOLA: semiautomática, 12 balas, 40 de dano.\nRIFLE: automática (segure ATIRAR), 30 balas, 25 de dano.\nESPINGARDA: 6 projéteis, alcance curto, 22 de dano cada.\nTiro na cabeça dá dano dobrado.');
   });
 
+  // Dificuldade escolhida (inimigos e seu time), salva no navegador
+  const DIF_KEY = 'blockfire-dif';
+  let diff = { enemy: 'normal', team: 'normal' };
+  try {
+    diff = { ...diff, ...JSON.parse(localStorage.getItem(DIF_KEY) || '{}') };
+  } catch (err) {
+    // Sem armazenamento, volta ao normal
+  }
+
+  const refreshDiff = () => {
+    for (const b of modes.querySelectorAll('.bf-dif')) {
+      b.classList.toggle('on', diff[b.dataset.k] === b.dataset.v);
+    }
+  };
+  for (const b of modes.querySelectorAll('.bf-dif')) {
+    b.addEventListener('click', () => {
+      diff[b.dataset.k] = b.dataset.v;
+      try {
+        localStorage.setItem(DIF_KEY, JSON.stringify(diff));
+      } catch (err) {
+        // Sem armazenamento, a escolha vale só nesta sessão
+      }
+      refreshDiff();
+    });
+  }
+  refreshDiff();
+
   for (const btn of modes.querySelectorAll('[data-mode]')) {
     if (btn.disabled) continue;
-    btn.addEventListener('click', () => onPlay(btn.dataset.mode));
+    btn.addEventListener('click', () => onPlay(btn.dataset.mode, { ...diff }));
   }
 
   refreshStats();
