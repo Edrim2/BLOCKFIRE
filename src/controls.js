@@ -4,18 +4,19 @@ export class Controls {
     this.element = element;
     this.camera = camera;
     this.player = player;
-
-    this.isTouch =
-      'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    this.isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
     this.keys = {};
     this.active = false;
-
     this.yaw = 0;
     this.pitch = 0;
+    this.lookPointer = null;
 
-    this.joystick = null;
-    this.touchStart = null;
+    this.moveX = 0;
+    this.moveZ = 0;
+    this.stickZone = document.querySelector('#stick-zone');
+    this.stick = document.querySelector('#stick');
+    this.stickPointer = null;
 
     window.addEventListener('keydown', e => {
       this.keys[e.code] = true;
@@ -27,40 +28,85 @@ export class Controls {
 
     element.addEventListener('mousemove', e => {
       if (!this.active || this.isTouch) return;
-
       this.rotate(e.movementX, e.movementY);
     });
 
     element.addEventListener('pointerdown', e => {
       if (!this.active || !this.isTouch) return;
-
-      this.touchStart = {
-        x: e.clientX,
-        y: e.clientY
-      };
+      this.lookPointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      element.setPointerCapture?.(e.pointerId);
     });
 
     element.addEventListener('pointermove', e => {
-      if (!this.active || !this.isTouch || !this.touchStart) return;
+      if (!this.active || !this.isTouch || !this.lookPointer ||
+          this.lookPointer.id !== e.pointerId) return;
 
-      const dx = e.clientX - this.touchStart.x;
-      const dy = e.clientY - this.touchStart.y;
+      const dx = e.clientX - this.lookPointer.x;
+      const dy = e.clientY - this.lookPointer.y;
 
-      this.rotate(dx * 0.5, dy * 0.5);
+      this.rotate(dx, dy);
+      this.lookPointer.x = e.clientX;
+      this.lookPointer.y = e.clientY;
+    });
 
-      this.touchStart = {
-        x: e.clientX,
-        y: e.clientY
+    const stopLook = e => {
+      if (this.lookPointer && this.lookPointer.id === e.pointerId) {
+        this.lookPointer = null;
+      }
+    };
+
+    element.addEventListener('pointerup', stopLook);
+    element.addEventListener('pointercancel', stopLook);
+
+    if (this.stickZone && this.stick) {
+      this.stickZone.addEventListener('pointerdown', e => {
+        if (!this.active) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.stickPointer = e.pointerId;
+        this.stickZone.setPointerCapture(e.pointerId);
+        this.updateJoystick(e);
+      });
+
+      this.stickZone.addEventListener('pointermove', e => {
+        if (e.pointerId !== this.stickPointer) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.updateJoystick(e);
+      });
+
+      const releaseStick = e => {
+        if (e.pointerId !== this.stickPointer) return;
+        this.stickPointer = null;
+        this.moveX = 0;
+        this.moveZ = 0;
+        this.stick.style.transform = 'translate(0px, 0px)';
       };
-    });
 
-    element.addEventListener('pointerup', () => {
-      this.touchStart = null;
-    });
+      this.stickZone.addEventListener('pointerup', releaseStick);
+      this.stickZone.addEventListener('pointercancel', releaseStick);
+    }
+  }
 
-    element.addEventListener('pointercancel', () => {
-      this.touchStart = null;
-    });
+  updateJoystick(e) {
+    const rect = this.stickZone.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+
+    let dx = e.clientX - centerX;
+    let dy = e.clientY - centerY;
+
+    const max = 34;
+    const length = Math.hypot(dx, dy);
+
+    if (length > max) {
+      dx = dx / length * max;
+      dy = dy / length * max;
+    }
+
+    this.moveX = dx / max;
+    this.moveZ = -dy / max;
+    this.stick.style.transform = `translate(${dx}px, ${dy}px)`;
   }
 
   activate() {
@@ -95,6 +141,16 @@ export class Controls {
     if (this.keys['KeyS'] || this.keys['ArrowDown']) z -= 1;
     if (this.keys['KeyA'] || this.keys['ArrowLeft']) x -= 1;
     if (this.keys['KeyD'] || this.keys['ArrowRight']) x += 1;
+
+    x += this.moveX;
+    z += this.moveZ;
+
+    const length = Math.hypot(x, z);
+
+    if (length > 1) {
+      x /= length;
+      z /= length;
+    }
 
     this.player.inputX = x;
     this.player.inputZ = z;
