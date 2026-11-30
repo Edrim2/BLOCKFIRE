@@ -1,11 +1,22 @@
 
 let audioCtx = null;
 let noiseBuffer = null;
+let masterGain = null;
+let masterVol = 0.8;
+
+// Volume geral dos efeitos, de 0 a 1
+export function setVolume(v) {
+  masterVol = v;
+  if (masterGain) masterGain.gain.value = v;
+}
 
 // Cria o contexto de áudio na primeira vez (já existe um toque ou clique nesse ponto)
 function ac() {
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = masterVol;
+    masterGain.connect(audioCtx.destination);
     noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.5, audioCtx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -32,7 +43,7 @@ function noise(t, dur, { type = 'bandpass', freq = 1000, q = 1, gain = 0.5 }) {
   g.gain.exponentialRampToValueAtTime(gain, t + 0.002);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
-  src.connect(filter).connect(g).connect(ctx.destination);
+  src.connect(filter).connect(g).connect(masterGain);
   src.start(t, Math.random() * 0.3);
   src.stop(t + dur);
 }
@@ -49,7 +60,7 @@ function tone(t, dur, { freq = 100, endFreq = 40, gain = 0.5, type = 'sine' }) {
   g.gain.setValueAtTime(gain, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
-  osc.connect(g).connect(ctx.destination);
+  osc.connect(g).connect(masterGain);
   osc.start(t);
   osc.stop(t + dur);
 }
