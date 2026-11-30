@@ -121,6 +121,44 @@
       <button id="fire">ATIRAR</button>
     </div>
   </div>
-  <script type="module" src="./src/main.js"></script>
+
+<script>
+(function () {
+  function showBootError(message) {
+    let panel = document.getElementById('bf-boot-error');
+
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'bf-boot-error';
+      panel.style.cssText =
+        'position:fixed;z-index:999999;inset:12px;' +
+        'background:#170b0b;color:white;border:2px solid #ff5555;' +
+        'border-radius:10px;padding:16px;font:14px/1.5 monospace;' +
+        'overflow:auto;white-space:pre-wrap;';
+      document.body.appendChild(panel);
+    }
+
+    panel.textContent =
+      'BLOCKFIRE: ERRO NA INICIALIZAÇÃO\n\n' + String(message);
+  }
+
+  window.addEventListener('error', function (event) {
+    showBootError(
+      (event.message || 'Erro desconhecido') +
+      '\n' + (event.filename || '') +
+      ':' + (event.lineno || '')
+    );
+  });
+
+  window.addEventListener('unhandledrejection', function (event) {
+    showBootError(
+      'Falha assíncrona: ' +
+      (event.reason?.stack || event.reason?.message || event.reason)
+    );
+  });
+})();
+</script>
+<script type="module" src="./src/main.js"></script>
+
 </body>
 </html>
