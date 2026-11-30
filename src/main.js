@@ -1,15 +1,19 @@
+
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
 import { createWorld } from './world.js';
 import { Player } from './player.js';
 import { Controls } from './controls.js';
 import { Weapon, setVolume } from './weapons.js';
 import { Enemies } from './enemies.js';
+import { Zombies } from './zombies.js';
 import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
 
-// Física (escombros). Se o CDN falhar, o jogo continua sem física.
+// Física
 let CANNON = null;
+
 try {
   CANNON = await import('https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js');
 } catch (err) {
@@ -22,7 +26,12 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc4d5);
 scene.fog = new THREE.Fog(0x9bc4d5, 45, 140);
 
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(
+  75,
+  innerWidth / innerHeight,
+  0.1,
+  200
+);
 
 const renderer = new THREE.WebGLRenderer({
   antialias: false,
@@ -39,9 +48,11 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.5);
 sun.position.set(-20, 35, 15);
 scene.add(sun);
 
-const state = { hp: 100, kills: 0 };
+const state = {
+  hp: 100,
+  kills: 0
+};
 
-// Qualidade: só define o limite de resolução. A distância vem da configuração "Distância de visão".
 const QUALITY = {
   baixo: { cap: 1 },
   medio: { cap: 1.25 },
@@ -59,26 +70,88 @@ function applySettings(s) {
 
   camera.far = view;
   camera.updateProjectionMatrix();
+
   scene.fog.near = view * 0.2;
   scene.fog.far = view * 0.7;
 
-  // O céu acompanha a distância de visão para não ficar cortado
   world.sky.scale.setScalar((view * 0.95) / 190);
 
-  renderer.setPixelRatio(Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
+  renderer.setPixelRatio(
+    Math.min(devicePixelRatio, q.cap) * (s.scale / 100)
+  );
 }
 
 const world = createWorld(THREE, scene);
 const player = new Player(THREE, camera);
 const controls = new Controls(renderer.domElement, camera, player);
-const enemies = new Enemies(THREE, scene, state, world.colliders);
-const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, enemies);
 
-// Mundo físico: gravidade e chão. Escombros caem, batem e rolam.
-const physics = CANNON ? new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) }) : null;
+// Modo atual
+let mode = 'sobrevivencia';
+
+// Sistemas de inimigos separados
+const enemies = new Enemies(
+  THREE,
+  scene,
+  state,
+  world.colliders
+);
+
+const zombies = new Zombies(
+  THREE,
+  scene,
+  state,
+  world.colliders
+);
+
+// Sistema de combate compartilhado
+const combat = {
+  get hitboxes() {
+    return mode === 'zumbi'
+      ? zombies.hitboxes
+      : enemies.hitboxes;
+  },
+
+  applyHit(object, damage) {
+    if (mode === 'zumbi') {
+      zombies.applyHit(object, damage);
+    } else {
+      enemies.applyHit(object, damage);
+    }
+  },
+
+  damageArea(x, z, radius, damage) {
+    if (mode === 'zumbi') {
+      zombies.damageArea(x, z, radius, damage);
+    } else {
+      enemies.damageArea(x, z, radius, damage);
+    }
+  }
+};
+
+const weapon = new Weapon(
+  THREE,
+  camera,
+  scene,
+  world.targets,
+  world.windows,
+  combat
+);
+
+// Mundo físico
+const physics = CANNON
+  ? new CANNON.World({
+      gravity: new CANNON.Vec3(0, -18, 0)
+    })
+  : null;
+
 if (physics) {
   physics.allowSleep = true;
-  const ground = new CANNON.Body({ mass: 0, shape: new CANNON.Plane() });
+
+  const ground = new CANNON.Body({
+    mass: 0,
+    shape: new CANNON.Plane()
+  });
+
   ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
   physics.addBody(ground);
 }
@@ -86,40 +159,69 @@ if (physics) {
 const debris = [];
 const debrisGeo = new THREE.BoxGeometry(1, 1, 1);
 const debrisMats = new Map();
+
 const debrisMat = (color) => {
   if (!debrisMats.has(color)) {
-    debrisMats.set(color, new THREE.MeshLambertMaterial({ color }));
+    debrisMats.set(
+      color,
+      new THREE.MeshLambertMaterial({ color })
+    );
   }
+
   return debrisMats.get(color);
 };
 
 function removeDebris(i) {
   const d = debris[i];
+
   scene.remove(d.mesh);
-  if (physics) physics.removeBody(d.body);
+
+  if (physics) {
+    physics.removeBody(d.body);
+  }
+
   debris.splice(i, 1);
 }
 
-// Cada peça derrubada vira um corpo físico, empurrado para longe do impacto
 function spawnDebris(pieces, ex, ez) {
   if (!physics) return;
+
   for (const p of pieces) {
-    const mesh = new THREE.Mesh(debrisGeo, debrisMat(p.color));
+    const mesh = new THREE.Mesh(
+      debrisGeo,
+      debrisMat(p.color)
+    );
+
     mesh.scale.set(p.sx, p.sy, p.sz);
     mesh.position.set(p.x, p.y, p.z);
+
     scene.add(mesh);
 
     const body = new CANNON.Body({
       mass: Math.max(1, p.sx * p.sy * p.sz),
-      shape: new CANNON.Box(new CANNON.Vec3(p.sx / 2, p.sy / 2, p.sz / 2))
+      shape: new CANNON.Box(
+        new CANNON.Vec3(
+          p.sx / 2,
+          p.sy / 2,
+          p.sz / 2
+        )
+      )
     });
+
     body.position.set(p.x, p.y, p.z);
 
     const dx = p.x - ex;
     const dz = p.z - ez;
     const d = Math.hypot(dx, dz) || 1;
+
     const push = 6 + Math.random() * 3;
-    body.velocity.set((dx / d) * push, 2 + Math.random() * 4, (dz / d) * push);
+
+    body.velocity.set(
+      (dx / d) * push,
+      2 + Math.random() * 4,
+      (dz / d) * push
+    );
+
     body.angularVelocity.set(
       (Math.random() - 0.5) * 6,
       (Math.random() - 0.5) * 6,
@@ -127,31 +229,59 @@ function spawnDebris(pieces, ex, ez) {
     );
 
     physics.addBody(body);
-    debris.push({ mesh, body, life: 12 });
+
+    debris.push({
+      mesh,
+      body,
+      life: 12
+    });
   }
 
-  // Limite de escombros: os mais antigos somem primeiro
-  while (debris.length > 160) removeDebris(0);
+  while (debris.length > 160) {
+    removeDebris(0);
+  }
 }
 
 function updatePhysics(dt) {
   if (!physics) return;
+
   physics.step(1 / 60, dt, 3);
+
   for (let i = debris.length - 1; i >= 0; i--) {
     const d = debris[i];
+
     d.mesh.position.copy(d.body.position);
     d.mesh.quaternion.copy(d.body.quaternion);
+
     d.life -= dt;
-    if (d.life <= 0 || d.body.position.y < -10) removeDebris(i);
+
+    if (d.life <= 0 || d.body.position.y < -10) {
+      removeDebris(i);
+    }
   }
 }
 
-// Granada: dano em área e prédios que aguentam dano antes de desabar
+// Explosões
+let shake = 0;
+
 weapon.onExplode = (x, z, radius, damage) => {
   shake = Math.max(shake, 0.3);
-  const pieces = world.explode(x, z, radius, damage);
+
+  const pieces = world.explode(
+    x,
+    z,
+    radius,
+    damage
+  );
+
   spawnDebris(pieces, x, z);
-  enemies.damageArea(x, z, radius, damage);
+
+  combat.damageArea(
+    x,
+    z,
+    radius,
+    damage
+  );
 };
 
 applySettings(settings);
@@ -164,61 +294,84 @@ const startButton = document.querySelector('#start');
 const message = document.querySelector('#message');
 const healthEl = document.querySelector('#health');
 const scoreDisplay = document.querySelector('#score');
+
 startButton.style.display = 'none';
 
-// Disposição da tela salva pelo jogador
 applyHudLayout();
+
 const hudEditor = createHudEditor({
-  onOpen: () => { paused = true; },
-  onClose: () => { paused = false; }
+  onOpen: () => {
+    paused = true;
+  },
+
+  onClose: () => {
+    paused = false;
+  }
 });
 
 const settingsMenu = createSettings({
   settings,
+
   onChange: applySettings,
+
   onHudEdit: () => hudEditor.open(),
+
   onOpen: () => {
     paused = true;
     document.exitPointerLock?.();
   },
+
   onClose: () => {
     paused = false;
-    if (started && !controls.isTouch) renderer.domElement.requestPointerLock?.();
+
+    if (started && !controls.isTouch) {
+      renderer.domElement.requestPointerLock?.();
+    }
   }
 });
 
-// Menu principal: JOGAR começa a partida
 const mainMenu = createMenu({
-  onPlay: (mode) => startGame(mode),
+  onPlay: (chosenMode) => startGame(chosenMode),
   onSettings: () => settingsMenu.show()
 });
 
-// Modo atual: 'sobrevivencia' (inimigos) ou 'treino' (só alvos)
-let mode = 'sobrevivencia';
 let enemiesSpawned = false;
 let matchStart = 0;
 
 function startGame(chosen) {
   mode = chosen || 'sobrevivencia';
+
   matchStart = performance.now();
+
   if (mode === 'sobrevivencia' && !enemiesSpawned) {
     enemies.spawnAll(world.spawns);
     enemiesSpawned = true;
   }
+
+  if (mode === 'zumbi') {
+    zombies.spawnAll(world.spawns);
+  }
+
   started = true;
   paused = false;
+
   message.textContent = '';
+
   mainMenu.hide();
   controls.activate();
 }
 
-// Treino: alvos derrubados voltam a aparecer depois de 2 segundos
+// Alvos do treino
 const respawnLeft = new Map();
+
 function updateTargets(dt) {
   if (mode !== 'treino') return;
+
   for (const t of world.targets) {
     if (t.visible) continue;
+
     const left = (respawnLeft.get(t) ?? 2) - dt;
+
     if (left <= 0) {
       t.visible = true;
       respawnLeft.delete(t);
@@ -228,15 +381,23 @@ function updateTargets(dt) {
   }
 }
 
-enemies.onPlayerDeath = () => {
+// Fim de partida
+function handlePlayerDeath() {
   started = false;
+
   recordGame(state.kills);
+
   message.textContent = 'Você morreu. Toque para jogar de novo';
   message.style.pointerEvents = 'auto';
   message.style.cursor = 'pointer';
-  message.onclick = () => location.reload();
-};
 
+  message.onclick = () => location.reload();
+}
+
+enemies.onPlayerDeath = handlePlayerDeath;
+zombies.onPlayerDeath = handlePlayerDeath;
+
+// Controles
 document.querySelector('#reload')?.addEventListener('pointerdown', e => {
   e.preventDefault();
   weapon.startReload();
@@ -249,91 +410,149 @@ document.querySelector('#jump').addEventListener('pointerdown', e => {
 
 document.querySelector('#fire').addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (started && !paused) shoot();
+
+  if (started && !paused) {
+    shoot();
+  }
 });
 
 window.addEventListener('keydown', e => {
-  if (e.code === 'Space' && !paused) player.jump();
+  if (e.code === 'Space' && !paused) {
+    player.jump();
+  }
 });
 
 renderer.domElement.addEventListener('click', () => {
-  if (started && !paused && !controls.isTouch) shoot();
+  if (started && !paused && !controls.isTouch) {
+    shoot();
+  }
 });
 
 function shoot() {
   weapon.fire();
 }
 
+// HUD
 const hpFill = document.querySelector('#hp-fill');
 const redScore = document.querySelector('#score-red');
 const timerEl = document.querySelector('#timer');
 
 function updateHud() {
   const hp = Math.max(0, state.hp);
+
   healthEl.textContent = hp;
   hpFill.style.width = `${hp}%`;
-  hpFill.style.background = hp > 40 ? '#7bd88f' : '#e35d5d';
 
-  // Azul: seus abates (ou acertos no treino). Vermelho: inimigos vivos.
-  scoreDisplay.textContent = mode === 'treino' ? weapon.hits : state.kills;
-  redScore.textContent = mode === 'treino' ? '—' : enemies.list.filter(e => e.alive).length;
+  hpFill.style.background = hp > 40
+    ? '#7bd88f'
+    : '#e35d5d';
 
-  const secs = started && matchStart ? Math.floor((performance.now() - matchStart) / 1000) : 0;
+  scoreDisplay.textContent = mode === 'treino'
+    ? weapon.hits
+    : state.kills;
+
+  if (mode === 'zumbi') {
+    redScore.textContent = zombies.list.filter(z => z.alive).length;
+  } else {
+    redScore.textContent = mode === 'treino'
+      ? '—'
+      : enemies.list.filter(e => e.alive).length;
+  }
+
+  const secs = started && matchStart
+    ? Math.floor((performance.now() - matchStart) / 1000)
+    : 0;
+
   const mm = String(Math.floor(secs / 60)).padStart(2, '0');
   const ss = String(secs % 60).padStart(2, '0');
+
   timerEl.textContent = `${mm}:${ss}`;
 }
 
+// Câmera
 let lastHp = 100;
-let shake = 0;
 let bobPhase = 0;
+
 const camOffset = new THREE.Vector3();
 const lastBase = camera.position.clone();
 
 function loop(now) {
   requestAnimationFrame(loop);
 
-  const dt = Math.min((now - last) / 1000, 0.04);
+  const dt = Math.min(
+    (now - last) / 1000,
+    0.04
+  );
+
   last = now;
 
-  // Tira o balanço do quadro anterior antes de atualizar a posição real
   camera.position.sub(camOffset);
   camOffset.set(0, 0, 0);
 
   if (started && !paused) {
     controls.update(dt);
+
     player.update(dt, world.colliders);
+
     weapon.update(dt);
-    if (mode === 'sobrevivencia') enemies.update(dt, camera.position);
+
+    if (mode === 'sobrevivencia') {
+      enemies.update(dt, camera.position);
+    }
+
+    if (mode === 'zumbi') {
+      zombies.update(dt, camera.position);
+    }
+
     updateTargets(dt);
     updatePhysics(dt);
   }
 
-  // Balanço da cabeça ao andar; tremor em explosão ou quando leva dano
-  const speed = dt > 0 ? camera.position.distanceTo(lastBase) / dt : 0;
+  const speed = dt > 0
+    ? camera.position.distanceTo(lastBase) / dt
+    : 0;
+
   lastBase.copy(camera.position);
-  const moving = started && !paused && speed > 1.5 ? 1 : 0;
+
+  const moving = started && !paused && speed > 1.5
+    ? 1
+    : 0;
+
   bobPhase += dt * 10 * moving;
+
   camOffset.y = Math.sin(bobPhase) * 0.04 * moving;
 
-  if (state.hp < lastHp) shake = Math.max(shake, 0.15);
+  if (state.hp < lastHp) {
+    shake = Math.max(shake, 0.15);
+  }
+
   lastHp = state.hp;
+
   if (shake > 0) {
     camOffset.x += (Math.random() - 0.5) * shake;
     camOffset.y += (Math.random() - 0.5) * shake;
+
     shake *= Math.exp(-dt * 6);
-    if (shake < 0.002) shake = 0;
+
+    if (shake < 0.002) {
+      shake = 0;
+    }
   }
+
   camera.position.add(camOffset);
 
   updateHud();
+
   renderer.render(scene, camera);
 }
 
 requestAnimationFrame(loop);
 
+// Redimensionamento
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
+
   camera.updateProjectionMatrix();
+
   renderer.setSize(innerWidth, innerHeight);
 });
