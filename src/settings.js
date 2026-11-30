@@ -2,7 +2,7 @@
 // O botão CONFIG fica abaixo dos status. As opções são salvas no navegador.
 
 const KEY = 'blockfire-settings';
-const DEFAULTS = { sens: 1, volume: 80, quality: 'alto', scale: 100, view: 200 };
+const DEFAULTS = { sens: 1, volume: 80, quality: 'alto', scale: 75, view: 160 };
 
 export function loadSettings() {
   try {
