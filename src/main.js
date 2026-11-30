@@ -36,9 +36,10 @@ document.querySelector('#fire').addEventListener('pointerdown', e => {e.preventD
 window.addEventListener('keydown', e => {if(e.code==='Space') player.jump();});
 renderer.domElement.addEventListener('click', () => {if(started && !controls.isTouch) shoot();});
 function shoot(){
-  if(weapon.fire()){
-    score++; document.querySelector('#score').textContent = score;
-  }
+  console.log("DISPARO EXECUTADO!");
+  weapon.fire();
+  score++;
+  document.querySelector('#score').textContent = score;
 }
 function loop(now){
   requestAnimationFrame(loop);
