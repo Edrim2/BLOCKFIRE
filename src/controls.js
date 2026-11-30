@@ -1,4 +1,3 @@
-
 export class Controls {
   constructor(element, camera, player) {
     this.element = element;
@@ -105,7 +104,8 @@ export class Controls {
     }
 
     this.moveX = dx / max;
-    this.moveZ = -dy / max;
+    // Para cima no analógico (dy negativo) gera moveZ negativo, que o player converte em frente
+    this.moveZ = dy / max;
     this.stick.style.transform = `translate(${dx}px, ${dy}px)`;
   }
 
