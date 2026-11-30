@@ -90,24 +90,25 @@ function glassSound() {
 }
 
 const PRESETS = [
-  { name: 'PISTOLA', auto: false, fireRate: 0.3, pellets: 1, spread: 0, range: 60,
+  { name: 'PISTOLA', damage: 40, auto: false, fireRate: 0.3, pellets: 1, spread: 0, range: 60,
     mag: 12, reload: 1.0, recoil: 0.10, pull: 0.03, barrel: 0.45, body: 0x2f3338,
     sound: pistolSound },
-  { name: 'RIFLE', auto: true, fireRate: 0.1, pellets: 1, spread: 0.012, range: 100,
+  { name: 'RIFLE', damage: 25, auto: true, fireRate: 0.1, pellets: 1, spread: 0.012, range: 100,
     mag: 30, reload: 1.8, recoil: 0.05, pull: 0.02, barrel: 0.8, body: 0x3d4a2f,
     sound: rifleSound },
-  { name: 'ESPINGARDA', auto: false, fireRate: 0.75, pellets: 6, spread: 0.08, range: 30,
+  { name: 'ESPINGARDA', damage: 22, auto: false, fireRate: 0.75, pellets: 6, spread: 0.08, range: 30,
     mag: 6, reload: 1.6, recoil: 0.2, pull: 0.06, barrel: 0.65, body: 0x6b4a2e,
     sound: shotgunSound }
 ];
 
 export class Weapon {
-  constructor(THREE, camera, scene, targets, windows = []) {
+  constructor(THREE, camera, scene, targets, windows = [], enemies = null) {
     this.THREE = THREE;
     this.camera = camera;
     this.scene = scene;
     this.targets = targets;
     this.windows = windows;
+    this.enemies = enemies;
     this.raycaster = new THREE.Raycaster();
     this.center = new THREE.Vector2(0, 0);
     this.cooldown = 0;
@@ -300,7 +301,7 @@ export class Weapon {
       .map(w => w.mesh);
 
     const hits = this.raycaster.intersectObjects(
-      [...visibleTargets, ...visibleGlass],
+      [...visibleTargets, ...visibleGlass, ...(this.enemies ? this.enemies.hitboxes : [])],
       false
     );
     const hit = hits.length ? hits[0] : null;
@@ -312,6 +313,12 @@ export class Weapon {
     this.drawBeam(muzzle, end, p.pellets > 1 ? 0.03 : 0.07);
 
     if (!hit) return false;
+
+    if (hit.object.userData.enemy) {
+      this.enemies.applyHit(hit.object, p.damage);
+      hitSound();
+      return false;
+    }
 
     const win = this.windows.find(w => w.mesh === hit.object);
     if (win) {
