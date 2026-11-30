@@ -7,6 +7,9 @@ import { Controls } from './controls.js';
 import { Weapon, setVolume } from './weapons.js';
 import { Enemies } from './enemies.js';
 import { Zombies } from './zombies.js';
+import { Inventory } from './inventory.js';
+import { Loot } from './loot.js';
+import { InventoryUI } from './inventory-ui.js';
 import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
@@ -61,6 +64,10 @@ const QUALITY = {
 
 const settings = loadSettings();
 
+const world = createWorld(THREE, scene);
+const player = new Player(THREE, camera);
+const controls = new Controls(renderer.domElement, camera, player);
+
 function applySettings(s) {
   const q = QUALITY[s.quality] || QUALITY.alto;
   const view = s.view || 200;
@@ -81,14 +88,9 @@ function applySettings(s) {
   );
 }
 
-const world = createWorld(THREE, scene);
-const player = new Player(THREE, camera);
-const controls = new Controls(renderer.domElement, camera, player);
-
-// Modo atual
+// Modos
 let mode = 'sobrevivencia';
 
-// Sistemas de inimigos separados
 const enemies = new Enemies(
   THREE,
   scene,
@@ -103,7 +105,17 @@ const zombies = new Zombies(
   world.colliders
 );
 
-// Sistema de combate compartilhado
+// Inventário e loot
+const inventory = new Inventory();
+const inventoryUI = new InventoryUI(inventory);
+
+const loot = new Loot(
+  THREE,
+  scene,
+  world.spawns
+);
+
+// Combate compartilhado
 const combat = {
   get hitboxes() {
     return mode === 'zumbi'
@@ -137,7 +149,7 @@ const weapon = new Weapon(
   combat
 );
 
-// Mundo físico
+// Física do mundo
 const physics = CANNON
   ? new CANNON.World({
       gravity: new CANNON.Vec3(0, -18, 0)
@@ -194,7 +206,6 @@ function spawnDebris(pieces, ex, ez) {
 
     mesh.scale.set(p.sx, p.sy, p.sz);
     mesh.position.set(p.x, p.y, p.z);
-
     scene.add(mesh);
 
     const body = new CANNON.Body({
@@ -213,7 +224,6 @@ function spawnDebris(pieces, ex, ez) {
     const dx = p.x - ex;
     const dz = p.z - ez;
     const d = Math.hypot(dx, dz) || 1;
-
     const push = 6 + Math.random() * 3;
 
     body.velocity.set(
@@ -229,12 +239,7 @@ function spawnDebris(pieces, ex, ez) {
     );
 
     physics.addBody(body);
-
-    debris.push({
-      mesh,
-      body,
-      life: 12
-    });
+    debris.push({ mesh, body, life: 12 });
   }
 
   while (debris.length > 160) {
@@ -267,24 +272,112 @@ let shake = 0;
 weapon.onExplode = (x, z, radius, damage) => {
   shake = Math.max(shake, 0.3);
 
-  const pieces = world.explode(
-    x,
-    z,
-    radius,
-    damage
-  );
+  const pieces = world.explode(x, z, radius, damage);
 
   spawnDebris(pieces, x, z);
 
-  combat.damageArea(
-    x,
-    z,
-    radius,
-    damage
-  );
+  combat.damageArea(x, z, radius, damage);
 };
 
 applySettings(settings);
+
+// Interface de coleta
+const lootPrompt = document.createElement('div');
+
+Object.assign(lootPrompt.style, {
+  position: 'fixed',
+  left: '50%',
+  bottom: '175px',
+  transform: 'translateX(-50%)',
+  padding: '10px 16px',
+  borderRadius: '8px',
+  background: '#101a29dd',
+  border: '1px solid #9cbd60',
+  color: 'white',
+  fontFamily: 'Arial',
+  fontSize: '13px',
+  textAlign: 'center',
+  zIndex: '500',
+  display: 'none',
+  pointerEvents: 'none'
+});
+
+document.body.appendChild(lootPrompt);
+
+const actionPanel = document.createElement('div');
+
+Object.assign(actionPanel.style, {
+  position: 'fixed',
+  right: '18px',
+  bottom: '155px',
+  display: 'none',
+  flexDirection: 'column',
+  gap: '8px',
+  zIndex: '800',
+  pointerEvents: 'auto'
+});
+
+actionPanel.innerHTML = `
+  <button id="bf-pickup">PEGAR</button>
+  <button id="bf-inventory-button">INVENTÁRIO</button>
+`;
+
+const actionStyle = document.createElement('style');
+
+actionStyle.textContent = `
+  #bf-pickup,
+  #bf-inventory-button {
+    border: 1px solid #9cbd60;
+    border-radius: 9px;
+    padding: 13px 17px;
+    background: #18291ddd;
+    color: white;
+    font-weight: bold;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  #bf-pickup {
+    background: #526c32ee;
+  }
+`;
+
+document.head.appendChild(actionStyle);
+document.body.appendChild(actionPanel);
+
+const pickupButton = actionPanel.querySelector('#bf-pickup');
+const inventoryButton = actionPanel.querySelector('#bf-inventory-button');
+
+function collectLoot() {
+  if (!started || paused || mode !== 'zumbi') return;
+
+  const collected = loot.collect(inventory);
+
+  if (collected) {
+    inventoryUI.render();
+    lootPrompt.textContent = 'ITEM COLETADO!';
+  } else if (loot.getNearby()) {
+    lootPrompt.textContent = 'INVENTÁRIO CHEIO OU MOCHILA INCOMPATÍVEL!';
+  } else {
+    return;
+  }
+
+  lootPrompt.style.display = 'block';
+}
+
+pickupButton.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  collectLoot();
+});
+
+inventoryButton.addEventListener('pointerdown', e => {
+  e.preventDefault();
+
+  if (mode !== 'zumbi' || !started) return;
+
+  inventoryUI.toggle();
+  paused = inventoryUI.visible;
+});
 
 let started = false;
 let paused = false;
@@ -297,6 +390,7 @@ const scoreDisplay = document.querySelector('#score');
 
 startButton.style.display = 'none';
 
+// HUD
 applyHudLayout();
 
 const hudEditor = createHudEditor({
@@ -331,7 +425,7 @@ const settingsMenu = createSettings({
 });
 
 const mainMenu = createMenu({
-  onPlay: (chosenMode) => startGame(chosenMode),
+  onPlay: chosen => startGame(chosen),
   onSettings: () => settingsMenu.show()
 });
 
@@ -349,8 +443,18 @@ function startGame(chosen) {
   }
 
   if (mode === 'zumbi') {
+    inventory.clear();
+    inventoryUI.render();
+
+    loot.spawnAll(world.spawns);
     zombies.spawnAll(world.spawns);
+
+    actionPanel.style.display = 'flex';
+  } else {
+    actionPanel.style.display = 'none';
   }
+
+  lootPrompt.style.display = 'none';
 
   started = true;
   paused = false;
@@ -361,7 +465,7 @@ function startGame(chosen) {
   controls.activate();
 }
 
-// Alvos do treino
+// Treino
 const respawnLeft = new Map();
 
 function updateTargets(dt) {
@@ -381,9 +485,15 @@ function updateTargets(dt) {
   }
 }
 
-// Fim de partida
+// Morte
 function handlePlayerDeath() {
   started = false;
+  paused = false;
+
+  actionPanel.style.display = 'none';
+  lootPrompt.style.display = 'none';
+
+  inventoryUI.hide();
 
   recordGame(state.kills);
 
@@ -397,7 +507,7 @@ function handlePlayerDeath() {
 enemies.onPlayerDeath = handlePlayerDeath;
 zombies.onPlayerDeath = handlePlayerDeath;
 
-// Controles
+// Controles existentes
 document.querySelector('#reload')?.addEventListener('pointerdown', e => {
   e.preventDefault();
   weapon.startReload();
@@ -419,6 +529,17 @@ document.querySelector('#fire').addEventListener('pointerdown', e => {
 window.addEventListener('keydown', e => {
   if (e.code === 'Space' && !paused) {
     player.jump();
+  }
+
+  if (e.repeat || !started || paused || mode !== 'zumbi') return;
+
+  if (e.code === 'KeyE') {
+    collectLoot();
+  }
+
+  if (e.code === 'KeyI') {
+    inventoryUI.toggle();
+    paused = inventoryUI.visible;
   }
 });
 
@@ -469,7 +590,7 @@ function updateHud() {
   timerEl.textContent = `${mm}:${ss}`;
 }
 
-// Câmera
+// Câmera e loop
 let lastHp = 100;
 let bobPhase = 0;
 
@@ -479,11 +600,7 @@ const lastBase = camera.position.clone();
 function loop(now) {
   requestAnimationFrame(loop);
 
-  const dt = Math.min(
-    (now - last) / 1000,
-    0.04
-  );
-
+  const dt = Math.min((now - last) / 1000, 0.04);
   last = now;
 
   camera.position.sub(camOffset);
@@ -502,6 +619,19 @@ function loop(now) {
 
     if (mode === 'zumbi') {
       zombies.update(dt, camera.position);
+
+      loot.update(dt, camera.position);
+
+      const nearby = loot.getNearby();
+
+      if (nearby) {
+        lootPrompt.textContent = `${nearby.name}  |  APERTE E OU PEGAR`;
+        lootPrompt.style.display = 'block';
+        pickupButton.style.display = 'block';
+      } else {
+        lootPrompt.style.display = 'none';
+        pickupButton.style.display = 'none';
+      }
     }
 
     updateTargets(dt);
@@ -514,9 +644,7 @@ function loop(now) {
 
   lastBase.copy(camera.position);
 
-  const moving = started && !paused && speed > 1.5
-    ? 1
-    : 0;
+  const moving = started && !paused && speed > 1.5 ? 1 : 0;
 
   bobPhase += dt * 10 * moving;
 
@@ -542,7 +670,6 @@ function loop(now) {
   camera.position.add(camOffset);
 
   updateHud();
-
   renderer.render(scene, camera);
 }
 
@@ -551,8 +678,6 @@ requestAnimationFrame(loop);
 // Redimensionamento
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
-
   camera.updateProjectionMatrix();
-
   renderer.setSize(innerWidth, innerHeight);
 });
