@@ -75,7 +75,7 @@ export function createWorld(THREE, scene) {
 
   // Muitas peças iguais em um único draw call. Cada item tem cor própria.
   const instanced = (items, geometry = BOX) => {
-    if (!items.length) return;
+    if (!items.length) return null;
     const mesh = new THREE.InstancedMesh(geometry, whiteMat, items.length);
     const m = new THREE.Matrix4();
     const p = new THREE.Vector3();
@@ -94,6 +94,7 @@ export function createWorld(THREE, scene) {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     scene.add(mesh);
+    return mesh;
   };
 
   const occupy = (x0, x1, z0, z1) => occupied.push({ x0, x1, z0, z1 });
@@ -404,10 +405,14 @@ export function createWorld(THREE, scene) {
 
   const trunks = [];
   const canopies = [];
+  const buildings = []; // prédios da cidade, para poder derrubar
 
   // Prédio com térreo habitável (sala e quarto) e andares acima decorativos
   const addBuilding = (cx, cz, w, d, h, color) => {
     occupy(cx - w / 2 - 1, cx + w / 2 + 1, cz - d / 2 - 1, cz + d / 2 + 1);
+    const wallFrom = wallItems.length;
+    const winFrom = windowItems.length;
+    const cStart = colliders.length;
     const x0 = cx - w / 2;
     const x1 = cx + w / 2;
     const z0 = cz - d / 2;
@@ -459,6 +464,15 @@ export function createWorld(THREE, scene) {
         addWin(x, y, z1 + 0.17, true);
       }
     }
+
+    buildings.push({
+      x0: x0 - 0.3, x1: x1 + 0.3, z0: z0 - 0.3, z1: z1 + 0.3,
+      cx, cz, w, d, h,
+      wFrom: wallFrom, wTo: wallItems.length,
+      winFrom, winTo: windowItems.length,
+      colliders: colliders.slice(cStart),
+      destroyed: false
+    });
   };
 
   // Barraco pequeno com porta e cômodo interno
@@ -558,8 +572,51 @@ export function createWorld(THREE, scene) {
   }
 
   // ---------- Peças em lote ----------
-  instanced(wallItems);
-  instanced(windowItems);
+  const wallMesh = instanced(wallItems);
+  const windowMesh = instanced(windowItems);
+  // Esconde peças de um intervalo (escala zero), sem recriar o lote
+  const hideRange = (mesh, items, from, to) => {
+    if (!mesh) return;
+    const m = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3(0.0001, 0.0001, 0.0001);
+    for (let i = from; i < to; i++) {
+      const it = items[i];
+      p.set(it.x, it.y, it.z);
+      m.compose(p, q, s);
+      mesh.setMatrixAt(i, m);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+
+  // Derruba um prédio: some com as paredes e janelas, perde as colisões e deixa escombros
+  const destroyBuilding = (b) => {
+    b.destroyed = true;
+    hideRange(wallMesh, wallItems, b.wFrom, b.wTo);
+    hideRange(windowMesh, windowItems, b.winFrom, b.winTo);
+    for (const c of b.colliders) {
+      const i = colliders.indexOf(c);
+      if (i >= 0) colliders.splice(i, 1);
+    }
+    block(b.cx, 0.3, b.cz, b.w * 0.9, 0.6, b.d * 0.9, 0x6b6b6b);
+  };
+
+  // Explosão: derruba os prédios que estiverem dentro do raio. Retorna os centros derrubados.
+  const explode = (x, z, radius) => {
+    const fallen = [];
+    for (const b of buildings) {
+      if (b.destroyed) continue;
+      const nx = Math.max(b.x0, Math.min(x, b.x1));
+      const nz = Math.max(b.z0, Math.min(z, b.z1));
+      if (Math.hypot(x - nx, z - nz) < radius) {
+        destroyBuilding(b);
+        fallen.push({ x: b.cx, y: b.h / 2, z: b.cz });
+      }
+    }
+    return fallen;
+  };
+
   instanced(trunks);
   instanced(canopies, CONE);
 
@@ -570,5 +627,5 @@ export function createWorld(THREE, scene) {
     [-12, -34], [12, -34], [-60, 120], [60, -120]
   );
 
-  return { colliders, targets, windows, spawns, sky };
+  return { colliders, targets, windows, spawns, sky, explode };
 }
