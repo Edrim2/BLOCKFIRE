@@ -1,3 +1,6 @@
+// Inimigos que atiram: ficam parados até ver o jogador, avançam ou recuam,
+// atiram e caem ao morrer. Depois de alguns segundos voltam ao ponto onde
+// nasceram. Têm hitboxes invisíveis de corpo e cabeça (cabeça dá dano dobrado).
 
 const MAX_HP = 100;
 const SHOOT_RANGE = 35;
@@ -75,10 +78,17 @@ export class Enemies {
     group.position.set(x, 0, z);
     this.scene.add(group);
 
+    // Cores do uniforme
     const shirt = 0x8c2f2f;
     const pants = 0x2d3446;
+    const boots = 0x1b1b1b;
+    const vest = 0x3d3f45;
+    const belt = 0x2a2a2a;
+    const pack = 0x4d5b3a;
     const skin = 0xd9a77e;
-    const dark = 0x222222;
+    const hair = 0x2b1d14;
+    const gunDark = 0x222222;
+    const stock = 0x5a4632;
 
     const e = {
       group,
@@ -99,16 +109,33 @@ export class Enemies {
       hitboxes: []
     };
 
-    // Corpo: pernas, tronco, cabeça, braço e arma (cano aponta para -Z)
-    this.part(group, pants, -0.2, 0.45, 0, 0.3, 0.9, 0.3);
-    this.part(group, pants, 0.2, 0.45, 0, 0.3, 0.9, 0.3);
+    // Pernas e botas
+    this.part(group, pants, -0.2, 0.6, 0, 0.3, 0.7, 0.3);
+    this.part(group, pants, 0.2, 0.6, 0, 0.3, 0.7, 0.3);
+    this.part(group, boots, -0.2, 0.12, -0.04, 0.32, 0.24, 0.36);
+    this.part(group, boots, 0.2, 0.12, -0.04, 0.32, 0.24, 0.36);
+
+    // Tronco: camiseta, colete tático, cinto e mochila nas costas
     this.part(group, shirt, 0, 1.2, 0, 0.7, 0.9, 0.4);
-    this.part(group, skin, 0, 1.85, 0, 0.4, 0.4, 0.4);
+    this.part(group, vest, 0, 1.22, -0.03, 0.76, 0.62, 0.44);
+    this.part(group, belt, 0, 0.84, 0, 0.72, 0.1, 0.42);
+    this.part(group, pack, 0, 1.25, 0.3, 0.6, 0.7, 0.3);
+
+    // Cabeça com cabelo
+    this.part(group, skin, 0, 1.85, 0, 0.42, 0.42, 0.42);
+    this.part(group, hair, 0, 2.06, 0.02, 0.44, 0.12, 0.44);
+
+    // Braço direito e mão na arma
     this.part(group, shirt, 0.5, 1.2, -0.05, 0.25, 0.8, 0.25);
-    this.part(group, dark, 0.45, 1.25, -0.45, 0.12, 0.12, 0.7);
+    this.part(group, skin, 0.45, 1.02, -0.4, 0.14, 0.14, 0.14);
+
+    // Arma: corpo, coronha e carregador
+    this.part(group, gunDark, 0.45, 1.25, -0.75, 0.14, 0.16, 0.9);
+    this.part(group, stock, 0.45, 1.2, 0.02, 0.12, 0.2, 0.4);
+    this.part(group, gunDark, 0.45, 1.08, -0.7, 0.08, 0.2, 0.1);
 
     const muzzle = new THREE.Object3D();
-    muzzle.position.set(0.45, 1.25, -0.85);
+    muzzle.position.set(0.45, 1.25, -1.2);
     group.add(muzzle);
     e.muzzle = muzzle;
 
@@ -230,18 +257,28 @@ export class Enemies {
     if (this.state.hp <= 0 && this.onPlayerDeath) this.onPlayerDeath();
   }
 
+  // Rastro com núcleo e halo, que some aos poucos
   tracer(from, to) {
     const THREE = this.THREE;
     const len = from.distanceTo(to);
-    const geo = new THREE.CylinderGeometry(0.03, 0.03, len, 4);
-    const mesh = new THREE.Mesh(geo, this.tracerMat);
-    mesh.position.copy(from).add(to).multiplyScalar(0.5);
-    mesh.quaternion.setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      to.clone().sub(from).normalize()
+    const dir = to.clone().sub(from).normalize();
+    const group = new THREE.Group();
+    group.position.copy(from).add(to).multiplyScalar(0.5);
+    group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.025, len, 4),
+      new THREE.MeshBasicMaterial({ color: 0xffd2c8, transparent: true, opacity: 1, depthTest: false })
     );
-    this.scene.add(mesh);
-    this.tracers.push({ mesh, life: 0.12 });
+    const glow = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.07, len, 6),
+      new THREE.MeshBasicMaterial({ color: 0xff5544, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false })
+    );
+
+    group.add(glow, core);
+    group.renderOrder = 997;
+    this.scene.add(group);
+    this.tracers.push({ group, core, glow, life: 0.16, max: 0.16 });
   }
 
   // Tiro do inimigo: só acontece com linha de visão livre
@@ -330,13 +367,19 @@ export class Enemies {
       this.updateEnemy(e, dt, pos);
     }
 
-    // Traçantes somem sozinhos
+    // Rastros somem aos poucos
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       const t = this.tracers[i];
       t.life -= dt;
+      const k = Math.max(0, t.life / t.max);
+      t.core.material.opacity = k;
+      t.glow.material.opacity = 0.45 * k;
       if (t.life <= 0) {
-        this.scene.remove(t.mesh);
-        t.mesh.geometry.dispose();
+        this.scene.remove(t.group);
+        t.group.children.forEach(m => {
+          m.geometry.dispose();
+          m.material.dispose();
+        });
         this.tracers.splice(i, 1);
       }
     }
