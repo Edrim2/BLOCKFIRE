@@ -39,6 +39,19 @@ jobs:
       - name: Sincronizar Android
         run: npx cap sync android
 
+      - name: Aplicar ícone da logo
+        run: |
+          B=assets/branding
+          declare -A MAP=( [mdpi]=48 [hdpi]=72 [xhdpi]=96 [xxhdpi]=144 [xxxhdpi]=192 )
+          for d in "${!MAP[@]}"; do
+            dir=android/app/src/main/res/mipmap-$d
+            mkdir -p "$dir"
+            for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
+              cp "$B/icone-${MAP[$d]}.png" "$dir/$n.png"
+            done
+          done
+          echo "Ícones aplicados"
+
       - name: Travar em paisagem
         run: |
           python3 - << 'PY'
