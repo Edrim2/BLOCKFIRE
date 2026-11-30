@@ -7,6 +7,14 @@ import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
 
+// Física (escombros). Se o CDN falhar, o jogo continua sem física.
+let CANNON = null;
+try {
+  CANNON = await import('https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js');
+} catch (err) {
+  console.warn('Física indisponível:', err);
+}
+
 const game = document.querySelector('#game');
 
 const scene = new THREE.Scene();
@@ -65,12 +73,82 @@ const controls = new Controls(renderer.domElement, camera, player);
 const enemies = new Enemies(THREE, scene, state, world.colliders);
 const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, enemies);
 
-// Granada: derruba prédios próximos e causa dano em área
-weapon.onExplode = (x, z, radius, damage) => {
-  const fallen = world.explode(x, z, radius);
-  for (const f of fallen) {
-    weapon.spawnParticles(new THREE.Vector3(f.x, f.y, f.z), 0x8a7a6a, 24, 6, 1.4);
+// Mundo físico: gravidade e chão. Escombros caem, batem e rolam.
+const physics = CANNON ? new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) }) : null;
+if (physics) {
+  physics.allowSleep = true;
+  const ground = new CANNON.Body({ mass: 0, shape: new CANNON.Plane() });
+  ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+  physics.addBody(ground);
+}
+
+const debris = [];
+const debrisGeo = new THREE.BoxGeometry(1, 1, 1);
+const debrisMats = new Map();
+const debrisMat = (color) => {
+  if (!debrisMats.has(color)) {
+    debrisMats.set(color, new THREE.MeshLambertMaterial({ color }));
   }
+  return debrisMats.get(color);
+};
+
+function removeDebris(i) {
+  const d = debris[i];
+  scene.remove(d.mesh);
+  if (physics) physics.removeBody(d.body);
+  debris.splice(i, 1);
+}
+
+// Cada peça derrubada vira um corpo físico, empurrado para longe do impacto
+function spawnDebris(pieces, ex, ez) {
+  if (!physics) return;
+  for (const p of pieces) {
+    const mesh = new THREE.Mesh(debrisGeo, debrisMat(p.color));
+    mesh.scale.set(p.sx, p.sy, p.sz);
+    mesh.position.set(p.x, p.y, p.z);
+    scene.add(mesh);
+
+    const body = new CANNON.Body({
+      mass: Math.max(1, p.sx * p.sy * p.sz),
+      shape: new CANNON.Box(new CANNON.Vec3(p.sx / 2, p.sy / 2, p.sz / 2))
+    });
+    body.position.set(p.x, p.y, p.z);
+
+    const dx = p.x - ex;
+    const dz = p.z - ez;
+    const d = Math.hypot(dx, dz) || 1;
+    const push = 6 + Math.random() * 3;
+    body.velocity.set((dx / d) * push, 2 + Math.random() * 4, (dz / d) * push);
+    body.angularVelocity.set(
+      (Math.random() - 0.5) * 6,
+      (Math.random() - 0.5) * 6,
+      (Math.random() - 0.5) * 6
+    );
+
+    physics.addBody(body);
+    debris.push({ mesh, body, life: 12 });
+  }
+
+  // Limite de escombros: os mais antigos somem primeiro
+  while (debris.length > 160) removeDebris(0);
+}
+
+function updatePhysics(dt) {
+  if (!physics) return;
+  physics.step(1 / 60, dt, 3);
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const d = debris[i];
+    d.mesh.position.copy(d.body.position);
+    d.mesh.quaternion.copy(d.body.quaternion);
+    d.life -= dt;
+    if (d.life <= 0 || d.body.position.y < -10) removeDebris(i);
+  }
+}
+
+// Granada: dano em área e prédios que aguentam dano antes de desabar
+weapon.onExplode = (x, z, radius, damage) => {
+  const pieces = world.explode(x, z, radius, damage);
+  spawnDebris(pieces, x, z);
   enemies.damageArea(x, z, radius, damage);
 };
 
@@ -208,6 +286,7 @@ function loop(now) {
     weapon.update(dt);
     if (mode === 'sobrevivencia') enemies.update(dt, camera.position);
     updateTargets(dt);
+    updatePhysics(dt);
   }
 
   updateHud();
