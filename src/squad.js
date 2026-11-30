@@ -847,12 +847,73 @@ export function createSquad(THREE, scene, world, state, camera) {
   // Caído ou esperando renascer: o jogo bloqueia movimento, tiro e pulo
   const isPlayerIncapacitated = () => active && (playerUnit.downed || playerUnit.dead);
 
+    // Encerra o modo Squad e limpa os objetos temporários.
+  const exit = () => {
+    active = false;
+    matchOver = true;
+    roundPause = 0;
+    respawnT = 0;
+    playerEvent = null;
+
+    // Remove aliados da cena e encerra seus temporizadores.
+    for (const a of allies) {
+      if (a.timer) {
+        a.timer.dispose();
+        a.timer = null;
+      }
+
+      a.dead = true;
+      a.downed = false;
+      a.rescue = null;
+      a.reviver = null;
+
+      if (a.group.parent) {
+        scene.remove(a.group);
+      }
+    }
+
+    // Remove os suprimentos.
+    for (const pk of pickups) {
+      if (pk.mesh.parent) {
+        scene.remove(pk.mesh);
+      }
+      pk.taken = true;
+    }
+
+    // Remove os disparos visuais dos aliados.
+    for (const shot of shots) {
+      if (shot.mesh.parent) {
+        scene.remove(shot.mesh);
+      }
+
+      shot.mesh.geometry.dispose();
+      shot.mesh.material.dispose();
+    }
+
+    shots.length = 0;
+
+    // Remove a zona.
+    if (zoneMesh) {
+      scene.remove(zoneMesh);
+      zoneMesh.geometry.dispose();
+      zoneMesh = null;
+    }
+
+    // Remove os objetos do mapa Squad.
+    if (mesh.parent) {
+      scene.remove(mesh);
+    }
+
+    // Limpa referências de resgate.
+    resetPlayerUnit();
+  };
+
   return {
     enter,
+    exit,
     update,
     getScore,
     getPlayerDown,
     isPlayerIncapacitated,
     spawn: PLAYER_SPAWN
   };
-}
