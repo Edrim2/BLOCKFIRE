@@ -3,6 +3,7 @@ import { createWorld } from './world.js';
 import { Player } from './player.js';
 import { Controls } from './controls.js';
 import { Weapon } from './weapons.js';
+import { Enemies } from './enemies.js';
 
 const game = document.querySelector('#game');
 
@@ -33,18 +34,43 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.5);
 sun.position.set(-20, 35, 15);
 scene.add(sun);
 
+// Estado do jogador: vida e abates
+const state = { hp: 100, kills: 0 };
+
 const world = createWorld(THREE, scene);
 const player = new Player(THREE, camera);
 const controls = new Controls(renderer.domElement, camera, player);
-const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows);
+const enemies = new Enemies(THREE, scene, state, world.colliders);
+const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, enemies);
 
 let started = false;
 let last = performance.now();
-let score = 0;
 
 const startButton = document.querySelector('#start');
 const message = document.querySelector('#message');
 const scoreDisplay = document.querySelector('#score');
+
+// Barra de vida na parte de baixo da tela
+const hpWrap = document.createElement('div');
+hpWrap.style.cssText =
+  'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);' +
+  'width:180px;height:10px;background:rgba(0,0,0,.35);border-radius:5px;' +
+  'overflow:hidden;z-index:5;pointer-events:none;';
+const hpFill = document.createElement('div');
+hpFill.style.cssText =
+  'width:100%;height:100%;background:#7bd88f;transition:width .15s,background .15s;';
+hpWrap.appendChild(hpFill);
+document.body.appendChild(hpWrap);
+
+enemies.spawnWave();
+
+enemies.onPlayerDeath = () => {
+  started = false;
+  message.textContent = 'Você morreu. Toque para jogar de novo';
+  message.style.pointerEvents = 'auto';
+  message.style.cursor = 'pointer';
+  message.onclick = () => location.reload();
+};
 
 startButton.addEventListener('click', () => {
   started = true;
@@ -75,6 +101,13 @@ function shoot() {
   weapon.fire();
 }
 
+function updateHud() {
+  const hp = Math.max(0, state.hp);
+  hpFill.style.width = `${hp}%`;
+  hpFill.style.background = hp > 40 ? '#7bd88f' : '#e35d5d';
+  scoreDisplay.textContent = state.kills;
+}
+
 function loop(now) {
   requestAnimationFrame(loop);
 
@@ -85,8 +118,10 @@ function loop(now) {
     controls.update(dt);
     player.update(dt, world.colliders);
     weapon.update(dt);
+    enemies.update(dt, camera.position);
   }
 
+  updateHud();
   renderer.render(scene, camera);
 }
 
