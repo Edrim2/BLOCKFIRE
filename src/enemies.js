@@ -23,6 +23,8 @@ export class Enemies {
     this.playerPos = { x: 0, y: 1.7, z: 8 };
     this.onPlayerDeath = null;
     this.iceWalls = [];
+    this.allies = []; // aliados do squad: { x, z, hp }
+    this.tuning = { hp: 1, aim: 1, cd: 1 }; // dificuldade dos inimigos
 
     this.box = new THREE.BoxGeometry(1, 1, 1);
     this.mats = new Map();
@@ -98,7 +100,7 @@ export class Enemies {
       x,
       z,
       yaw: 0,
-      hp: MAX_HP,
+      hp: MAX_HP * this.tuning.hp,
       alive: true,
       state: 'idle',
       cooldown: 1 + Math.random(),
@@ -165,7 +167,7 @@ export class Enemies {
   // Volta o inimigo ao ponto de origem com a vida cheia
   revive(e) {
     e.alive = true;
-    e.hp = MAX_HP;
+    e.hp = MAX_HP * this.tuning.hp;
     e.x = e.homeX;
     e.z = e.homeZ;
     e.state = 'idle';
@@ -211,6 +213,21 @@ export class Enemies {
       e.lastSeen = { x: this.playerPos.x, z: this.playerPos.z };
       if (e.hp <= 0) this.kill(e);
     }
+  }
+
+  // Alvo do inimigo: o mais perto entre o jogador e os aliados vivos, com linha de visão
+  pickTarget(e, playerPos) {
+    let best = { x: playerPos.x, y: playerPos.y, z: playerPos.z, ally: null };
+    let bestD = Math.hypot(playerPos.x - e.x, playerPos.z - e.z);
+    for (const a of this.allies) {
+      if (a.hp <= 0) continue;
+      const d = Math.hypot(a.x - e.x, a.z - e.z);
+      if (d < SHOOT_RANGE && d < bestD && this.lineOfSight(e.x, e.z, a.x, a.z)) {
+        best = { x: a.x, y: 1.3, z: a.z, ally: a };
+        bestD = d;
+      }
+    }
+    return best;
   }
 
   // Parede de gelo do inimigo, entre ele e o jogador. Bloqueia tiros e passagem.
@@ -361,7 +378,7 @@ export class Enemies {
   }
 
   // Tiro do inimigo: só acontece com linha de visão livre
-  shoot(e, pos, dist) {
+  shoot(e, pos, dist, tgt) {
     e.recoil = 0.3;
     e.group.updateMatrixWorld(true);
     const from = e.muzzle.getWorldPosition(new this.THREE.Vector3());
@@ -374,11 +391,17 @@ export class Enemies {
     );
     this.tracer(from, to);
 
-    const chance = Math.max(0.2, Math.min(0.7, 0.75 - dist / 80));
-    if (Math.random() < chance) this.damagePlayer(8);
+    const chance = Math.min(0.95, Math.max(0.2, Math.min(0.7, 0.75 - dist / 80)) * this.tuning.aim);
+    if (tgt && tgt.ally) {
+      if (Math.random() < 0.6) tgt.ally.hp -= 8;
+    } else if (Math.random() < chance) {
+      this.damagePlayer(8);
+    }
   }
 
-  updateEnemy(e, dt, pos) {
+  updateEnemy(e, dt, playerPos) {
+    const tgt = this.pickTarget(e, playerPos);
+    const pos = tgt;
     const dx = pos.x - e.x;
     const dz = pos.z - e.z;
     const dist = Math.hypot(dx, dz);
@@ -452,8 +475,8 @@ export class Enemies {
 
     e.cooldown -= dt;
     if (sees && e.cooldown <= 0) {
-      this.shoot(e, pos, dist);
-      e.cooldown = 1.1 + Math.random() * 0.7;
+      this.shoot(e, pos, dist, tgt);
+      e.cooldown = (1.1 + Math.random() * 0.7) * this.tuning.cd;
     }
   }
 
