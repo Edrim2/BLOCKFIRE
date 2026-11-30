@@ -1,8 +1,15 @@
-
+// Mapa do BLOCKFIRE v5: 400 x 400 com cidade em grade. Todos os prédios e
+// barracos têm interior com porta, paredes e mobília. Exporta createWorld e
+// retorna { colliders, targets, windows, spawns, sky }.
+// Paredes, janelas, telhados e árvores são desenhados em lote (InstancedMesh).
 
 const ROADS = [-180, -120, -60, 0, 60, 120, 180];
 const ROAD_HALF = 7;
 const SHOULDER = 9;
+const WALL_T = 0.3;
+const DOOR_GAP = 2.4;
+const DOOR_H = 2.6;
+const CEIL = 3.6; // altura do andar térreo dos prédios
 
 // Gerador com semente fixa: o mapa é igual em todos os celulares
 function mulberry32(seed) {
@@ -20,7 +27,7 @@ export function createWorld(THREE, scene) {
   const targets = [];
   const windows = [];
   const spawns = [];
-  const occupied = []; // retângulos já ocupados por construções
+  const occupied = [];
   const rand = mulberry32(2026);
 
   const BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -28,7 +35,6 @@ export function createWorld(THREE, scene) {
   const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const materials = new Map();
 
-  // Vidro transparente das janelas quebráveis (casas feitas à mão)
   const glassMat = new THREE.MeshLambertMaterial({
     color: 0xbfe6f2,
     transparent: true,
@@ -43,7 +49,6 @@ export function createWorld(THREE, scene) {
     return materials.get(color);
   };
 
-  // Bloco individual, para o que é feito à mão
   const block = (x, y, z, sx, sy, sz, color, collide = false) => {
     const mesh = new THREE.Mesh(BOX, mat(color));
     mesh.position.set(x, y, z);
@@ -98,8 +103,79 @@ export function createWorld(THREE, scene) {
 
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
 
+  // Lista de peças em lote (paredes, pisos, tetos, telhados, mobília)
+  const wallItems = [];
+  const windowItems = [];
+
+  const pushWall = (x, y, z, sx, sy, sz, color, collide) => {
+    wallItems.push({ x, y, z, sx, sy, sz, color });
+    if (collide) {
+      colliders.push({
+        minX: x - sx / 2,
+        maxX: x + sx / 2,
+        minZ: z - sz / 2,
+        maxZ: z + sz / 2
+      });
+    }
+  };
+
+  // Parede externa de um cômodo, com porta no meio se hasDoor, e verga sobre a porta
+  const wallRun = (a, b, fixed, horizontal, hasDoor, hWall, color) => {
+    const pieces = hasDoor
+      ? [[a, (a + b) / 2 - DOOR_GAP / 2], [(a + b) / 2 + DOOR_GAP / 2, b]]
+      : [[a, b]];
+
+    for (const [s, e] of pieces) {
+      if (e - s < 0.01) continue;
+      const c = (s + e) / 2;
+      const len = e - s;
+      if (horizontal) pushWall(c, hWall / 2, fixed, len, hWall, WALL_T, color, true);
+      else pushWall(fixed, hWall / 2, c, WALL_T, hWall, len, color, true);
+    }
+
+    if (hasDoor) {
+      const m = (a + b) / 2;
+      const lh = hWall - DOOR_H;
+      if (lh > 0.05) {
+        if (horizontal) pushWall(m, DOOR_H + lh / 2, fixed, DOOR_GAP, lh, WALL_T, color, false);
+        else pushWall(fixed, DOOR_H + lh / 2, m, WALL_T, lh, DOOR_GAP, color, false);
+      }
+    }
+  };
+
+  // Cômodo fechado com uma porta
+  const buildRoom = (x0, x1, z0, z1, hWall, color, door) => {
+    wallRun(x0, x1, z0, true, door === 'z-', hWall, color);
+    wallRun(x0, x1, z1, true, door === 'z+', hWall, color);
+    wallRun(z0, z1, x0, false, door === 'x-', hWall, color);
+    wallRun(z0, z1, x1, false, door === 'x+', hWall, color);
+  };
+
+  // Divisória no meio do cômodo, com passagem
+  const partition = (a, b, fixed, hWall, color) => {
+    const m = (a + b) / 2;
+    for (const [s, e] of [[a, m - DOOR_GAP / 2], [m + DOOR_GAP / 2, b]]) {
+      if (e - s < 0.01) continue;
+      pushWall((s + e) / 2, hWall / 2, fixed, e - s, hWall, WALL_T, color, true);
+    }
+    const lh = hWall - DOOR_H;
+    if (lh > 0.05) pushWall(m, DOOR_H + lh / 2, fixed, DOOR_GAP, lh, WALL_T, color, false);
+  };
+
+  // Janela decorativa (sem colisão) numa fachada
+  const addWin = (x, y, z, alongX) => {
+    windowItems.push({
+      x,
+      y,
+      z,
+      sx: alongX ? 1.2 : 0.1,
+      sy: 1.2,
+      sz: alongX ? 0.1 : 1.2,
+      color: 0xbfe6f2
+    });
+  };
+
   // ---------- Céu ----------
-  // Esfera invertida com gradiente. Raio 190 cobre o mapa inteiro.
   const skyGeo = new THREE.SphereGeometry(190, 16, 10);
   const skyPos = skyGeo.attributes.position;
   const skyColors = [];
@@ -123,15 +199,14 @@ export function createWorld(THREE, scene) {
   sky.renderOrder = -1;
   scene.add(sky);
 
-  // ---------- Chão e ruas ----------
+  // ---------- Chão, ruas e faixas ----------
   block(0, -0.1, 0, 400, 0.2, 400, 0x59636b);
 
   for (const r of ROADS) {
-    block(r, 0.02, 0, ROAD_HALF * 2, 0.04, 400, 0x30343a); // norte-sul
-    block(0, 0.03, r, 400, 0.04, ROAD_HALF * 2, 0x30343a); // leste-oeste
+    block(r, 0.02, 0, ROAD_HALF * 2, 0.04, 400, 0x30343a);
+    block(0, 0.03, r, 400, 0.04, ROAD_HALF * 2, 0x30343a);
   }
 
-  // Faixas tracejadas e nuvens em lote
   const dashes = [];
   for (const r of ROADS) {
     for (let v = -190; v <= 190; v += 8) {
@@ -153,8 +228,7 @@ export function createWorld(THREE, scene) {
   }
   instanced(cloudItems);
 
-  // ---------- Casa com interior (feita à mão, usada também na cidade) ----------
-  // door: 'z-', 'z+', 'x-' ou 'x+'. Medidas de w, d e h são multiplicadas por SCALE.
+  // ---------- Casa feita à mão (com interior completo) ----------
   const SCALE = 1.5;
 
   const house = (opts) => {
@@ -163,7 +237,7 @@ export function createWorld(THREE, scene) {
     const d = opts.d * SCALE;
     const h = opts.h * SCALE;
 
-    const t = 0.3;
+    const t = WALL_T;
     const gap = 2.4;
     const hw = w / 2;
     const hd = d / 2;
@@ -173,10 +247,9 @@ export function createWorld(THREE, scene) {
 
     occupy(x - hw - 1.5, x + hw + 1.5, z - hd - 1.5, z + hd + 1.5);
 
-    const winCut = (c) => ({ s: c - winW / 2, e: c + winW / 2, window: true });
-    const doorCut = (c) => ({ s: c - gap / 2, e: c + gap / 2, window: false });
+    const winCut = (c) => ({ s: c - winW / 2, e: c + winW / 2, window: true, door: false });
+    const doorCut = (c) => ({ s: c - gap / 2, e: c + gap / 2, window: false, door: true });
 
-    // Cada parede tem uma janela em +30% do vão; se tiver porta, ela vai no centro
     const cutsFor = (center, span, hasDoor) => {
       const list = [winCut(center + 0.3 * span)];
       if (hasDoor) list.push(doorCut(center));
@@ -194,11 +267,11 @@ export function createWorld(THREE, scene) {
       if (horizontal) {
         mesh.position.set(c, gy, fixed);
         mesh.scale.set(len, gh, 0.08);
-        collider = { minX: c - len / 2, maxX: c + len / 2, minZ: fixed - 0.04, maxZ: fixed + 0.04 };
+        collider = { minX: c - len / 2, maxX: c + len / 2, minZ: fixed - 0.04, maxZ: fixed + 0.04, glass: true };
       } else {
         mesh.position.set(fixed, gy, c);
         mesh.scale.set(0.08, gh, len);
-        collider = { minX: fixed - 0.04, maxX: fixed + 0.04, minZ: c - len / 2, maxZ: c + len / 2 };
+        collider = { minX: fixed - 0.04, maxX: fixed + 0.04, minZ: c - len / 2, maxZ: c + len / 2, glass: true };
       }
 
       scene.add(mesh);
@@ -234,6 +307,9 @@ export function createWorld(THREE, scene) {
           solid(cut.s, cut.e, 0, sillY, false);
           solid(cut.s, cut.e, lintelY, h - lintelY, false);
           addWindow(cut, fixed, horizontal);
+        } else if (cut.door) {
+          // Verga sobre a porta: a passagem vai só até a altura da porta
+          solid(cut.s, cut.e, DOOR_H, h - DOOR_H, false);
         }
         pos = cut.e;
       }
@@ -269,7 +345,7 @@ export function createWorld(THREE, scene) {
     }
   };
 
-  // ---------- Conteúdo feito à mão (centro do mapa) ----------
+  // ---------- Conteúdo feito à mão (centro) ----------
   house({ x: 14, z: -14, w: 8, d: 7, h: 3.4, color: 0x9c755b, door: 'x-' });
   house({ x: 28, z: -14, w: 7, d: 6, h: 3.4, color: 0x647d91, door: 'z+' });
   house({ x: -14, z: -14, w: 9, d: 8, h: 3.6, color: 0xb1a17c, door: 'x+' });
@@ -277,7 +353,6 @@ export function createWorld(THREE, scene) {
   house({ x: 14, z: 14, w: 8, d: 8, h: 3.4, color: 0x777b87, door: 'x-' });
   house({ x: -14, z: 14, w: 10, d: 6, h: 3.2, color: 0x9a8b75, door: 'x+' });
 
-  // Galpão com estantes de carga
   house({ x: -30, z: 30, w: 12, d: 9, h: 4.5, color: 0x637b70, door: 'z-', furniture: false });
   block(-33, 1.0, 27.5, 3.0, 2.0, 0.6, 0x4d5a66, true);
   block(-27, 1.0, 27.5, 3.0, 2.0, 0.6, 0x4d5a66, true);
@@ -286,7 +361,6 @@ export function createWorld(THREE, scene) {
   block(-26, 0.6, 33, 1.2, 1.2, 1.2, 0x8b6b3e, true);
   block(-26, 1.8, 33, 1.2, 1.2, 1.2, 0x8b6b3e);
 
-  // Carros, postes e caixas nas ruas do centro
   const car = (x, z, color) => {
     block(x, 0.6, z, 1.9, 1.0, 4.2, color, true);
     block(x, 1.45, z - 0.2, 1.7, 0.7, 2.2, 0x20262e);
@@ -307,7 +381,6 @@ export function createWorld(THREE, scene) {
 
   block(9.5, 0.4, 27, 2.0, 0.8, 0.5, 0x7a5a3a, true);
 
-  // Estande de tiro
   block(33, 0.6, 9, 20, 1.2, 0.4, 0x6b6f75, true);
   for (const z of [16, 22, 28, 34]) {
     for (const x of [24, 30, 36]) {
@@ -318,6 +391,10 @@ export function createWorld(THREE, scene) {
     targets.push(block(-5 + (i % 3) * 5, 1, -25 - Math.floor(i / 3) * 7, 1.2, 2, 1.2, 0xe34d4d));
   }
 
+  for (const [x, z] of [[20, -22], [36, -20], [-22, -22], [-40, -30], [22, 22], [36, 18], [-24, 10], [-42, -4]]) {
+    block(x, 0.5, z, 1.4, 1.0, 1.4, 0x3d7a3d, true);
+  }
+
   // ---------- Cidade em grade ----------
   const BUILDING_COLORS = [
     0x9c755b, 0x647d91, 0xb1a17c, 0x777b87, 0x8b695b,
@@ -325,38 +402,74 @@ export function createWorld(THREE, scene) {
   ];
   const SHACK_COLORS = [0x9aa3a8, 0x7a5a3a, 0x4f7aa8, 0x5d8a5a, 0xc9a94a, 0x8c6f5a];
 
-  const buildingBodies = [];
-  const buildingRoofs = [];
-  const buildingWindows = [];
-  const shackBodies = [];
-  const shackRoofs = [];
   const trunks = [];
   const canopies = [];
 
+  // Prédio com térreo habitável (sala e quarto) e andares acima decorativos
   const addBuilding = (cx, cz, w, d, h, color) => {
-    buildingBodies.push({ x: cx, y: h / 2, z: cz, sx: w, sy: h, sz: d, color });
-    buildingRoofs.push({ x: cx, y: h + 0.2, z: cz, sx: w + 0.6, sy: 0.4, sz: d + 0.6, color: 0x4a4a4a });
-    colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 });
     occupy(cx - w / 2 - 1, cx + w / 2 + 1, cz - d / 2 - 1, cz + d / 2 + 1);
+    const x0 = cx - w / 2;
+    const x1 = cx + w / 2;
+    const z0 = cz - d / 2;
+    const z1 = cz + d / 2;
+    const door = pick(['x-', 'x+', 'z-', 'z+']);
 
-    // Janelas nas fachadas da frente e de trás
-    const rows = Math.floor((h - 2) / 3.5);
-    const cols = Math.floor(w / 3);
-    for (const sign of [-1, 1]) {
-      for (let r = 0; r < rows; r++) {
-        for (let k = 0; k < cols; k++) {
-          buildingWindows.push({
-            x: cx - w / 2 + (k + 0.5) * (w / cols),
-            y: 2.5 + r * 3.5,
-            z: cz + sign * (d / 2 + 0.06),
-            sx: 1.2,
-            sy: 1.4,
-            sz: 0.1,
-            color: 0xbfe6f2
-          });
-        }
+    buildRoom(x0, x1, z0, z1, CEIL, color, door);
+    partition(x0 + WALL_T, x1 - WALL_T, cz, CEIL, color);
+
+    // Piso e teto do térreo
+    pushWall(cx, 0.03, cz, w - WALL_T * 2, 0.06, d - WALL_T * 2, 0x8a6d4f, false);
+    pushWall(cx, CEIL + 0.1, cz, w + 0.2, 0.2, d + 0.2, 0x5a3b33, false);
+
+    // Andares acima do térreo: só fachada, sem interior
+    if (h > CEIL + 1.2) {
+      pushWall(cx, (CEIL + 0.2 + h) / 2, cz, w, h - CEIL - 0.2, d, color, false);
+    }
+
+    // Telhado
+    pushWall(cx, h + 0.2, cz, w + 0.6, 0.4, d + 0.6, 0x4a4a4a, false);
+
+    // Mobília do térreo: cama no quarto de trás e sofá na sala da frente
+    if (w >= 8 && d >= 8) {
+      pushWall(cx - w * 0.22, 0.35, cz - d * 0.25, 1.4, 0.7, 2.2, 0x3d6b9e, true);
+      pushWall(cx + w * 0.22, 0.3, cz + d * 0.25, 1.8, 0.6, 0.8, 0x4a5d3a, true);
+    }
+
+    // Janelas do térreo nas fachadas sem porta
+    const faces = [
+      { door: 'z-', fixedZ: z0 - 0.17, horizontal: true },
+      { door: 'z+', fixedZ: z1 + 0.17, horizontal: true },
+      { door: 'x-', fixedX: x0 - 0.17, horizontal: false },
+      { door: 'x+', fixedX: x1 + 0.17, horizontal: false }
+    ];
+    for (const f of faces) {
+      if (f.door === door) continue;
+      if (f.horizontal) {
+        for (const off of [-w * 0.28, w * 0.28]) addWin(cx + off, 1.8, f.fixedZ, true);
+      } else {
+        for (const off of [-d * 0.28, d * 0.28]) addWin(f.fixedX, 1.8, cz + off, false);
       }
     }
+
+    // Janelas dos andares de cima nas duas fachadas maiores
+    for (let y = CEIL + 1.5; y < h - 1.2; y += 3.2) {
+      for (let k = 0; k < Math.floor(w / 3); k++) {
+        const x = cx - w / 2 + (k + 0.5) * (w / Math.floor(w / 3));
+        addWin(x, y, z0 - 0.17, true);
+        addWin(x, y, z1 + 0.17, true);
+      }
+    }
+  };
+
+  // Barraco pequeno com porta e cômodo interno
+  const buildShack = (cx, cz, w, d, h, color) => {
+    const x0 = cx - w / 2;
+    const x1 = cx + w / 2;
+    const z0 = cz - d / 2;
+    const z1 = cz + d / 2;
+    buildRoom(x0, x1, z0, z1, h, color, pick(['x-', 'x+', 'z-', 'z+']));
+    pushWall(cx, 0.03, cz, w - WALL_T * 2, 0.06, d - WALL_T * 2, 0x6b5a48, false);
+    pushWall(cx, h + 0.15, cz, w + 0.4, 0.3, d + 0.4, 0x555a60, false);
   };
 
   const buildFavela = (bx0, bx1, bz0, bz1) => {
@@ -368,10 +481,7 @@ export function createWorld(THREE, scene) {
         const h = 3 + rand() * 1.5;
         const cx = x + (rand() - 0.5) * 0.8;
         const cz = z + (rand() - 0.5) * 0.8;
-
-        shackBodies.push({ x: cx, y: h / 2, z: cz, sx: w, sy: h, sz: d, color: pick(SHACK_COLORS) });
-        shackRoofs.push({ x: cx, y: h + 0.15, z: cz, sx: w + 0.4, sy: 0.3, sz: d + 0.4, color: 0x555a60 });
-        colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 });
+        buildShack(cx, cz, w, d, h, pick(SHACK_COLORS));
       }
     }
   };
@@ -380,21 +490,17 @@ export function createWorld(THREE, scene) {
     const cx = -150;
     const cz = 24;
 
-    // Cobertura sobre as bombas
     block(cx, 5.5, cz, 18, 0.5, 12, 0xdde3e8);
     for (const [px, pz] of [[-8, -5], [8, -5], [-8, 5], [8, 5]]) {
       block(cx + px, 2.75, cz + pz, 0.5, 5.5, 0.5, 0x6b6f75, true);
     }
 
-    // Bombas
     block(cx - 3.5, 0.7, cz, 1.2, 1.4, 0.8, 0xd23b3b, true);
     block(cx + 3.5, 0.7, cz, 1.2, 1.4, 0.8, 0x2f6fd0, true);
 
-    // Placa do posto
     block(cx + 9, 3, cz - 6, 0.3, 6, 0.3, 0x333333, true);
     block(cx + 9, 6.2, cz - 6, 3, 1.4, 0.3, 0xd23b3b);
 
-    // Loja com interior
     house({ x: -138, z: 42, w: 8, d: 6, h: 3.4, color: 0xe8e0d0, door: 'z-' });
   };
 
@@ -405,21 +511,17 @@ export function createWorld(THREE, scene) {
       const bz0 = ROADS[j] + ROAD_HALF;
       const bz1 = ROADS[j + 1] - ROAD_HALF;
 
-      // Favela nos quatro quarteirões do canto sudeste
       if (i >= 4 && j >= 4) {
         buildFavela(bx0, bx1, bz0, bz1);
         continue;
       }
 
-      // Posto de gasolina no quarteirão oeste
       if (i === 0 && j === 3) {
         buildGasStation();
         continue;
       }
 
-      // Quatro lotes por quarteirão, com prédio ou terreno vazio
       const lot = (bx1 - bx0) / 2;
-      let interiorHouses = 0;
       for (let a = 0; a < 2; a++) {
         for (let b = 0; b < 2; b++) {
           if (rand() < 0.15) continue;
@@ -433,13 +535,6 @@ export function createWorld(THREE, scene) {
           const cz = lz + lot / 2 + (rand() - 0.5) * (lot - d);
 
           if (overlapsOccupied(cx - w / 2 - 1, cx + w / 2 + 1, cz - d / 2 - 1, cz + d / 2 + 1)) continue;
-
-          // Algumas casas baixas têm interior completo
-          if (interiorHouses < 1 && h < 14 && rand() < 0.3) {
-            interiorHouses++;
-            house({ x: cx, z: cz, w: 8, d: 8, h: 3.4, color: pick(BUILDING_COLORS), door: pick(['x-', 'x+', 'z-', 'z+']) });
-            continue;
-          }
 
           addBuilding(cx, cz, w, d, h, pick(BUILDING_COLORS));
         }
@@ -462,17 +557,9 @@ export function createWorld(THREE, scene) {
     colliders.push({ minX: x - 0.2, maxX: x + 0.2, minZ: z - 0.2, maxZ: z + 0.2 });
   }
 
-  // Arbustos e árvores das praças do centro
-  for (const [x, z] of [[20, -22], [36, -20], [-22, -22], [-40, -30], [22, 22], [36, 18], [-24, 10], [-42, -4]]) {
-    block(x, 0.5, z, 1.4, 1.0, 1.4, 0x3d7a3d, true);
-  }
-
-  // Lotes em lote: prédios, janelas, barracos, árvores
-  instanced(buildingBodies);
-  instanced(buildingRoofs);
-  instanced(buildingWindows);
-  instanced(shackBodies);
-  instanced(shackRoofs);
+  // ---------- Peças em lote ----------
+  instanced(wallItems);
+  instanced(windowItems);
   instanced(trunks);
   instanced(canopies, CONE);
 
@@ -483,5 +570,5 @@ export function createWorld(THREE, scene) {
     [-12, -34], [12, -34], [-60, 120], [60, -120]
   );
 
-  return { colliders, targets, windows, spawns };
+  return { colliders, targets, windows, spawns, sky };
 }
