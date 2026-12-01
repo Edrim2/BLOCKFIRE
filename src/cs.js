@@ -1,4 +1,4 @@
-// Modo CS: 5 contra 5 com bomba. Você e seus aliados são T (plantam a bomba em A ou B).
+// Modo CS (MIRAGE): 5 contra 5 com bomba. Você e seus aliados são T (plantam a bomba em A ou B).
 // Os inimigos são CT (defendem os sites e desarmam a bomba). Economia, compra antes
 // de cada rodada, colete, granadas, flashbang e smoke. Vitória ao chegar a 7 rodadas.
 
@@ -60,16 +60,21 @@ const POST_TIME = 4;
 const PLANT_TIME = 3;
 const DEFUSE_TIME = 5;
 const BOMB_TIME = 40;
-const SITE_R = 5;
-const DEFUSE_R = 3;
+const SITE_R = 6.5;
+const DEFUSE_R = 3.2;
 const START_MONEY = 800;
 const KILL_REWARD = 300;
 const WIN_REWARD = 3000;
 const LOSS_REWARD = 1900;
 
-const SITES = { A: { x: -30, z: -44 }, B: { x: 30, z: 44 } };
-const T_SPAWN = { x: 0, z: -70 };
-const CT_SPAWN = { x: 0, z: 70 };
+// Coordenadas locais do Mirage (somadas a OX e OZ):
+// Site A (Leste / Direita-Frente), Site B (Oeste / Esquerda-Frente), T Spawn (Sul), CT Spawn (Norte)
+const SITES = {
+  A: { x: 38, z: -28 },
+  B: { x: -40, z: -24 }
+};
+const T_SPAWN = { x: 0, z: 58 };
+const CT_SPAWN = { x: 0, z: -58 };
 
 const SHOP = [
   { name: 'PISTOLA', idx: 0, price: 0 },
@@ -108,64 +113,116 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
   };
   const deco = (x, y, z, sx, sy, sz, color) => items.push({ x: OX + x, y, z: OZ + z, sx, sy, sz, color });
 
-  // ---------- Mapa: layout tático (A, B, mid com portas, corredor longo, hell, catwalk) ----------
-  const CONCRETE = 0xb9b6ad, GESSO = 0xe6e2d6, TIJOLO = 0xa9563f;
-  const MADEIRA = 0xa38a5c, METAL = 0x8f98a3;
-  const ACCENT_A = 0xff7a1c, ACCENT_B = 0x3a7bd5;
+  // ---------- Mapa MIRAGE: T Spawn, Meio, Janelão, Ligação, Palácio, Apartamentos B, Site A e Site B ----------
+  const ARENITO = 0xc9a974;
+  const ARENITO_ESCURO = 0xb38e58;
+  const GESSO = 0xe4dcc8;
+  const TIJOLO = 0xa9563f;
+  const MADEIRA = 0x9c7648;
+  const METAL = 0x5c768d;
+  const ACCENT_A = 0xff7a1c;
+  const ACCENT_B = 0x3a7bd5;
 
-  deco(0, -0.1, 0, 140, 0.2, 180, CONCRETE);
-  deco(SITES.A.x, 0.03, SITES.A.z, 15, 0.06, 15, ACCENT_A);
-  deco(SITES.B.x, 0.03, SITES.B.z, 15, 0.06, 15, ACCENT_B);
-  deco(0, 0.03, -30, 18, 0.06, 3, 0xd9d2c0);
-  deco(0, 0.03, 30, 18, 0.06, 3, 0xd9d2c0);
+  // Chão principal da arena Mirage
+  deco(0, -0.1, 0, 150, 0.2, 160, ARENITO);
 
-  // Perímetro
-  solid(-70, 0, 2, 5, 184, GESSO);
-  solid(70, 0, 2, 5, 184, GESSO);
-  solid(0, -92, 140, 5, 2, GESSO);
-  solid(0, 92, 140, 5, 2, GESSO);
+  // Pisos dos dois Bombsites (A e B) e marcações centrais de plantio
+  deco(SITES.A.x, 0.02, SITES.A.z, 18, 0.04, 18, ARENITO_ESCURO);
+  deco(SITES.A.x, 0.03, SITES.A.z, 13, 0.04, 13, ACCENT_A);
+  deco(SITES.A.x, 0.04, SITES.A.z, 3.2, 0.04, 3.2, 0xffb347);
 
-  // Muro central de mid com portas (duas aberturas)
-  solid(-30, 0, 80, 3.4, 2, TIJOLO);
-  solid(30, 0, 80, 3.4, 2, TIJOLO);
-  solid(0, -10, 2, 3.4, 6, TIJOLO);
-  solid(0, 10, 2, 3.4, 6, TIJOLO);
+  deco(SITES.B.x, 0.02, SITES.B.z, 18, 0.04, 18, ARENITO_ESCURO);
+  deco(SITES.B.x, 0.03, SITES.B.z, 13, 0.04, 13, ACCENT_B);
+  deco(SITES.B.x, 0.04, SITES.B.z, 3.2, 0.04, 3.2, 0x8ec5ff);
 
-  // Corredores longos: A (oeste) e B (leste)
-  solid(-14, -30, 2, 3.4, 70, GESSO);
-  solid(14, 30, 2, 3.4, 70, GESSO);
+  // Faixas de rota no Meio (Mid)
+  deco(0, 0.03, 0, 18, 0.04, 52, ARENITO_ESCURO);
+  deco(0, 0.04, 0, 2.5, 0.04, 48, 0xd8c29a);
 
-  // Site A: caixas e passarela
-  solid(SITES.A.x, SITES.A.z, 7, 2.4, 7, MADEIRA);
-  solid(SITES.A.x + 10, SITES.A.z + 8, 3, 1.2, 3, MADEIRA);
-  solid(SITES.A.x - 10, SITES.A.z - 6, 2, 3.4, 12, TIJOLO);
-  solid(SITES.A.x - 18, SITES.A.z + 2, 6, 1.2, 6, MADEIRA);
+  // Perímetro externo do mapa
+  solid(-75, 0, 2.5, 6.5, 160, GESSO);
+  solid(75, 0, 2.5, 6.5, 160, GESSO);
+  solid(0, -80, 152, 6.5, 2.5, GESSO);
+  solid(0, 80, 152, 6.5, 2.5, GESSO);
 
-  // Site B: túnel e caixas
-  solid(SITES.B.x, SITES.B.z, 7, 2.4, 7, MADEIRA);
-  solid(SITES.B.x - 10, SITES.B.z - 8, 3, 1.2, 3, MADEIRA);
-  solid(SITES.B.x + 10, SITES.B.z + 6, 2, 3.4, 12, TIJOLO);
-  solid(SITES.B.x + 18, SITES.B.z - 2, 6, 1.2, 6, MADEIRA);
+  // --- BASE TR (Sul: z = +58) ---
+  solid(-16, 58, 1.5, 5.5, 22, ARENITO_ESCURO);
+  solid(16, 58, 1.5, 5.5, 22, ARENITO_ESCURO);
+  solid(-7, 52, 3.4, 1.4, 2.4, MADEIRA);
+  solid(7, 52, 3.4, 1.4, 2.4, MADEIRA);
 
-  // Mid: caixas de cobertura
-  solid(-6, -20, 3, 2.2, 3, MADEIRA);
-  solid(6, 20, 3, 2.2, 3, MADEIRA);
-  solid(-30, 10, 4, 1.2, 2, METAL);
-  solid(30, -10, 4, 1.2, 2, METAL);
+  // --- MEIO (MID), JANELÃO (WINDOW) & LIGAÇÃO (CONNECTOR) ---
+  // Paredes laterais do Meio com passagens para B Apps (esquerda) e Rampa/A (direita)
+  solid(-11, 14, 1.5, 5.5, 26, ARENITO);
+  solid(-11, -38, 1.5, 5.5, 24, ARENITO);
+  solid(11, 14, 1.5, 5.5, 26, ARENITO);
+  solid(11, -38, 1.5, 5.5, 24, ARENITO);
 
-  // Degraus de parkour
-  for (let i = 0; i < 4; i++) solid(-2, -6 + i * 2, 3, (i + 1) * 0.5, 2, MADEIRA);
-  for (let i = 0; i < 4; i++) solid(2, 6 - i * 2, 3, (i + 1) * 0.5, 2, MADEIRA);
+  // Janelão (Window - abertura elevada para o Meio no lado oeste)
+  solid(-11, -14, 1.8, 2.2, 10, ARENITO_ESCURO);
+  deco(-11, 4.6, -14, 1.8, 2.2, 10, ARENITO_ESCURO);
+  solid(-22, -18, 1.5, 5.5, 1.2, ARENITO);
+  solid(-22, -10, 1.5, 5.5, 1.2, ARENITO);
+
+  // Ligação (Connector) entre Meio e Bombsite A
+  solid(18, -22, 14, 5.5, 1.5, TIJOLO);
+  solid(24, -14, 2.6, 1.4, 2.4, MADEIRA);
+
+  // Coberturas do Meio (Top Mid / Cadeira)
+  solid(-4, 6, 3.2, 1.5, 3.2, MADEIRA);
+  solid(4.5, -8, 3.0, 1.4, 3.0, MADEIRA);
+  solid(4.5, -8, 1.6, 0.9, 1.6, MADEIRA);
+
+  // --- BOMBSITE A (Leste: x = 38, z = -28) + PALÁCIO ---
+  solid(54, -28, 1.5, 6.0, 30, ARENITO);
+  solid(38, -43, 33, 6.0, 1.5, ARENITO);
+
+  // Caixa Tripla, Default e Tetris no Bombsite A
+  solid(33, -24, 3.2, 1.7, 3.2, MADEIRA);
+  solid(33, -24, 1.8, 0.9, 1.8, MADEIRA);
+  solid(43, -32, 3.4, 1.5, 2.6, MADEIRA);
+  solid(45, -21, 2.8, 1.5, 2.8, TIJOLO);
+
+  // Palácio (estrutura ao sul/sudeste do Site A)
+  solid(38, -10, 24, 6.2, 1.5, ARENITO_ESCURO);
+  solid(26, -2, 1.5, 6.2, 16, ARENITO_ESCURO);
+  deco(38, 6.4, -5, 24, 0.5, 11, TIJOLO);
+
+  // --- BOMBSITE B (Oeste: x = -40, z = -24) + APARTAMENTOS B ---
+  solid(-56, -24, 1.5, 6.0, 30, ARENITO);
+  solid(-40, -39, 33, 6.0, 1.5, ARENITO);
+
+  // Van / Caminhão e caixas táticas no Bombsite B
+  solid(-36, -27, 4.2, 2.0, 2.6, METAL);
+  deco(-36, 2.3, -27, 3.6, 0.7, 2.2, GESSO);
+  solid(-45, -18, 2.8, 1.6, 2.8, MADEIRA);
+  solid(-43, -31, 2.6, 1.5, 2.6, MADEIRA);
+
+  // Apartamentos B (corredor lateral para o Site B)
+  solid(-28, 10, 1.5, 5.5, 36, ARENITO);
+  solid(-48, 10, 1.5, 5.5, 36, ARENITO);
+  solid(-38, 4, 3.0, 1.4, 2.2, MADEIRA);
+
+  // --- BASE CT (Norte: z = -58) ---
+  solid(-16, -58, 1.5, 5.5, 20, GESSO);
+  solid(16, -58, 1.5, 5.5, 20, GESSO);
+  solid(-6, -54, 3.2, 1.4, 2.2, METAL);
+  solid(6, -54, 3.2, 1.4, 2.2, METAL);
+
+  // Degraus / plataformas baixas para movimentação tática
+  for (let i = 0; i < 3; i++) solid(-2.5, -20 + i * 2.2, 3.2, (i + 1) * 0.45, 2.2, MADEIRA);
+  for (let i = 0; i < 3; i++) solid(2.5, 20 - i * 2.2, 3.2, (i + 1) * 0.45, 2.2, MADEIRA);
 
   // Texturas por material
   const mats = {
-    [CONCRETE]: new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [150, 148, 140], 22, 24) }),
-    [GESSO]:    new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [225, 221, 210], 10, 6, 'brick') }),
-    [TIJOLO]:   new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [150, 80, 60], 16, 4, 'brick') }),
-    [MADEIRA]:  new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [160, 135, 90], 14, 2, 'wood') }),
-    [METAL]:    new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [140, 150, 160], 12, 2) }),
-    [ACCENT_A]: new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [255, 122, 28], 8, 4) }),
-    [ACCENT_B]: new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [58, 123, 213], 8, 4) })
+    [ARENITO]:        new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [201, 169, 116], 18, 18) }),
+    [ARENITO_ESCURO]: new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [179, 142, 88], 16, 10, 'brick') }),
+    [GESSO]:          new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [225, 221, 210], 10, 6, 'brick') }),
+    [TIJOLO]:         new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [150, 80, 60], 16, 4, 'brick') }),
+    [MADEIRA]:        new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [156, 118, 72], 14, 2, 'wood') }),
+    [METAL]:          new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [110, 130, 150], 12, 2) }),
+    [ACCENT_A]:       new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [255, 122, 28], 8, 4) }),
+    [ACCENT_B]:       new THREE.MeshLambertMaterial({ color: 0xffffff, map: surfaceTexture(THREE, [58, 123, 213], 8, 4) })
   };
 
   const groups = new Map();
@@ -339,249 +396,4 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     enemies.hitboxes.length = 0;
     enemies.noRevive = true;
     enemies.downMode = false;
-    for (let i = 0; i < 5; i++) {
-      const spot = freeSpot(OX + CT_SPAWN.x + (i - 2) * 3, OZ + CT_SPAWN.z);
-      enemies.spawn(spot.x, spot.z);
-      const e = enemies.list[enemies.list.length - 1];
-      e.index = i;
-      e.role = i < 2 ? 'cauteloso' : (i < 4 ? 'agressivo' : 'flanqueador');
-    }
-    prevEnemyAlive = 5;
-  };
-
-  const ctGoal = (e) => {
-    if (planted && plantedSite) return { x: OX + plantedSite.x, z: OZ + plantedSite.z };
-    const site = (e.index % 2 === 0) ? SITES.A : SITES.B;
-    const off = ((e.index - 2) * 2);
-    return { x: OX + site.x + off, z: OZ + site.z + off };
-  };
-  const tGoal = (a) => {
-    if (planted && plantedSite) return { x: OX + plantedSite.x, z: OZ + plantedSite.z };
-    const site = a.index < 2 ? SITES.A : SITES.B;
-    return { x: OX + site.x, z: OZ + site.z };
-  };
-
-  const startRound = (enemies, player, weapon) => {
-    weaponRef = weapon;
-    planted = false; plantedSite = null;
-    plantProgress = 0; defuseProgress = 0; bombT = 0;
-    bomb.visible = false;
-    blindT = 0; flashEl.style.opacity = '0';
-
-    placeEnemies(enemies);
-    allyPack.reset({ x: OX + T_SPAWN.x, z: OZ + T_SPAWN.z }, 100, 1, 4);
-    enemies.allies.length = 0;
-    enemies.allies.push(...allyPack.list);
-
-    camera.position.set(OX + T_SPAWN.x, 1.7, OZ + T_SPAWN.z);
-    player.feetY = 0;
-    player.velocity.set(0, 0, 0);
-    state.hp = 100;
-    armor = 0; nade = 0; flash = 0; smoke = 0;
-
-    phase = 'buy'; phaseT = BUY_TIME;
-    showBuy(true);
-  };
-
-  const applyVisual = () => {
-    saved = {
-      fogColor: scene.fog.color.getHex(), fogNear: scene.fog.near, fogFar: scene.fog.far,
-      bg: scene.background ? scene.background.getHex() : 0x9bc4d5,
-      sunPos: sun.position.clone(), castShadow: sun.castShadow,
-      shadowEnabled: renderer.shadowMap.enabled, skyPos: world.sky.position.clone()
-    };
-    scene.fog.color.set(0xe3cfa3);
-    scene.fog.near = 60; scene.fog.far = 190;
-    scene.background = new THREE.Color(0xcfe2e8);
-    renderer.shadowMap.enabled = true;
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.bias = -0.0008;
-    const sc = sun.shadow.camera;
-    sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 1; sc.far = 260;
-    sc.updateProjectionMatrix();
-    sun.position.set(OX - 50, 80, OZ + 40);
-    sun.target.position.set(OX, 0, OZ);
-    if (!sun.target.parent) scene.add(sun.target);
-    sun.target.updateMatrixWorld();
-    // O céu acompanha o mapa do CS (esfera na origem ficaria longe demais)
-    world.sky.position.set(OX, 0, OZ);
-    meshes.forEach(m => { m.castShadow = true; m.receiveShadow = true; });
-  };
-
-  const exit = () => {
-    for (const f of fx) scene.remove(f.mesh);
-    fx.length = 0;
-    bomb.visible = false;
-    panel.style.display = 'none';
-    flashEl.style.opacity = '0';
-    if (saved) {
-      scene.fog.color.setHex(saved.fogColor);
-      scene.fog.near = saved.fogNear; scene.fog.far = saved.fogFar;
-      scene.background = new THREE.Color(saved.bg);
-      renderer.shadowMap.enabled = saved.shadowEnabled;
-      sun.castShadow = saved.castShadow;
-      sun.position.copy(saved.sunPos);
-      if (saved.skyPos) world.sky.position.copy(saved.skyPos);
-      meshes.forEach(m => { m.castShadow = false; m.receiveShadow = false; });
-      saved = null;
-    }
-    if (enemiesRef) {
-      enemiesRef.objectiveFor = null;
-      enemiesRef.allies.length = 0;
-      enemiesRef.noRevive = false;
-      enemiesRef.downMode = false;
-      enemiesRef.smokeBlocks = null;
-    }
-    allyPack.objectiveFor = null;
-    active = false;
-  };
-
-  let enemiesRef = null;
-  const enter = (enemies, player, weapon) => {
-    enemiesRef = enemies;
-    if (!saved) applyVisual();
-    money = START_MONEY; wonT = 0; wonCT = 0;
-    matchOver = false; active = true;
-    enemies.objectiveFor = ctGoal;
-    enemies.smokeBlocks = smokeBlocks;
-    allyPack.objectiveFor = tGoal;
-    startRound(enemies, player, weapon);
-  };
-
-  const endRound = (winner) => {
-    if (winner === 'T') { wonT++; money += WIN_REWARD; }
-    else { wonCT++; money += LOSS_REWARD; }
-    phase = 'post'; phaseT = POST_TIME;
-    showBuy(false);
-    if (wonT >= WIN) return 'match_T';
-    if (wonCT >= WIN) return 'match_CT';
-    return winner === 'T' ? 'win_T' : 'win_CT';
-  };
-
-  const ctAlive = (enemies) => enemies.list.filter(e => e.alive).length;
-
-  const useGrenade = () => {
-    if (nade <= 0 || !weaponRef) return;
-    nade--;
-    weaponRef.select(3);
-    weaponRef.state[3].ammo = weaponRef.preset.mag;
-    weaponRef.ammo = weaponRef.preset.mag;
-  };
-  const tmpDir = new THREE.Vector3();
-  const useFlash = () => {
-    if (flash <= 0) return;
-    flash--;
-    camera.getWorldDirection(tmpDir);
-    tmpDir.y = 0; tmpDir.normalize();
-    const fx0 = camera.position.x + tmpDir.x * 8;
-    const fz0 = camera.position.z + tmpDir.z * 8;
-    addFlash(fx0, 1.6, fz0, 0xffffff, 1.2, 0.4);
-    const d = Math.hypot(camera.position.x - fx0, camera.position.z - fz0);
-    blindT = Math.max(blindT, Math.max(0, 2.4 - d * 0.12));
-    if (enemiesRef) {
-      for (const e of enemiesRef.list) {
-        if (!e.alive) continue;
-        const de = Math.hypot(e.x - fx0, e.z - fz0);
-        if (de < 18 && enemiesRef.lineOfSight(fx0, fz0, e.x, e.z)) {
-          e.blindT = Math.max(e.blindT || 0, 3.5);
-          e.state = 'combat';
-        }
-      }
-    }
-  };
-  const useSmoke = () => {
-    if (smoke <= 0) return;
-    smoke--;
-    camera.getWorldDirection(tmpDir);
-    tmpDir.y = 0; tmpDir.normalize();
-    addSmoke(camera.position.x + tmpDir.x * 9, camera.position.z + tmpDir.z * 9);
-  };
-
-  // Retorna: 'idle', 'buy', 'live', 'planted', 'defused', 'exploded', 'win_T', 'win_CT', 'match_T', 'match_CT'
-  const update = (dt, player, enemies, weapon) => {
-    if (!active || matchOver) return 'idle';
-    weaponRef = weapon;
-    const inp = (typeof window !== 'undefined' && window.CSInput) || {};
-    if (inp.buy) showBuy(phase === 'buy');
-    if (inp.grenade) useGrenade();
-    if (inp.flash) useFlash();
-    if (inp.smoke) useSmoke();
-
-    if (blindT > 0) {
-      blindT = Math.max(0, blindT - dt);
-      flashEl.style.opacity = String(Math.min(0.95, blindT / 2));
-    } else if (flashEl.style.opacity !== '0') {
-      flashEl.style.opacity = '0';
-    }
-    updateFx(dt);
-    allyPack.update(dt, enemies, camera.position, player);
-
-    const ct = ctAlive(enemies);
-    const t = tAlive();
-    if (ct < prevEnemyAlive) money += KILL_REWARD * (prevEnemyAlive - ct);
-    prevEnemyAlive = ct;
-
-    if (phase === 'buy') {
-      phaseT -= dt;
-      if (phaseT <= 0) { phase = 'live'; phaseT = ROUND_TIME; showBuy(false); return 'live'; }
-      return 'buy';
-    }
-    if (phase === 'post') {
-      phaseT -= dt;
-      if (phaseT <= 0) { startRound(enemies, player, weapon); return 'buy'; }
-      return 'idle';
-    }
-
-    phaseT -= dt;
-
-    if (!planted) {
-      let inside = null;
-      const units = [{ x: camera.position.x, z: camera.position.z, ok: state.hp > 0 }]
-        .concat(allyPack.list.filter(a => !a.dead && a.hp > 0 && !a.down).map(a => ({ x: a.x, z: a.z, ok: true })));
-      for (const u of units) {
-        if (!u.ok) continue;
-        for (const key of ['A', 'B']) {
-          const s = SITES[key];
-          if (Math.hypot(u.x - (OX + s.x), u.z - (OZ + s.z)) < SITE_R) inside = key;
-        }
-      }
-      const ctInside = inside && enemies.list.some(e => e.alive && Math.hypot(e.x - (OX + SITES[inside].x), e.z - (OZ + SITES[inside].z)) < SITE_R);
-      if (inside && !ctInside) {
-        plantProgress += dt;
-        if (plantProgress >= PLANT_TIME) {
-          planted = true; plantedSite = SITES[inside]; bombT = BOMB_TIME;
-          bomb.position.set(OX + plantedSite.x, 0.5, OZ + plantedSite.z);
-          bomb.visible = true;
-          return 'planted';
-        }
-      } else plantProgress = 0;
-    }
-
-    if (planted) {
-      bombT -= dt;
-      const near = enemies.list.some(e => e.alive && Math.hypot(e.x - bomb.position.x, e.z - bomb.position.z) < DEFUSE_R);
-      if (near) {
-        defuseProgress += dt;
-        if (defuseProgress >= DEFUSE_TIME) { bomb.visible = false; return endRound('CT'); }
-      } else defuseProgress = 0;
-      if (bombT <= 0) {
-        bomb.visible = false;
-        addFlash(bomb.position.x, 1.5, bomb.position.z, 0xffa030, 3, 0.6);
-        return endRound('T');
-      }
-    }
-
-    if (ct === 0 && !planted) return endRound('T');
-    if (t === 0 && !planted) return endRound('CT');
-    if (phaseT <= 0 && !planted) return endRound('CT');
-    return 'live';
-  };
-
-  const getScore = () => ({ T: wonT, CT: wonCT });
-  const getMoney = () => money;
-  const getUtil = () => ({ armor, nade, flash, smoke });
-  const getPhase = () => ({ phase, phaseT: Math.max(0, phaseT), planted });
-
-  return { enter, exit, update, getScore, getMoney, getUtil, getPhase, buy, shop: SHOP, util: UTIL, allyPack };
-}
+    for
