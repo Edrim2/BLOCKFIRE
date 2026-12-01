@@ -1,10 +1,3 @@
-
-// Armas do BLOCKFIRE
-// Sistema reconstruído: seis armas, troca independente, disparo multitouch,
-// gelo ampliado, granadas, áudio sintetizado, rastros e partículas.
-
-// ---------- Áudio ----------
-
 let audioCtx = null;
 let bus = null;
 let masterGain = null;
@@ -197,8 +190,6 @@ function sniperSound() {
   click(t + 0.55, 2500, 0.35);
 }
 
-// ---------- Armas ----------
-
 const PRESETS = [
   {
     name: 'PISTOLA', damage: 40, auto: false, fireRate: 0.3,
@@ -262,7 +253,6 @@ export class Weapon {
     this.pull = 0;
     this.flashT = 0;
 
-    // Cada dedo ou botão possui um identificador independente.
     this.trigger = false;
     this.triggerPointers = new Set();
 
@@ -277,6 +267,11 @@ export class Weapon {
     this.swapT = 0;
     this.throwT = 0;
     this.lastCam = null;
+
+    this.lastYaw = camera.rotation.y;
+    this.lastPitch = camera.rotation.x;
+    this.swayPitch = 0;
+    this.swayYaw = 0;
 
     this.iceCd = 0;
     this.iceWalls = [];
@@ -293,19 +288,32 @@ export class Weapon {
     this.gunMats = new Map();
 
     this.flashMat = new THREE.MeshBasicMaterial({
-      color: 0xffe9a0,
+      color: 0xfff4c2,
       transparent: true,
       opacity: 0.95,
-      depthTest: false
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    this.flashOuterMat = new THREE.MeshBasicMaterial({
+      color: 0xff8a22,
+      transparent: true,
+      opacity: 0.8,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
     });
 
     this.model = new THREE.Group();
+    this.handsGroup = new THREE.Group();
+    this.gunGroup = new THREE.Group();
+    this.model.add(this.handsGroup, this.gunGroup);
     this.model.visible = false;
     scene.add(this.model);
 
     this.buildLabel();
 
-    // Troca de arma sem interferir no botão de disparo.
     document.querySelectorAll('.slot').forEach((el, i) => {
       el.addEventListener('pointerdown', e => {
         e.preventDefault();
@@ -346,8 +354,6 @@ export class Weapon {
     });
   }
 
-  // ---------- Controle independente do disparo ----------
-
   beginTrigger(pointerId) {
     if (pointerId == null) return;
     this.triggerPointers.add(pointerId);
@@ -364,8 +370,6 @@ export class Weapon {
     this.triggerPointers.clear();
     this.trigger = false;
   }
-
-  // ---------- Interface ----------
 
   buildLabel() {
     let label = document.querySelector('#weapon');
@@ -412,8 +416,6 @@ export class Weapon {
     }
   }
 
-  // ---------- Modelo da arma ----------
-
   gunMat(color) {
     if (!this.gunMats.has(color)) {
       this.gunMats.set(
@@ -429,69 +431,123 @@ export class Weapon {
     m.position.set(x, y, z);
     m.scale.set(sx, sy, sz);
     m.renderOrder = 999;
-    this.model.add(m);
+    this.gunGroup.add(m);
     return m;
   }
 
+  handPart(color, x, y, z, sx, sy, sz) {
+    const m = new this.THREE.Mesh(this.gunBox, this.gunMat(color));
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.renderOrder = 1000;
+    this.handsGroup.add(m);
+    return m;
+  }
+
+  buildHands(skin = 0xd9a77e, sleeve = 0x3d4a5a) {
+    const rightArm = this.handPart(
+      sleeve, 0.23, -0.32, 0.17, 0.17, 0.18, 0.52
+    );
+    rightArm.rotation.y = -0.18;
+    rightArm.rotation.x = -0.08;
+
+    const leftArm = this.handPart(
+      sleeve, -0.23, -0.32, -0.02, 0.17, 0.18, 0.55
+    );
+    leftArm.rotation.y = 0.2;
+    leftArm.rotation.x = -0.06;
+
+    this.handPart(sleeve, 0.18, -0.24, -0.055, 0.19, 0.17, 0.12);
+    this.handPart(sleeve, -0.17, -0.24, -0.29, 0.19, 0.17, 0.12);
+
+    this.handPart(skin, 0.105, -0.145, -0.035, 0.16, 0.115, 0.19);
+    this.handPart(skin, 0.105, -0.185, -0.145, 0.16, 0.075, 0.13);
+    const rightThumb = this.handPart(
+      skin, 0.195, -0.13, -0.09, 0.07, 0.095, 0.14
+    );
+    rightThumb.rotation.z = -0.28;
+
+    this.handPart(skin, -0.105, -0.145, -0.355, 0.16, 0.115, 0.19);
+    this.handPart(skin, -0.105, -0.185, -0.245, 0.16, 0.075, 0.13);
+    const leftThumb = this.handPart(
+      skin, -0.195, -0.13, -0.31, 0.07, 0.095, 0.14
+    );
+    leftThumb.rotation.z = 0.28;
+  }
+
+  buildMuzzle(p) {
+    this.muzzle = new this.THREE.Object3D();
+    this.muzzle.position.set(0, 0.02, -(0.45 + p.barrel));
+    this.gunGroup.add(this.muzzle);
+
+    this.flash = new this.THREE.Group();
+    this.flash.visible = false;
+
+    const core = new this.THREE.Mesh(this.gunBox, this.flashMat);
+    core.scale.set(0.25, 0.25, 0.035);
+
+    const horizontal = new this.THREE.Mesh(this.gunBox, this.flashOuterMat);
+    horizontal.scale.set(0.48, 0.075, 0.025);
+
+    const vertical = new this.THREE.Mesh(this.gunBox, this.flashOuterMat);
+    vertical.scale.set(0.075, 0.43, 0.025);
+
+    const diagonalA = new this.THREE.Mesh(this.gunBox, this.flashMat);
+    diagonalA.scale.set(0.34, 0.055, 0.02);
+    diagonalA.rotation.z = Math.PI / 4;
+
+    const diagonalB = new this.THREE.Mesh(this.gunBox, this.flashMat);
+    diagonalB.scale.set(0.34, 0.055, 0.02);
+    diagonalB.rotation.z = -Math.PI / 4;
+
+    this.flash.add(core, horizontal, vertical, diagonalA, diagonalB);
+    this.flash.children.forEach(mesh => { mesh.renderOrder = 1002; });
+    this.flash.position.set(0, 0, -0.055);
+    this.muzzle.add(this.flash);
+
+    this.flashLight = new this.THREE.PointLight(0xffa13a, 0, 2.8, 2);
+    this.muzzle.add(this.flashLight);
+  }
+
   buildModel(p) {
-    while (this.model.children.length) {
-      this.model.remove(this.model.children[0]);
+    for (const group of [this.handsGroup, this.gunGroup]) {
+      while (group.children.length) {
+        group.remove(group.children[0]);
+      }
     }
 
-    if (p.throwable) {
-      this.gunPart(0xd9a77e, 0.2, -0.25, -0.3, 0.14, 0.14, 0.14);
-      this.gunPart(0x4f5b3a, 0.2, -0.2, -0.36, 0.2, 0.2, 0.2);
-
-      this.muzzle = new this.THREE.Object3D();
-      this.muzzle.position.set(0, 0.02, -0.4);
-      this.model.add(this.muzzle);
-
-      this.flash = new this.THREE.Group();
-      this.flash.visible = false;
-      this.muzzle.add(this.flash);
-      return;
-    }
+    this.flash = null;
+    this.flashLight = null;
+    this.flashT = 0;
 
     const sleeve = 0x3d4a5a;
     const skin = 0xd9a77e;
     const grip = 0x1b1d20;
 
-    this.gunPart(p.body, 0, 0, -0.2, 0.12, 0.14, 0.5);
-    this.gunPart(0x1f2226, 0, 0.02, -0.45 - p.barrel / 2, 0.06, 0.06, p.barrel);
-    this.gunPart(grip, 0, -0.14, 0.02, 0.08, 0.16, 0.1);
-    this.gunPart(0xdddddd, 0, 0.1, -0.35, 0.03, 0.03, 0.05);
+    this.buildHands(skin, sleeve);
 
-    this.gunPart(sleeve, 0.2, -0.26, 0.22, 0.13, 0.13, 0.45).rotation.y = -0.25;
-    this.gunPart(skin, 0.05, -0.17, 0.02, 0.09, 0.09, 0.1);
-    this.gunPart(sleeve, -0.22, -0.3, -0.12, 0.13, 0.13, 0.45).rotation.y = 0.3;
-    this.gunPart(skin, -0.1, -0.12, -0.42 - p.barrel * 0.3, 0.1, 0.1, 0.12);
+    if (p.throwable) {
+      this.gunPart(0x4f5b3a, 0.205, -0.19, -0.36, 0.2, 0.2, 0.2);
+      this.gunPart(0x313a27, 0.205, -0.075, -0.36, 0.12, 0.035, 0.12);
+      this.muzzle = null;
+      this.flash = new this.THREE.Group();
+      this.flash.visible = false;
+      return;
+    }
 
-    this.muzzle = new this.THREE.Object3D();
-    this.muzzle.position.set(0, 0.02, -(0.45 + p.barrel));
-    this.model.add(this.muzzle);
+    this.gunPart(p.body, 0, 0, -0.2, 0.14, 0.16, 0.5);
+    this.gunPart(0x1f2226, 0, 0.02, -0.45 - p.barrel / 2, 0.065, 0.065, p.barrel);
+    this.gunPart(grip, 0, -0.14, 0.015, 0.095, 0.19, 0.13);
+    this.gunPart(0xdddddd, 0, 0.105, -0.35, 0.035, 0.035, 0.055);
+    this.gunPart(0x202328, 0, -0.005, -0.31, 0.17, 0.105, 0.2);
 
-    this.flash = new this.THREE.Group();
-
-    const a = new this.THREE.Mesh(this.gunBox, this.flashMat);
-    a.scale.set(0.5, 0.08, 0.08);
-
-    const b = new this.THREE.Mesh(this.gunBox, this.flashMat);
-    b.scale.set(0.08, 0.5, 0.08);
-
-    const c = new this.THREE.Mesh(this.gunBox, this.flashMat);
-    c.scale.set(0.22, 0.22, 0.08);
-
-    this.flash.add(a, b, c);
-    this.flash.position.set(0, 0, -0.06);
-    this.flash.visible = false;
-    this.muzzle.add(this.flash);
+    this.buildMuzzle(p);
   }
 
   select(i) {
     if (!Number.isInteger(i) || i < 0 || i >= PRESETS.length) return;
     if (this.index === i) return;
 
-    // Guarda a munição e recarga da arma anterior.
     if (this.preset) {
       this.state[this.index] = {
         ammo: this.ammo,
@@ -510,12 +566,8 @@ export class Weapon {
     this.swapT = 0.25;
     this.cooldown = 0;
 
-    // Não limpa os dedos pressionados.
-    // Assim a troca não interrompe o disparo contínuo.
     this.updateLabel();
   }
-
-  // ---------- Recarga e disparo ----------
 
   startReload() {
     const p = this.preset;
@@ -540,12 +592,16 @@ export class Weapon {
 
     this.ammo--;
     this.cooldown = p.fireRate;
-    this.kick = p.recoil;
-    this.pull = p.pull;
+    this.kick = Math.min(0.55, this.kick + p.recoil * 1.35);
+    this.pull = Math.min(0.14, this.pull + p.pull);
 
-    this.flash.visible = true;
-    this.flash.rotation.z = Math.random() * Math.PI;
-    this.flashT = 0.05;
+    if (!p.throwable && this.flash) {
+      this.flash.visible = true;
+      this.flash.rotation.z = Math.random() * Math.PI;
+      this.flash.scale.setScalar(0.8 + Math.random() * 0.5);
+      this.flashT = 0.055;
+      if (this.flashLight) this.flashLight.intensity = 2.8;
+    }
 
     p.sound();
 
@@ -628,8 +684,6 @@ export class Weapon {
     }
   }
 
-  // ---------- Parede de gelo ----------
-
   bindIce() {
     this.iceBtn = document.querySelector('#ice');
 
@@ -663,8 +717,6 @@ export class Weapon {
     const cx = this.camera.position.x + dir.x * 3.5;
     const cz = this.camera.position.z + dir.z * 3.5;
 
-    // Comprimento ampliado: 4 para 4.6.
-    // Altura e espessura permanecem inalteradas.
     const W = 4.6;
     const H = 2.6;
     const T = 0.4;
@@ -749,8 +801,6 @@ export class Weapon {
       }
     }
   }
-
-  // ---------- Colisões ----------
 
   wallDistance(o, d, range) {
     const cols = this.enemies ? this.enemies.colliders : [];
@@ -858,8 +908,6 @@ export class Weapon {
     return true;
   }
 
-  // ---------- Rastros ----------
-
   drawBeam(from, to, radius, color = 0xffdd00) {
     const THREE = this.THREE;
     const len = from.distanceTo(to);
@@ -912,8 +960,6 @@ export class Weapon {
     });
   }
 
-  // ---------- Partículas ----------
-
   particleMat(color) {
     if (!this.particleMats.has(color)) {
       this.particleMats.set(
@@ -963,66 +1009,113 @@ export class Weapon {
     this.spawnParticles(point, 0xcfeef7, 8, 3, 0.8);
   }
 
-  // ---------- Atualização do modelo ----------
-
   updateModel() {
     this.model.visible = true;
     this.camera.updateMatrixWorld();
 
     const p = this.preset;
-
     const reloadProg = this.reloadT > 0
-      ? 1 - this.reloadT / p.reload
+      ? Math.max(0, Math.min(1, 1 - this.reloadT / p.reload))
       : 0;
 
-    const dip = Math.sin(reloadProg * Math.PI) * 0.18;
     const swapDip = (this.swapT / 0.25) * 0.25;
-
-    const bobX = Math.sin(this.bobT) * 0.012 * this.moveAmt;
-    const bobY = Math.abs(Math.cos(this.bobT)) * 0.012 * this.moveAmt;
+    const bobX = Math.sin(this.bobT) * 0.018 * this.moveAmt;
+    const bobY = Math.abs(Math.cos(this.bobT * 2)) * 0.022 * this.moveAmt;
 
     const base = new this.THREE.Vector3(
-      0.28 + bobX,
-      -0.26 - bobY - dip - swapDip,
+      0.28 + bobX + this.swayYaw * 0.55,
+      -0.26 - bobY + this.swayPitch * 0.42 - swapDip,
       -0.5 + this.pull
     );
 
     base.applyMatrix4(this.camera.matrixWorld);
     this.model.position.copy(base);
 
+    const viewSway = new this.THREE.Quaternion().setFromEuler(
+      new this.THREE.Euler(
+        this.swayPitch * 0.45,
+        this.swayYaw * 0.5,
+        -this.swayYaw * 0.42
+      )
+    );
+
     const throwSwing = this.throwT > 0
       ? Math.sin((this.throwT / 0.3) * Math.PI) * 0.6
       : 0;
 
-    const kickQ = new this.THREE.Quaternion().setFromEuler(
-      new this.THREE.Euler(this.kick - throwSwing, 0, 0)
+    const throwQ = new this.THREE.Quaternion().setFromEuler(
+      new this.THREE.Euler(-throwSwing, 0, 0)
     );
 
-    this.model.quaternion.copy(this.camera.quaternion).multiply(kickQ);
+    this.model.quaternion
+      .copy(this.camera.quaternion)
+      .multiply(viewSway)
+      .multiply(throwQ);
+
+    this.gunGroup.position.set(
+      this.swayYaw * 0.12,
+      this.kick * 0.22 + Math.sin(reloadProg * Math.PI) * 0.075,
+      -this.kick * 0.12
+    );
+
+    this.gunGroup.rotation.set(
+      this.kick,
+      this.swayYaw * 0.22,
+      reloadProg * Math.PI * 2
+    );
+
+    this.handsGroup.position.set(
+      this.swayYaw * 0.08,
+      this.swayPitch * 0.08,
+      0
+    );
+
+    if (this.flash && this.flash.visible) {
+      const k = Math.max(0, Math.min(1, this.flashT / 0.055));
+      this.flash.scale.setScalar((0.75 + (1 - k) * 0.35));
+      if (this.flashLight) this.flashLight.intensity = 2.8 * k;
+    }
+
     this.model.updateMatrixWorld(true);
   }
-
-  // ---------- Loop principal ----------
 
   update(dt) {
     this.cooldown = Math.max(0, this.cooldown - dt);
 
     if (this.lastCam) {
-      const speed = this.camera.position.distanceTo(this.lastCam) /
-        Math.max(dt, 1e-4);
+      const dx = this.camera.position.x - this.lastCam.x;
+      const dz = this.camera.position.z - this.lastCam.z;
+      const speed = Math.hypot(dx, dz) / Math.max(dt, 1e-4);
+      const target = Math.max(0, Math.min(1, speed / 6.5));
+      const moveBlend = 1 - Math.exp(-dt * 10);
 
-      const target = speed > 1.5 ? 1 : 0;
-
-      this.moveAmt += (target - this.moveAmt) * Math.min(1, dt * 8);
-      this.bobT += dt * 9 * this.moveAmt;
+      this.moveAmt += (target - this.moveAmt) * moveBlend;
+      this.bobT += dt * (7 + Math.min(speed, 12) * 0.55) * (0.2 + this.moveAmt * 0.8);
     }
+
+    const yaw = this.camera.rotation.y;
+    const pitch = this.camera.rotation.x;
+    const yawDelta = Math.atan2(
+      Math.sin(yaw - this.lastYaw),
+      Math.cos(yaw - this.lastYaw)
+    );
+    const pitchDelta = pitch - this.lastPitch;
+    this.lastYaw = yaw;
+    this.lastPitch = pitch;
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const targetSwayPitch = clamp(-pitchDelta * 3.2, -0.12, 0.12);
+    const targetSwayYaw = clamp(-yawDelta * 3.0, -0.14, 0.14);
+    const swayBlend = 1 - Math.exp(-dt * 13);
+
+    this.swayPitch += (targetSwayPitch - this.swayPitch) * swayBlend;
+    this.swayYaw += (targetSwayYaw - this.swayYaw) * swayBlend;
 
     this.lastCam = this.camera.position.clone();
 
     this.swapT = Math.max(0, this.swapT - dt);
     this.throwT = Math.max(0, this.throwT - dt);
 
-    // Armas automáticas continuam disparando enquanto o botão estiver pressionado.
     if (this.trigger && this.preset.auto) {
       this.fire();
     }
@@ -1037,19 +1130,20 @@ export class Weapon {
       }
     }
 
-    this.kick *= Math.max(0, 1 - dt * 14);
-    this.pull *= Math.max(0, 1 - dt * 14);
+    this.kick *= Math.exp(-dt * 10.5);
+    this.pull *= Math.exp(-dt * 12);
 
     this.flashT -= dt;
 
     if (this.flashT <= 0) {
-      this.flash.visible = false;
+      this.flashT = 0;
+      if (this.flash) this.flash.visible = false;
+      if (this.flashLight) this.flashLight.intensity = 0;
     }
 
     this.updateModel();
     this.updateLabel();
 
-    // Efeitos dos rastros.
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i];
 
@@ -1074,7 +1168,6 @@ export class Weapon {
 
     this.updateIce(dt);
 
-    // Granadas.
     for (let i = this.grenades.length - 1; i >= 0; i--) {
       const g = this.grenades[i];
 
@@ -1098,7 +1191,6 @@ export class Weapon {
       }
     }
 
-    // Partículas.
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const s = this.particles[i];
 

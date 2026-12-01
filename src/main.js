@@ -29,7 +29,14 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc4d5);
 scene.fog = new THREE.Fog(0x9bc4d5, 45, 140);
 
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(
+  75,
+  innerWidth / innerHeight,
+  0.1,
+  200
+);
+
+camera.rotation.order = 'YXZ';
 
 const renderer = new THREE.WebGLRenderer({
   antialias: false,
@@ -269,13 +276,38 @@ document.querySelector('#reload')?.addEventListener('pointerdown', e => {
 });
 
 document.querySelector('#dash')?.addEventListener('pointerdown', e => {
+document.querySelector('#dash')?.addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (started && !paused) player.dash();
+  if (started && !paused) player.slide();
 });
 
-document.querySelector('#jump').addEventListener('pointerdown', e => {
+const jumpButton = document.querySelector('#jump');
+let jumpPointer = null;
+
+jumpButton?.addEventListener('pointerdown', e => {
   e.preventDefault();
+
+  if (!started || paused) return;
+
+  jumpPointer = e.pointerId;
+  jumpButton.setPointerCapture?.(e.pointerId);
+
+  player.setJumpHeld(true);
   player.jump();
+});
+
+const releaseJump = e => {
+  if (e.pointerId !== jumpPointer) return;
+
+  jumpPointer = null;
+  player.setJumpHeld(false);
+};
+
+window.addEventListener('pointerup', releaseJump);
+window.addEventListener('pointercancel', releaseJump);
+
+window.addEventListener('blur', () => {
+  player.setJumpHeld(false);
 });
 
 document.querySelector('#fire').addEventListener('pointerdown', e => {
@@ -284,8 +316,15 @@ document.querySelector('#fire').addEventListener('pointerdown', e => {
 });
 
 window.addEventListener('keydown', e => {
-  if (e.code === 'Space' && !paused) player.jump();
-  if (e.code === 'ShiftLeft' && !paused) player.dash();
+  if (!started || paused || e.repeat) return;
+
+  if (e.code === 'Space') {
+    player.jump();
+  }
+
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+    player.slide();
+  }
 });
 
 renderer.domElement.addEventListener('click', () => {
@@ -338,9 +377,12 @@ function updateHud() {
 
 let lastHp = 100;
 let shake = 0;
+
 let bobPhase = 0;
+let bobAmount = 0;
+let slideRoll = 0;
+
 const camOffset = new THREE.Vector3();
-const lastBase = camera.position.clone();
 
 function loop(now) {
   requestAnimationFrame(loop);
@@ -393,11 +435,57 @@ function loop(now) {
   }
 
   // Balanço da cabeça ao andar; tremor em explosão ou quando leva dano
-  const speed = dt > 0 ? camera.position.distanceTo(lastBase) / dt : 0;
-  lastBase.copy(camera.position);
-  const moving = started && !paused && speed > 1.5 ? 1 : 0;
-  bobPhase += dt * 10 * moving;
-  camOffset.y = Math.sin(bobPhase) * 0.04 * moving;
+const horizontalSpeed = Math.hypot(
+  player.velocity.x,
+  player.velocity.z
+);
+
+const bobTarget =
+  started &&
+  !paused &&
+  player.onGround &&
+  !player.isSliding
+    ? Math.min(horizontalSpeed / Math.max(player.speed, 1), 1)
+    : 0;
+
+const bobBlend = 1 - Math.exp(-dt * 10);
+
+bobAmount += (bobTarget - bobAmount) * bobBlend;
+
+bobPhase += dt * (
+  8 + Math.min(horizontalSpeed, 12) * 0.35
+);
+
+camOffset.y +=
+  Math.sin(bobPhase) * 0.035 * bobAmount;
+
+let slideTarget = 0;
+
+if (started && !paused && player.isSliding) {
+  const forward = new THREE.Vector3();
+
+  camera.getWorldDirection(forward);
+  forward.y = 0;
+
+  if (forward.lengthSq() > 0.0001) {
+    forward.normalize();
+  }
+
+  const slideDir = player.slideDirection;
+
+  const side =
+    forward.x * slideDir.z -
+    forward.z * slideDir.x;
+
+  slideTarget =
+    (Math.abs(side) > 0.15 ? Math.sign(side) : 1) * 0.14;
+}
+
+const slideBlend = 1 - Math.exp(-dt * 9);
+
+slideRoll += (slideTarget - slideRoll) * slideBlend;
+
+camera.rotation.z = slideRoll;
 
   if (state.hp < lastHp) shake = Math.max(shake, 0.15);
   lastHp = state.hp;

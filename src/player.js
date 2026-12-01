@@ -38,7 +38,7 @@ export class Player {
 
     this.isSliding = false;
 
-    this.slideSpeed = 18;
+    this.slideSpeed = 26;
     this.slideDuration = 0.85;
 
     this.slideElapsed = 0;
