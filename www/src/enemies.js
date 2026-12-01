@@ -29,6 +29,7 @@ export class Enemies {
     this.tuning = { hp: 1, aim: 1, cd: 1 }; // dificuldade dos inimigos
     this.downMode = false; // squad: caem em vez de morrer e esperam socorro
     this.objectiveFor = null; // modo CS: objetivo quando não estão em combate
+    this.arena = null; // { cx, cz, half } quando o modo tem mapa próprio (squad/CS)
 
     this.box = new THREE.BoxGeometry(1, 1, 1);
     this.mats = new Map();
@@ -466,8 +467,16 @@ export class Enemies {
     );
     if (!blocked(e.x + dx, e.z)) e.x += dx;
     if (!blocked(e.x, e.z + dz)) e.z += dz;
-    e.x = Math.max(-95, Math.min(95, e.x));
-    e.z = Math.max(-95, Math.min(95, e.z));
+
+    // Cada modo tem seu próprio mapa: sem arena, vale o limite da cidade.
+    const a = this.arena;
+    const minX = a ? a.cx - a.half : -95;
+    const maxX = a ? a.cx + a.half : 95;
+    const minZ = a ? a.cz - a.half : -95;
+    const maxZ = a ? a.cz + a.half : 95;
+
+    e.x = Math.max(minX, Math.min(maxX, e.x));
+    e.z = Math.max(minZ, Math.min(maxZ, e.z));
   }
 
   damagePlayer(amount) {

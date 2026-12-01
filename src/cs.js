@@ -428,6 +428,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     }
     if (enemiesRef) {
       enemiesRef.objectiveFor = null;
+      enemiesRef.arena = null;
       enemiesRef.allies.length = 0;
       enemiesRef.noRevive = false;
       enemiesRef.downMode = false;
@@ -445,6 +446,9 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     matchOver = false; active = true;
     enemies.objectiveFor = ctGoal;
     enemies.smokeBlocks = smokeBlocks;
+    // A arena do CS fica em (-600, 600): sem isso os inimigos eram puxados
+    // para o limite da cidade (0, 0) e sumiam do mapa.
+    enemies.arena = { cx: OX, cz: OZ, half: 85 };
     allyPack.objectiveFor = tGoal;
     startRound(enemies, player, weapon);
   };
