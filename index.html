@@ -134,16 +134,44 @@
     </div>
   </div>
   <script>
-    // Mostra erros de carregamento na própria tela, para não passarem despercebidos
-    window.addEventListener('error', function (e) {
-      var m = document.getElementById('message');
-      if (m) { m.style.pointerEvents = 'auto'; m.textContent = 'ERRO: ' + (e.message || e.error); }
-    });
-    window.addEventListener('unhandledrejection', function (e) {
-      var m = document.getElementById('message');
-      if (m) { m.style.pointerEvents = 'auto'; m.textContent = 'ERRO: ' + (e.reason && e.reason.message ? e.reason.message : e.reason); }
-    });
-  </script>
-  <script type="module" src="./src/main.js"></script>
-</body>
-</html>
+    
+<script>
+(function () {
+  function showDiagnostic(title, details) {
+    let panel = document.getElementById('bf-diagnostic');
+
+    if (!panel) {
+      panel = document.createElement('pre');
+      panel.id = 'bf-diagnostic';
+      panel.style.cssText =
+        'position:fixed;z-index:999999;inset:8px;overflow:auto;' +
+        'white-space:pre-wrap;overflow-wrap:anywhere;' +
+        'background:#160b0b;color:white;border:2px solid red;' +
+        'border-radius:10px;padding:14px;font:13px/1.5 monospace;';
+      document.body.appendChild(panel);
+    }
+
+    panel.textContent = title + '\n\n' + details;
+  }
+
+  window.addEventListener('error', function (e) {
+    const err = e.error;
+
+    showDiagnostic('ERRO JAVASCRIPT', [
+      'Mensagem: ' + e.message,
+      'Arquivo: ' + (e.filename || 'não informado'),
+      'Linha: ' + (e.lineno || 'não informada'),
+      'Coluna: ' + (e.colno || 'não informada'),
+      'Stack: ' + (err?.stack || 'não disponível')
+    ].join('\n'));
+  }, true);
+
+  window.addEventListener('unhandledrejection', function (e) {
+    showDiagnostic(
+      'FALHA ASSÍNCRONA',
+      e.reason?.stack || e.reason?.message || String(e.reason)
+    );
+  });
+})();
+</script>
+
