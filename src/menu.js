@@ -82,7 +82,7 @@ const CSS = `
 }
 `;
 
-export function createMenu({ onPlay, onSettings }) {
+export function createMenu({ onPlay, onSettings, onOnline }) {
   if (!document.querySelector('#bf-menu-style')) {
     const style = document.createElement('style');
     style.id = 'bf-menu-style';
@@ -152,6 +152,10 @@ export function createMenu({ onPlay, onSettings }) {
           <button class="bf-tile bf-mode bf-cfg" data-mode="cs">
             <strong>CS</strong>
             <small>5 contra 5 com bomba. Compre armas, plante ou desarme nos sites A e B.</small>
+          </button>
+          <button class="bf-tile bf-mode bf-map" data-mode="__online">
+            <strong>ONLINE</strong>
+            <small>Crie uma sala e mande o código para um amigo. Sem servidor do jogo.</small>
           </button>
           <button class="bf-tile bf-mode off" data-mode="online" disabled>
             <strong>MATA-MATA</strong>
@@ -230,7 +234,13 @@ export function createMenu({ onPlay, onSettings }) {
 
   for (const btn of modes.querySelectorAll('[data-mode]')) {
     if (btn.disabled) continue;
-    btn.addEventListener('click', () => onPlay(btn.dataset.mode, { ...diff }));
+    btn.addEventListener('click', () => {
+      if (btn.dataset.mode === '__online') {
+        if (onOnline) onOnline();
+        return;
+      }
+      onPlay(btn.dataset.mode, { ...diff });
+    });
   }
 
   refreshStats();
