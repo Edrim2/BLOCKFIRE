@@ -276,7 +276,6 @@ document.querySelector('#reload')?.addEventListener('pointerdown', e => {
 });
 
 document.querySelector('#dash')?.addEventListener('pointerdown', e => {
-document.querySelector('#dash')?.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (started && !paused) player.slide();
 });
