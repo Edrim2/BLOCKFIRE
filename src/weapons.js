@@ -1,7 +1,6 @@
+
 let audioCtx = null;
-let bus = null;
 let masterGain = null;
-let noiseBuffer = null;
 let masterVol = 0.8;
 
 export function setVolume(v) {
@@ -9,220 +8,600 @@ export function setVolume(v) {
   if (masterGain) masterGain.gain.value = masterVol;
 }
 
-function makeRoomIR(ctx) {
-  const len = Math.floor(ctx.sampleRate * 1.4);
-  const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+function audio() {
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
 
-  for (let c = 0; c < 2; c++) {
-    const data = ir.getChannelData(c);
-    for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = masterVol;
+      masterGain.connect(audioCtx.destination);
     }
+
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  } catch {
+    return null;
   }
-  return ir;
 }
 
-function ac() {
-  if (!audioCtx) {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return null;
-
-    audioCtx = new AudioContextClass();
-
-    masterGain = audioCtx.createGain();
-    masterGain.gain.value = masterVol;
-    masterGain.connect(audioCtx.destination);
-
-    bus = audioCtx.createGain();
-    bus.connect(masterGain);
-
-    const reverb = audioCtx.createConvolver();
-    reverb.buffer = makeRoomIR(audioCtx);
-
-    const wet = audioCtx.createGain();
-    wet.gain.value = 0.3;
-
-    bus.connect(reverb);
-    reverb.connect(wet);
-    wet.connect(masterGain);
-
-    noiseBuffer = audioCtx.createBuffer(
-      1,
-      Math.floor(audioCtx.sampleRate * 0.5),
-      audioCtx.sampleRate
-    );
-
-    const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-  }
-
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  return audioCtx;
-}
-
-const now = () => {
-  const ctx = ac();
-  return ctx ? ctx.currentTime : 0;
-};
-
-function burst(t, dur, type, freq, q, gain, attack = 0.001) {
-  const ctx = ac();
-  if (!ctx) return;
-
-  const src = ctx.createBufferSource();
-  src.buffer = noiseBuffer;
-
-  const f = ctx.createBiquadFilter();
-  f.type = type;
-  f.frequency.value = freq;
-  f.Q.value = q;
-
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-  src.connect(f).connect(g).connect(bus);
-  src.start(t, Math.random() * 0.3);
-  src.stop(t + dur + 0.02);
-}
-
-function sweep(t, dur, f0, f1, gain, type = 'sine') {
-  const ctx = ac();
+function sound(freq = 180, duration = 0.12, volume = 0.12, type = 'square') {
+  const ctx = audio();
   if (!ctx) return;
 
   const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
   osc.type = type;
-  osc.frequency.setValueAtTime(f0, t);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+  osc.frequency.setValueAtTime(freq, ctx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(
+    Math.max(20, freq * 0.35),
+    ctx.currentTime + duration
+  );
 
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.002);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  gain.gain.setValueAtTime(volume, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(
+    0.001,
+    ctx.currentTime + duration
+  );
 
-  osc.connect(g).connect(bus);
-  osc.start(t);
-  osc.stop(t + dur + 0.02);
-}
+  osc.connect(gain);
+  gain.connect(masterGain);
 
-const click = (t, freq, gain) =>
-  burst(t, 0.025, 'bandpass', freq, 3, gain, 0.0005);
-
-function pistolSound() {
-  const t = now();
-  burst(t, 0.05, 'highpass', 2500, 0.7, 0.9, 0.0008);
-  burst(t, 0.12, 'bandpass', 900, 0.8, 0.6, 0.002);
-  sweep(t, 0.18, 160, 55, 0.7);
-  click(t + 0.07, 3500, 0.25);
-}
-
-function rifleSound() {
-  const t = now();
-  burst(t, 0.035, 'highpass', 3200, 0.6, 1, 0.0005);
-  burst(t, 0.1, 'bandpass', 1400, 1, 0.6);
-  sweep(t, 0.14, 230, 70, 0.6);
-  burst(t + 0.01, 0.4, 'lowpass', 500, 0.5, 0.18);
-}
-
-function shotgunSound() {
-  const t = now();
-  burst(t, 0.06, 'lowpass', 2000, 0.7, 1, 0.001);
-  sweep(t, 0.6, 95, 30, 1);
-  burst(t, 0.5, 'lowpass', 400, 0.6, 0.45, 0.005);
-  click(t + 0.42, 2800, 0.5);
-  burst(t + 0.45, 0.08, 'bandpass', 1200, 2, 0.3);
-}
-
-function emptySound() {
-  click(now(), 3000, 0.3);
-}
-
-function reloadStartSound() {
-  const t = now();
-  click(t, 1800, 0.35);
-  click(t + 0.45, 2200, 0.35);
-}
-
-function reloadEndSound() {
-  const t = now();
-  click(t, 2600, 0.4);
-  click(t + 0.09, 3200, 0.25);
-}
-
-function hitSound() {
-  sweep(now(), 0.12, 900, 600, 0.2, 'triangle');
-}
-
-function glassSound() {
-  const t = now();
-  burst(t, 0.5, 'highpass', 4000, 0.5, 0.35);
-  sweep(t, 0.15, 2400, 1800, 0.08, 'triangle');
-}
-
-function grenadeThrowSound() {
-  const t = now();
-  burst(t, 0.25, 'bandpass', 900, 1, 0.25);
-  sweep(t, 0.18, 500, 220, 0.15, 'triangle');
-}
-
-function grenadeBlastSound() {
-  const t = now();
-  burst(t, 1.2, 'lowpass', 400, 0.7, 1, 0.003);
-  sweep(t, 1, 70, 25, 1);
-  burst(t + 0.05, 0.6, 'highpass', 600, 0.5, 0.4);
-}
-
-function smgSound() {
-  const t = now();
-  burst(t, 0.03, 'highpass', 2800, 0.6, 0.7, 0.0005);
-  burst(t, 0.07, 'bandpass', 1200, 1, 0.4);
-  sweep(t, 0.1, 200, 90, 0.4);
-}
-
-function sniperSound() {
-  const t = now();
-  burst(t, 0.03, 'highpass', 3500, 0.6, 1.2, 0.0005);
-  sweep(t, 0.9, 120, 30, 1);
-  burst(t, 0.9, 'lowpass', 600, 0.5, 0.3);
-  click(t + 0.55, 2500, 0.35);
+  osc.start();
+  osc.stop(ctx.currentTime + duration);
 }
 
 const PRESETS = [
   {
-    name: 'PISTOLA', damage: 40, auto: false, fireRate: 0.3,
-    pellets: 1, spread: 0, range: 60, mag: 12, reload: 1,
-    recoil: 0.10, pull: 0.03, barrel: 0.45, body: 0x2f3338,
-    sound: pistolSound
+    name: 'PISTOLA',
+    damage: 40,
+    auto: false,
+    fireRate: 0.3,
+    pellets: 1,
+    spread: 0,
+    range: 60,
+    mag: 12,
+    reserve: 48,
+    reload: 1,
+    recoil: 0.10,
+    pull: 0.03,
+    barrel: 0.45,
+    body: 0x2f3338
   },
   {
-    name: 'RIFLE', damage: 25, auto: true, fireRate: 0.1,
-    pellets: 1, spread: 0.012, range: 100, mag: 30, reload: 1.8,
-    recoil: 0.05, pull: 0.02, barrel: 0.8, body: 0x3d4a2f,
-    sound: rifleSound
+    name: 'RIFLE',
+    damage: 25,
+    auto: true,
+    fireRate: 0.1,
+    pellets: 1,
+    spread: 0.012,
+    range: 100,
+    mag: 30,
+    reserve: 120,
+    reload: 1.8,
+    recoil: 0.05,
+    pull: 0.02,
+    barrel: 0.8,
+    body: 0x3d4a2f
   },
   {
-    name: 'ESPINGARDA', damage: 22, auto: false, fireRate: 0.75,
-    pellets: 6, spread: 0.08, range: 30, mag: 6, reload: 1.6,
-    recoil: 0.2, pull: 0.06, barrel: 0.65, body: 0x6b4a2e,
-    sound: shotgunSound
+    name: 'ESPINGARDA',
+    damage: 22,
+    auto: false,
+    fireRate: 0.75,
+    pellets: 6,
+    spread: 0.08,
+    range: 30,
+    mag: 6,
+    reserve: 36,
+    reload: 1.6,
+    recoil: 0.2,
+    pull: 0.06,
+    barrel: 0.65,
+    body: 0x6b4a2e
   },
   {
-    name: 'GRANADA', damage: 80, radius: 6, throwable: true,
-    auto: false, fireRate: 1, pellets: 1, spread: 0,
-    range: 20, mag: 3, reload: 3, recoil: 0, pull: 0,
-    barrel: 0.2, body: 0x4f5b3a, fuse: 1.4, speed: 16,
-    sound: grenadeThrowSound
+    name: 'GRANADA',
+    damage: 80,
+    radius: 6,
+    throwable: true,
+    auto: false,
+    fireRate: 1,
+    pellets: 1,
+    spread: 0,
+    range: 20,
+    mag: 3,
+    reserve: 9,
+    reload: 3,
+    recoil: 0,
+    pull: 0,
+    barrel: 0.2,
+    body: 0x4f5b3a,
+    fuse: 1.4,
+    speed: 16
   },
   {
-    name: 'SUBMETRALHADORA', damage: 16, auto: true,
-    fireRate: 0.07, pellets: 1, spread: 0.02,
-    range: 60, mag: 30, reload: 1.5, recoil: 0.04,
-    pull: 0.015, barrel: 0.5, body: 0x2a2f36,
-    sound: smgSound
+    name: 'SUBMETRALHADORA',
+    damage: 16,
+    auto: true,
+    fireRate: 0.07,
+    pellets: 1,
+    spread: 0.02,
+    range: 60,
+    mag: 30,
+    reserve: 120,
+    reload: 1.5,
+    recoil: 0.04,
+    pull: 0.015,
+    barrel: 0.5,
+    body: 0x2a2f36
   },
   {
-    name: 'SNIPER', damage: 100, auto: false,
-    fireRate: 1.4, pellets: 1, spread
+    name: 'SNIPER',
+    damage: 100,
+    auto: false,
+    fireRate: 1.4,
+    pellets: 1,
+    spread: 0.001,
+    range: 150,
+    mag: 5,
+    reserve: 25,
+    reload: 2.4,
+    recoil: 0.28,
+    pull: 0.08,
+    barrel: 1.1,
+    body: 0x333c43
+  }
+];
+
+export class Weapon {
+  constructor(THREE, camera, scene, targets, windows, enemies) {
+    this.THREE = THREE;
+    this.camera = camera;
+    this.scene = scene;
+    this.targets = targets || [];
+    this.windows = windows || [];
+    this.enemies = enemies;
+
+    this.raycaster = new THREE.Raycaster();
+    this.raycaster.far = 150;
+
+    this.index = 0;
+    this.preset = PRESETS[0];
+
+    this.state = PRESETS.map(p => ({
+      ammo: p.mag,
+      reserve: p.reserve,
+      reloadT: 0,
+      cooldown: 0
+    }));
+
+    this.ammo = this.preset.mag;
+    this.reloadT = 0;
+    this.cooldown = 0;
+    this.hits = 0;
+    this.onExplode = null;
+
+    this.projectiles = [];
+    this.effects = [];
+
+    this.recoil = 0;
+    this.triggerHeld = false;
+
+    this.weaponGroup = new THREE.Group();
+    this.createWeaponModel();
+    this.scene.add(this.weaponGroup);
+
+    this.ammoEl = document.querySelector('#ammo');
+    this.weaponEl = document.querySelector('#weapon');
+
+    this.slots = [...document.querySelectorAll('[data-slot]')];
+
+    this.slots.forEach(button => {
+      button.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        this.select(Number(button.dataset.slot));
+      });
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.repeat) return;
+
+      const n = Number(e.key);
+      if (n >= 1 && n <= 6) {
+        this.select(n - 1);
+      }
+
+      if (e.code === 'KeyR') this.startReload();
+    });
+
+    window.addEventListener('pointerup', () => {
+      this.triggerHeld = false;
+    });
+
+    this.updateHud();
+  }
+
+  createWeaponModel() {
+    const T = this.THREE;
+
+    const material = new T.MeshLambertMaterial({
+      color: this.preset.body
+    });
+
+    const geometry = new T.BoxGeometry(0.18, 0.16, 0.65);
+
+    this.weaponMesh = new T.Mesh(geometry, material);
+
+    this.weaponGroup.add(this.weaponMesh);
+
+    this.weaponGroup.position.set(0.32, -0.28, -0.65);
+  }
+
+  updateWeaponModel() {
+    const T = this.THREE;
+
+    this.weaponMesh.material.color.setHex(this.preset.body);
+
+    const scale = this.preset.barrel;
+
+    this.weaponMesh.scale.set(
+      1,
+      1,
+      0.65 + scale * 0.35
+    );
+
+    this.weaponGroup.visible = true;
+  }
+
+  select(index) {
+    if (!Number.isInteger(index)) return;
+    if (index < 0 || index >= PRESETS.length) return;
+    if (this.index === index) return;
+
+    this.index = index;
+    this.preset = PRESETS[index];
+
+    this.ammo = this.state[index].ammo;
+    this.reloadT = this.state[index].reloadT;
+    this.cooldown = this.state[index].cooldown;
+
+    this.updateWeaponModel();
+    this.updateHud();
+
+    sound(600, 0.045, 0.06, 'sine');
+  }
+
+  syncState() {
+    const s = this.state[this.index];
+
+    s.ammo = this.ammo;
+    s.reloadT = this.reloadT;
+    s.cooldown = this.cooldown;
+  }
+
+  updateHud() {
+    if (this.ammoEl) {
+      this.ammoEl.textContent = `${this.ammo}/${this.preset.mag}`;
+    }
+
+    if (this.weaponEl) {
+      this.weaponEl.textContent = this.preset.name;
+    }
+
+    this.slots.forEach((button, i) => {
+      button.classList.toggle('on', i === this.index);
+    });
+  }
+
+  startReload() {
+    if (this.reloadT > 0) return;
+    if (this.ammo >= this.preset.mag) return;
+
+    const s = this.state[this.index];
+
+    if (s.reserve <= 0) return;
+
+    this.reloadT = this.preset.reload;
+    this.syncState();
+
+    sound(220, 0.08, 0.08);
+  }
+
+  finishReload() {
+    const s = this.state[this.index];
+
+    const needed = this.preset.mag - this.ammo;
+    const amount = Math.min(needed, s.reserve);
+
+    this.ammo += amount;
+    s.reserve -= amount;
+
+    this.reloadT = 0;
+    this.syncState();
+    this.updateHud();
+
+    sound(480, 0.09, 0.08, 'sine');
+  }
+
+  fire() {
+    if (this.reloadT > 0) return false;
+    if (this.cooldown > 0) return false;
+
+    if (this.ammo <= 0) {
+      this.startReload();
+      sound(130, 0.05, 0.05);
+      return false;
+    }
+
+    this.ammo--;
+    this.cooldown = this.preset.fireRate;
+
+    this.syncState();
+    this.updateHud();
+
+    this.recoil = Math.min(1, this.recoil + this.preset.recoil);
+
+    if (this.preset.throwable) {
+      this.throwGrenade();
+    } else {
+      this.shootPellets();
+      sound(
+        this.index === 5 ? 110 : 180,
+        this.index === 2 ? 0.2 : 0.09,
+        0.12
+      );
+    }
+
+    return true;
+  }
+
+  shootPellets() {
+    const T = this.THREE;
+    const direction = new T.Vector3();
+
+    this.camera.getWorldDirection(direction);
+
+    for (let i = 0; i < this.preset.pellets; i++) {
+      const spread = this.preset.spread;
+
+      const dir = direction.clone();
+
+      dir.x += (Math.random() - 0.5) * spread;
+      dir.y += (Math.random() - 0.5) * spread;
+      dir.z += (Math.random() - 0.5) * spread;
+
+      dir.normalize();
+
+      this.raycaster.set(this.camera.position, dir);
+      this.raycaster.far = this.preset.range;
+
+      const objects = [];
+
+      for (const enemy of this.enemies?.list || []) {
+        if (!enemy.alive || enemy.dead) continue;
+
+        if (enemy.hitboxes?.length) {
+          objects.push(...enemy.hitboxes);
+        } else if (enemy.group) {
+          objects.push(enemy.group);
+        }
+      }
+
+      objects.push(...this.targets);
+
+      const hits = this.raycaster.intersectObjects(objects, true);
+
+      if (!hits.length) continue;
+
+      const hit = hits[0];
+      const object = hit.object;
+
+      const enemy = object.userData?.enemy;
+
+      if (enemy && this.enemies?.applyHit) {
+        const killed = this.enemies.applyHit(
+          object,
+          this.preset.damage
+        );
+
+        if (killed) {
+          // O contador oficial de eliminações pertence ao sistema de inimigos.
+        }
+
+        this.hits++;
+        continue;
+      }
+
+      const target = this.targets.find(t =>
+        t === object || t === object.parent
+      );
+
+      if (target && target.visible) {
+        target.visible = false;
+        this.hits++;
+        continue;
+      }
+
+      if (object.userData?.enemy) {
+        this.enemies?.applyHit?.(
+          object,
+          this.preset.damage
+        );
+        this.hits++;
+      }
+    }
+
+    this.breakWindows();
+  }
+
+  breakWindows() {
+    if (!this.windows.length) return;
+
+    const direction = new this.THREE.Vector3();
+    this.camera.getWorldDirection(direction);
+
+    this.raycaster.set(this.camera.position, direction);
+    this.raycaster.far = this.preset.range;
+
+    for (const window of this.windows) {
+      if (!window.mesh?.visible) continue;
+
+      const hits = this.raycaster.intersectObject(
+        window.mesh,
+        true
+      );
+
+      if (hits.length) {
+        window.break?.();
+      }
+    }
+  }
+
+  throwGrenade() {
+    const T = this.THREE;
+
+    const geometry = new T.SphereGeometry(0.13, 8, 6);
+    const material = new T.MeshLambertMaterial({
+      color: 0x4f5b3a
+    });
+
+    const mesh = new T.Mesh(geometry, material);
+
+    const direction = new T.Vector3();
+    this.camera.getWorldDirection(direction);
+
+    mesh.position.copy(this.camera.position);
+    mesh.position.addScaledVector(direction, 0.8);
+
+    this.scene.add(mesh);
+
+    this.projectiles.push({
+      mesh,
+      velocity: direction.multiplyScalar(this.preset.speed),
+      fuse: this.preset.fuse,
+      radius: this.preset.radius,
+      damage: this.preset.damage,
+      gravity: 12
+    });
+
+    sound(260, 0.12, 0.1);
+  }
+
+  explode(projectile) {
+    const position = projectile.mesh.position;
+
+    this.scene.remove(projectile.mesh);
+
+    projectile.mesh.geometry.dispose();
+    projectile.mesh.material.dispose();
+
+    this.createExplosionEffect(position);
+
+    this.onExplode?.(
+      position.x,
+      position.z,
+      projectile.radius,
+      projectile.damage
+    );
+
+    sound(65, 0.7, 0.2, 'sawtooth');
+  }
+
+  createExplosionEffect(position) {
+    const T = this.THREE;
+
+    const geometry = new T.SphereGeometry(1, 8, 8);
+
+    const material = new T.MeshBasicMaterial({
+      color: 0xffa43a,
+      transparent: true,
+      opacity: 0.65
+    });
+
+    const mesh = new T.Mesh(geometry, material);
+    mesh.position.copy(position);
+
+    this.scene.add(mesh);
+
+    this.effects.push({
+      mesh,
+      life: 0.35,
+      maxLife: 0.35
+    });
+  }
+
+  updateProjectiles(dt) {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+
+      p.fuse -= dt;
+      p.velocity.y -= p.gravity * dt;
+
+      p.mesh.position.addScaledVector(p.velocity, dt);
+
+      if (p.mesh.position.y < 0.15) {
+        p.mesh.position.y = 0.15;
+        p.velocity.y *= -0.35;
+        p.velocity.x *= 0.65;
+        p.velocity.z *= 0.65;
+      }
+
+      if (p.fuse <= 0) {
+        this.explode(p);
+        this.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  updateEffects(dt) {
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const effect = this.effects[i];
+
+      effect.life -= dt;
+
+      const progress = 1 - effect.life / effect.maxLife;
+
+      effect.mesh.scale.setScalar(1 + progress * 5);
+      effect.mesh.material.opacity = Math.max(
+        0,
+        0.65 * (1 - progress)
+      );
+
+      if (effect.life <= 0) {
+        this.scene.remove(effect.mesh);
+        effect.mesh.geometry.dispose();
+        effect.mesh.material.dispose();
+
+        this.effects.splice(i, 1);
+      }
+    }
+  }
+
+  update(dt) {
+    dt = Math.min(dt, 0.05);
+
+    this.cooldown = Math.max(0, this.cooldown - dt);
+
+    if (this.reloadT > 0) {
+      this.reloadT -= dt;
+
+      if (this.reloadT <= 0) {
+        this.finishReload();
+      }
+    }
+
+    this.recoil = Math.max(0, this.recoil - dt * 2.5);
+
+    this.updateProjectiles(dt);
+    this.updateEffects(dt);
+
+    this.weaponGroup.position.y =
+      -0.28 + this.recoil * 0.08;
+
+    this.syncState();
+  }
+}
