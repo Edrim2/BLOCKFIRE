@@ -1,16 +1,12 @@
 // Inimigos que atiram: ficam parados até ver o jogador, avançam ou recuam,
-// atiram e, quando a vida zera, ficam CAÍDOS por 30 segundos. Um companheiro vivo
-// pode chegar perto, levantar uma parede de gelo de cobertura e reviver o caído
-// (ele levanta no mesmo lugar com 40% da vida). Se ninguém chegar a tempo, ou se o
-// caído levar tiros demais, ele morre de vez. Depois de alguns segundos voltam ao
-// ponto onde nasceram. Têm hitboxes invisíveis de corpo e cabeça (cabeça dá dano dobrado).
-
-import { REVIVE, createTimerLabel, cancelRescue, chooseRescue, stepRescue } from './revive.js';
+// atiram e caem ao morrer. Depois de alguns segundos voltam ao ponto onde
+// nasceram. Têm hitboxes invisíveis de corpo e cabeça (cabeça dá dano dobrado).
 
 const MAX_HP = 100;
 const SHOOT_RANGE = 35;
 const REVIVE_DELAY = 8;
-const RESCUE_SPEED = 3.4;
+const DOWN_TIME = 30;      // segundos caído no squad antes de morrer de vez
+const RESCUE_RANGE = 60;
 const SPAWNS = [
   [-12, -34], [12, -34], [-10, 32], [14, 34], [-40, 0],
   [40, 0], [0, -50], [0, 50], [-46, 20], [46, -20]
@@ -28,11 +24,11 @@ export class Enemies {
     this.tracers = [];
     this.playerPos = { x: 0, y: 1.7, z: 8 };
     this.onPlayerDeath = null;
-    this.iceWalls = []; // paredes de gelo de inimigos, aliados e do reviver
-    this.allies = []; // aliados do squad: { x, z, hp, downed, dead }
-    this.playerUnit = null; // estado de caído do jogador (definido pelo squad)
-    this.arena = null; // limite de movimento { cx, cz, half }; null = cidade inteira
+    this.iceWalls = [];
+    this.allies = []; // aliados do squad: { x, z, hp }
     this.tuning = { hp: 1, aim: 1, cd: 1 }; // dificuldade dos inimigos
+    this.downMode = false; // squad: caem em vez de morrer e esperam socorro
+    this.objectiveFor = null; // modo CS: objetivo quando não estão em combate
 
     this.box = new THREE.BoxGeometry(1, 1, 1);
     this.mats = new Map();
@@ -118,17 +114,7 @@ export class Enemies {
       strafe: Math.random() < 0.5 ? 1 : -1,
       role: ['agressivo', 'cauteloso', 'flanqueador'][Math.floor(Math.random() * 3)],
       muzzle: null,
-      hitboxes: [],
-      // Caído / reviver
-      downed: false,
-      downT: 0,
-      downHp: 0,
-      fallT: 0,
-      reviver: null, // quem está socorrendo este inimigo
-      reviveProgress: 0,
-      rescue: null, // quem este inimigo está socorrendo
-      rescueCd: 0,
-      timer: null
+      hitboxes: []
     };
 
     // Quadris: as pernas giram nos quadris ao andar
@@ -183,29 +169,10 @@ export class Enemies {
     }
   }
 
-  // Remove todos os inimigos, contadores e paredes (usado ao começar uma rodada)
-  reset() {
-    for (const e of this.list) {
-      this.scene.remove(e.group);
-      if (e.timer) e.timer.dispose();
-      e.timer = null;
-    }
-    this.list.length = 0;
-    this.hitboxes.length = 0;
-
-    for (const w of this.iceWalls) {
-      this.scene.remove(w.mesh);
-      w.material.dispose();
-      const idx = this.colliders.indexOf(w.collider);
-      if (idx >= 0) this.colliders.splice(idx, 1);
-    }
-    this.iceWalls.length = 0;
-  }
-
-  // Volta o inimigo ao ponto de origem com a vida cheia (depois de morrer de vez)
+  // Volta o inimigo ao ponto de origem com a vida cheia
   revive(e) {
     e.alive = true;
-    e.downed = false;
+    e.dead = false;
     e.hp = MAX_HP * this.tuning.hp;
     e.x = e.homeX;
     e.z = e.homeZ;
@@ -214,13 +181,6 @@ export class Enemies {
     e.lostT = 0;
     e.deathT = 0;
     e.cooldown = 1;
-    e.fallT = 0;
-    e.reviver = null;
-    e.reviveProgress = 0;
-    e.rescue = null;
-    e.rescueCd = 0;
-    if (e.timer) e.timer.dispose();
-    e.timer = null;
     e.group.rotation.x = 0;
 
     for (const h of e.hitboxes) {
@@ -228,134 +188,17 @@ export class Enemies {
     }
   }
 
-  // ---------- Caído e reviver ----------
-
-  // Quantos inimigos estão de pé (vivos e não caídos), sem contar "except"
-  standingCount(except) {
-    let n = 0;
-    for (const o of this.list) {
-      if (o !== except && o.alive && !o.downed) n++;
-    }
-    return n;
-  }
-
-  // Vida zerada: cai se ainda houver companheiro de pé para socorrer; senão morre
-  downOrKill(e) {
-    if (!e.alive || e.downed) return;
-    if (this.standingCount(e) === 0) this.kill(e);
-    else this.downEnemy(e);
-  }
-
-  downEnemy(e) {
-    e.downed = true;
-    e.hp = 0;
-    e.downHp = REVIVE.downHp;
-    e.downT = REVIVE.downTime;
-    e.reviveProgress = 0;
-    e.state = 'down';
-    e.fallT = 0;
-    e.lastSeen = null;
-    e.lostT = 0;
-    cancelRescue(e); // se estava socorrendo alguém, desiste
-    if (!e.timer) e.timer = createTimerLabel(this.THREE, this.scene, '#ff9a8a');
-  }
-
-  // Levanta o caído no mesmo lugar, com 40% da vida
-  reviveDowned(e) {
-    if (!e.alive || !e.downed) return;
-    e.downed = false;
-    e.hp = MAX_HP * this.tuning.hp * REVIVE.hpFraction;
-    e.downT = 0;
-    e.reviver = null;
-    e.reviveProgress = 0;
-    e.state = 'combat';
-    e.lostT = 0;
-    e.lastSeen = { x: this.playerPos.x, z: this.playerPos.z };
-    e.cooldown = 1;
-    e.fallT = 0;
-    e.group.rotation.x = 0;
-    if (e.timer) e.timer.dispose();
-    e.timer = null;
-  }
-
-  updateDowned(e, dt) {
-    e.downT -= dt;
-    e.fallT = Math.min(1, e.fallT + dt * 3);
-
-    if (e.legL) {
-      e.legL.rotation.x = 0;
-      e.legR.rotation.x = 0;
-    }
-    e.group.position.set(e.x, 0, e.z);
-    e.group.rotation.y = e.yaw;
-    e.group.rotation.x = -e.fallT * (Math.PI / 2);
-    e.group.updateMatrixWorld(true);
-
-    if (e.timer) {
-      e.timer.setPosition(e.x, 1.4, e.z);
-      e.timer.draw(e.downT, e.reviveProgress);
-    }
-
-    if (e.downT <= 0) this.kill(e);
-  }
-
-  // Se não sobrou ninguém de pé, os caídos não têm quem os socorra: morrem juntos
-  checkWipe() {
-    if (this.list.some(e => e.alive && !e.downed)) return;
-    for (const e of this.list) {
-      if (e.alive && e.downed) this.kill(e);
-    }
-  }
-
-  rescueCtx() {
-    return {
-      THREE: this.THREE,
-      scene: this.scene,
-      colliders: this.colliders,
-      walls: this.iceWalls,
-      box: this.box
-    };
-  }
-
-  // Quem pode atacar os inimigos agora (para escolher de que lado fica a cobertura)
-  threatsList() {
-    const list = [];
-    const u = this.playerUnit;
-    if (!(u && (u.downed || u.dead))) {
-      list.push({ x: this.playerPos.x, z: this.playerPos.z });
-    }
-    for (const a of this.allies) {
-      if (!a.dead && !a.downed) list.push({ x: a.x, z: a.z });
-    }
-    return list;
-  }
-
-  // Posições de todo mundo, para a parede de gelo não nascer em cima de alguém
-  avoidList() {
-    const list = [{ x: this.playerPos.x, z: this.playerPos.z }];
-    for (const a of this.allies) {
-      if (!a.dead) list.push({ x: a.x, z: a.z });
-    }
-    for (const o of this.list) {
-      if (o.alive) list.push({ x: o.x, z: o.z });
-    }
-    return list;
-  }
-
   // Chamado pela arma quando o tiro acerta uma hitbox
   applyHit(obj, damage) {
     const e = obj.userData.enemy;
-    if (!e || !e.alive) return false;
-
-    const dmg = obj.userData.head ? damage * 2.5 : damage;
-
-    // Caído: o tiro tira da vida do caído e pode finalizá-lo
-    if (e.downed) {
-      e.downHp -= dmg;
-      if (e.downHp <= 0) this.kill(e);
+    if (!e || e.dead) return false;
+    if (e.down) {
+      this.finishDowned(e);
       return true;
     }
+    if (!e.alive) return false;
 
+    const dmg = obj.userData.head ? damage * 2.5 : damage;
     e.hp -= dmg;
 
     // Quem foi atingido passa a reagir e olha para o jogador
@@ -365,11 +208,8 @@ export class Enemies {
 
     // Levou tiro: fica em alerta para criar uma parede de gelo
     e.underFire = 2;
-    if (e.hp <= 0) {
-      this.downOrKill(e);
-      return true;
-    }
-    return false;
+    if (e.hp <= 0) this.kill(e);
+    return e.hp <= 0;
   }
 
   // Dano em área (granada): quem está mais perto do centro leva mais dano
@@ -378,57 +218,27 @@ export class Enemies {
       if (!e.alive) continue;
       const d = Math.hypot(e.x - x, e.z - z);
       if (d > radius) continue;
-      const dmg = damage * (1 - (d / radius) * 0.5);
-
-      if (e.downed) {
-        e.downHp -= dmg;
-        if (e.downHp <= 0) this.kill(e);
-        continue;
-      }
-
-      e.hp -= dmg;
+      e.hp -= damage * (1 - (d / radius) * 0.5);
       e.state = 'combat';
       e.lostT = 0;
       e.lastSeen = { x: this.playerPos.x, z: this.playerPos.z };
-      if (e.hp <= 0) this.downOrKill(e);
+      if (e.hp <= 0) this.kill(e);
     }
   }
 
-  // Alvo do inimigo: o mais perto entre o jogador e os aliados de pé, com linha de visão.
-  // Se ninguém estiver de pé, finaliza caídos que estiverem à vista.
+  // Alvo do inimigo: o mais perto entre o jogador e os aliados vivos, com linha de visão
   pickTarget(e, playerPos) {
-    const u = this.playerUnit;
-    const playerOut = !!(u && (u.downed || u.dead));
-    const pd = Math.hypot(playerPos.x - e.x, playerPos.z - e.z);
-
-    let best = playerOut
-      ? null
-      : { x: playerPos.x, y: playerPos.y, z: playerPos.z, ally: null, dist: pd };
-
+    let best = { x: playerPos.x, y: playerPos.y, z: playerPos.z, ally: null };
+    let bestD = Math.hypot(playerPos.x - e.x, playerPos.z - e.z);
     for (const a of this.allies) {
-      if (a.dead || a.downed) continue;
+      if (a.hp <= 0) continue;
       const d = Math.hypot(a.x - e.x, a.z - e.z);
-      if (d < SHOOT_RANGE && (!best || d < best.dist) && this.lineOfSight(e.x, e.z, a.x, a.z)) {
-        best = { x: a.x, y: 1.3, z: a.z, ally: a, dist: d };
+      if (d < SHOOT_RANGE && d < bestD && this.lineOfSight(e.x, e.z, a.x, a.z)) {
+        best = { x: a.x, y: 1.3, z: a.z, ally: a };
+        bestD = d;
       }
     }
-    if (best) return best;
-
-    // Ninguém de pé à vista: finaliza um caído
-    let low = null;
-    for (const a of this.allies) {
-      if (a.dead || !a.downed) continue;
-      const d = Math.hypot(a.x - e.x, a.z - e.z);
-      if (d < SHOOT_RANGE && (!low || d < low.dist) && this.lineOfSight(e.x, e.z, a.x, a.z)) {
-        low = { x: a.x, y: 0.4, z: a.z, ally: a, dist: d };
-      }
-    }
-    if (!low && u && u.downed && pd < SHOOT_RANGE && this.lineOfSight(e.x, e.z, playerPos.x, playerPos.z)) {
-      low = { x: playerPos.x, y: playerPos.y, z: playerPos.z, ally: null, dist: pd };
-    }
-    if (low) return low;
-
-    return { x: playerPos.x, y: playerPos.y, z: playerPos.z, ally: null, dist: pd, none: true };
+    return best;
   }
 
   // Parede de gelo do inimigo, entre ele e o jogador. Bloqueia tiros e passagem.
@@ -485,28 +295,100 @@ export class Enemies {
     }
   }
 
-  // Morte de vez: sai do jogo (e volta ao ponto de origem depois, fora do squad)
   kill(e) {
-    if (!e.alive) return;
-    const wasDowned = e.downed;
-
-    e.alive = false;
-    e.downed = false;
-    e.deathT = wasDowned ? 0.34 : 0; // já estava deitado: não refaz a queda
-
-    // Solta quem socorria e desiste de socorrer
-    cancelRescue(e);
-    if (e.reviver) {
-      cancelRescue(e.reviver);
-      e.reviver = null;
+    if (this.downMode) {
+      // Squad: cai e espera socorro por 30 segundos
+      e.alive = false;
+      e.down = true;
+      e.downT = DOWN_TIME;
+      e.deathT = 0;
+      e.rescueTarget = null;
+      e.coverDone = false;
+      return;
     }
-    e.reviveProgress = 0;
-    if (e.timer) e.timer.dispose();
-    e.timer = null;
-
+    e.alive = false;
+    e.deathT = 0;
     this.hitboxes = this.hitboxes.filter(h => h.userData.enemy !== e);
     this.state.kills++;
   }
+
+  // Caído que leva outro tiro morre de vez
+  finishDowned(e) {
+    e.down = false;
+    e.dead = true;
+    e.alive = false;
+    if (e.rescuer) e.rescuer.rescueTarget = null;
+    this.hitboxes = this.hitboxes.filter(h => h.userData.enemy !== e);
+    this.state.kills++;
+  }
+
+  // Socorrista: o inimigo vivo mais perto de cada caído (sem repetir socorristas)
+  updateRescue() {
+    for (const d of this.list) {
+      if (!d.down || d.dead) continue;
+      if (d.rescuer && d.rescuer.alive && !d.rescuer.dead && d.rescuer.rescueTarget === d) continue;
+      let best = null;
+      let bestD = RESCUE_RANGE;
+      for (const r of this.list) {
+        if (r === d || !r.alive || r.dead) continue;
+        if (r.rescueTarget && r.rescueTarget !== d) continue;
+        const dd = Math.hypot(r.x - d.x, r.z - d.z);
+        if (dd < bestD) {
+          bestD = dd;
+          best = r;
+        }
+      }
+      d.rescuer = best;
+      if (best) best.rescueTarget = d;
+    }
+  }
+
+  // Socorrista correndo até o caído, criando cobertura e reanimando. Retorna true se está socorrendo.
+  handleRescue(e, dt) {
+    const d = e.rescueTarget;
+    if (!d || !d.down || d.dead) {
+      e.rescueTarget = null;
+      e.reviveT = 0;
+      return false;
+    }
+    const dx = d.x - e.x;
+    const dz = d.z - e.z;
+    const dd = Math.hypot(dx, dz);
+    e.yaw = Math.atan2(-dx, -dz);
+
+    if (dd > 2.2) {
+      this.moveEnemy(e, (dx / dd) * 2.6 * dt, (dz / dd) * 2.6 * dt);
+    } else {
+      e.reviveT = (e.reviveT || 0) + dt;
+      if (!d.coverDone) {
+        d.coverDone = true;
+        this.placeEnemyIce(e, this.playerPos.x, this.playerPos.z);
+      }
+      if (e.reviveT >= 3) {
+        this.reviveFromDown(d);
+        e.rescueTarget = null;
+        e.reviveT = 0;
+      }
+    }
+
+    e.group.position.set(e.x, 0, e.z);
+    e.group.rotation.y = e.yaw;
+    e.group.updateMatrixWorld(true);
+    return true;
+  }
+
+  // Levanta um caído com 40% da vida
+  reviveFromDown(d) {
+    d.down = false;
+    d.alive = true;
+    d.hp = MAX_HP * this.tuning.hp * 0.4;
+    d.downT = 0;
+    d.rescuer = null;
+    d.coverDone = false;
+    d.deathT = 0;
+    d.group.rotation.x = 0;
+  }
+
 
   // Teste exato: o segmento cruza a caixa de colisão?
   segmentHitsBox(x0, z0, x1, z1, c) {
@@ -556,36 +438,16 @@ export class Enemies {
     );
     if (!blocked(e.x + dx, e.z)) e.x += dx;
     if (!blocked(e.x, e.z + dz)) e.z += dz;
-
-    // Limite do mapa: a cidade inteira, ou só a arena (modo squad fica longe da cidade)
-    const a = this.arena;
-    if (a) {
-      e.x = Math.max(a.cx - a.half, Math.min(a.cx + a.half, e.x));
-      e.z = Math.max(a.cz - a.half, Math.min(a.cz + a.half, e.z));
-    } else {
-      e.x = Math.max(-195, Math.min(195, e.x));
-      e.z = Math.max(-195, Math.min(195, e.z));
-    }
-  }
-
-  flash() {
-    this.flashEl.style.opacity = '1';
-    setTimeout(() => { this.flashEl.style.opacity = '0'; }, 120);
+    e.x = Math.max(-95, Math.min(95, e.x));
+    e.z = Math.max(-95, Math.min(95, e.z));
   }
 
   damagePlayer(amount) {
-    // Jogador caído: o tiro tira da vida do caído, não da vida normal
-    const u = this.playerUnit;
-    if (u && u.downed) {
-      u.downHp -= amount;
-      this.flash();
-      return;
-    }
-
     if (this.state.hp <= 0) return;
     this.state.hp = Math.max(0, this.state.hp - amount);
 
-    this.flash();
+    this.flashEl.style.opacity = '1';
+    setTimeout(() => { this.flashEl.style.opacity = '0'; }, 120);
 
     if (this.state.hp <= 0 && this.onPlayerDeath) this.onPlayerDeath();
   }
@@ -623,7 +485,7 @@ export class Enemies {
     const jitter = 0.8;
     const to = new this.THREE.Vector3(
       pos.x + (Math.random() - 0.5) * jitter,
-      (pos.y > 1 ? 1.3 : pos.y) + (Math.random() - 0.5) * jitter,
+      1.3 + (Math.random() - 0.5) * jitter,
       pos.z + (Math.random() - 0.5) * jitter
     );
     this.tracer(from, to);
@@ -637,12 +499,27 @@ export class Enemies {
   }
 
   updateEnemy(e, dt, playerPos) {
+    if (e.rescueTarget && this.handleRescue(e, dt)) return;
+    if (this.objectiveFor && e.state !== 'combat') {
+      const o = this.objectiveFor(e);
+      if (o) {
+        const dx = o.x - e.x;
+        const dz = o.z - e.z;
+        const dd = Math.hypot(dx, dz);
+        if (dd > 1.5) this.moveEnemy(e, (dx / dd) * 2.2 * dt, (dz / dd) * 2.2 * dt);
+        e.yaw = Math.atan2(-dx, -dz);
+        e.group.position.set(e.x, 0, e.z);
+        e.group.rotation.y = e.yaw;
+        e.group.updateMatrixWorld(true);
+        return;
+      }
+    }
     const tgt = this.pickTarget(e, playerPos);
     const pos = tgt;
     const dx = pos.x - e.x;
     const dz = pos.z - e.z;
     const dist = Math.hypot(dx, dz);
-    const sees = !tgt.none && dist < SHOOT_RANGE && this.lineOfSight(e.x, e.z, pos.x, pos.z);
+    const sees = dist < SHOOT_RANGE && this.lineOfSight(e.x, e.z, pos.x, pos.z);
 
     if (sees) {
       e.state = 'combat';
@@ -652,33 +529,6 @@ export class Enemies {
       e.lostT += dt;
       if (e.lostT > 3) e.state = 'idle';
     }
-
-    const hpFrac = e.hp / (MAX_HP * this.tuning.hp);
-
-    // Resgate: socorre um companheiro caído. A parede de gelo dá a cobertura.
-    e.rescueCd = Math.max(0, e.rescueCd - dt);
-    if (!e.rescue && e.rescueCd <= 0 && hpFrac >= 0.3) {
-      const c = chooseRescue(e, this.list, RESCUE_SPEED);
-      if (c) {
-        e.rescue = { target: c, phase: 'go', t: 0, goT: 0, walled: false, dirX: 0, dirZ: 0 };
-        c.reviver = e;
-      } else {
-        e.rescueCd = 0.5;
-      }
-    }
-
-    let rescuing = null;
-    if (e.rescue) {
-      rescuing = stepRescue(this.rescueCtx(), e, dt, {
-        speed: RESCUE_SPEED,
-        move: (mx, mz) => this.moveEnemy(e, mx, mz),
-        threats: this.threatsList(),
-        avoid: () => this.avoidList()
-      });
-      if (rescuing.state === 'done') this.reviveDowned(rescuing.target);
-    }
-    const channeling = !!rescuing && rescuing.state === 'channel';
-    const going = !!rescuing && rescuing.state === 'go';
 
     let moving = 0;
 
@@ -697,18 +547,10 @@ export class Enemies {
     }
 
     // Fuga: perto de morrer, o cauteloso e o agressivo se afastam
+    const hpFrac = e.hp / (MAX_HP * this.tuning.hp);
     const fleeing = hpFrac < 0.3 && e.state === 'combat' && e.role !== 'flanqueador';
 
-    if (going) {
-      // O movimento já foi feito pelo resgate: só vira o corpo para onde anda
-      e.yaw = Math.atan2(-rescuing.dx, -rescuing.dz);
-      moving = 1;
-    } else if (channeling) {
-      // Revivendo: fica parado de frente para a parede de gelo
-      if (Math.hypot(rescuing.dirX, rescuing.dirZ) > 0.001) {
-        e.yaw = Math.atan2(-rescuing.dirX, -rescuing.dirZ);
-      }
-    } else if (e.state === 'combat' && e.lastSeen) {
+    if (e.state === 'combat' && e.lastSeen) {
       const tx = e.lastSeen.x - e.x;
       const tz = e.lastSeen.z - e.z;
       const td = Math.hypot(tx, tz) || 1;
@@ -785,13 +627,12 @@ export class Enemies {
 
     e.group.position.set(e.x, 0, e.z);
     e.group.rotation.y = e.yaw;
-    e.group.rotation.x = 0;
     e.group.updateMatrixWorld(true);
 
     // Gelo: cria cobertura quando levou tiro, ou de longe às vezes
     e.iceCd = Math.max(0, (e.iceCd || 0) - dt);
     e.underFire = Math.max(0, (e.underFire || 0) - dt);
-    if (e.alive && !e.rescue && e.iceCd <= 0 && dist > 4 && !tgt.none) {
+    if (e.alive && e.iceCd <= 0 && dist > 4) {
       if (e.underFire > 0) {
         this.placeEnemyIce(e, pos.x, pos.z);
       } else if (sees && dist > 9 && Math.random() < dt * 0.4) {
@@ -800,7 +641,7 @@ export class Enemies {
     }
 
     e.cooldown -= dt;
-    if (sees && e.cooldown <= 0 && !channeling) {
+    if (sees && e.cooldown <= 0) {
       this.shoot(e, pos, dist, tgt);
       e.cooldown = (1.1 + Math.random() * 0.7) * this.tuning.cd;
     }
@@ -810,21 +651,28 @@ export class Enemies {
     this.playerPos = { x: pos.x, y: pos.y, z: pos.z };
 
     for (const e of this.list) {
+      if (e.dead) continue;
       if (!e.alive) {
-        // Cai e volta ao ponto de origem depois de REVIVE_DELAY segundos
-        e.deathT += dt;
+        e.deathT = (e.deathT || 0) + dt;
         e.group.rotation.x = -Math.min(1, e.deathT * 3) * (Math.PI / 2);
-        if (e.deathT >= REVIVE_DELAY && !this.noRevive) this.revive(e);
-        continue;
-      }
-      if (e.downed) {
-        this.updateDowned(e, dt);
+        if (e.down) {
+          e.downT -= dt;
+          if (e.downT <= 0) {
+            e.down = false;
+            e.dead = true;
+            if (e.rescuer) e.rescuer.rescueTarget = null;
+            this.hitboxes = this.hitboxes.filter(h => h.userData.enemy !== e);
+            this.state.kills++;
+          }
+        } else if (e.deathT >= REVIVE_DELAY && !this.noRevive) {
+          this.revive(e);
+        }
         continue;
       }
       this.updateEnemy(e, dt, pos);
     }
+    if (this.downMode) this.updateRescue();
 
-    this.checkWipe();
     this.updateEnemyIce(dt);
 
     // Rastros somem aos poucos
