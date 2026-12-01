@@ -133,6 +133,17 @@
       <button id="fire">ATIRAR</button>
     </div>
   </div>
+  <script>
+    // Mostra erros de carregamento na própria tela, para não passarem despercebidos
+    window.addEventListener('error', function (e) {
+      var m = document.getElementById('message');
+      if (m) { m.style.pointerEvents = 'auto'; m.textContent = 'ERRO: ' + (e.message || e.error); }
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      var m = document.getElementById('message');
+      if (m) { m.style.pointerEvents = 'auto'; m.textContent = 'ERRO: ' + (e.reason && e.reason.message ? e.reason.message : e.reason); }
+    });
+  </script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>
