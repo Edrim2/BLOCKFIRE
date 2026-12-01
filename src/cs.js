@@ -390,611 +390,420 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     return { x, z };
   };
 
-  
-let audioCtx = null;
-let masterGain = null;
-let masterVol = 0.8;
+  const placeEnemies = (enemies) => {
+    for (const e of enemies.list) scene.remove(e.group);
 
-export function setVolume(v) {
-  masterVol = Math.max(0, Math.min(1, Number(v) || 0));
-  if (masterGain) masterGain.gain.value = masterVol;
-}
+    enemies.list.length = 0;
+    enemies.hitboxes.length = 0;
+    enemies.noRevive = true;
+    enemies.downMode = false;
 
-function audio() {
-  try {
-    if (!audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
+    for (let i = 0; i < 5; i++) {
+      const spot = freeSpot(
+        OX + CT_SPAWN.x + (i - 2) * 3,
+        OZ + CT_SPAWN.z
+      );
 
-      audioCtx = new AC();
-      masterGain = audioCtx.createGain();
-      masterGain.gain.value = masterVol;
-      masterGain.connect(audioCtx.destination);
+      enemies.spawn(spot.x, spot.z);
+      enemies.list[enemies.list.length - 1].index = i;
     }
 
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx;
-  } catch {
-    return null;
-  }
-}
+    prevEnemyAlive = 5;
+  };
 
-function sound(freq = 180, duration = 0.12, volume = 0.12, type = 'square') {
-  const ctx = audio();
-  if (!ctx) return;
+  // Objetivo dos CTs: defender os sites ou ir até a bomba.
+  const ctGoal = (e) => {
+    if (planted) {
+      return {
+        x: OX + plantedSite.x,
+        z: OZ + plantedSite.z
+      };
+    }
 
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
+    const site = e.index % 2 === 0 ? SITES.A : SITES.B;
 
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(
-    Math.max(20, freq * 0.35),
-    ctx.currentTime + duration
-  );
+    return {
+      x: OX + site.x,
+      z: OZ + site.z
+    };
+  };
 
-  gain.gain.setValueAtTime(volume, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(
-    0.001,
-    ctx.currentTime + duration
-  );
+  // Objetivo dos aliados T.
+  const tGoal = (a) => {
+    if (planted) {
+      return {
+        x: OX + plantedSite.x,
+        z: OZ + plantedSite.z,
+        hold: false
+      };
+    }
 
-  osc.connect(gain);
-  gain.connect(masterGain);
+    const site = a.index < 2 ? SITES.A : SITES.B;
 
-  osc.start();
-  osc.stop(ctx.currentTime + duration);
-}
+    return {
+      x: OX + site.x,
+      z: OZ + site.z,
+      hold: false
+    };
+  };
 
-const PRESETS = [
-  {
-    name: 'PISTOLA',
-    damage: 40,
-    auto: false,
-    fireRate: 0.3,
-    pellets: 1,
-    spread: 0,
-    range: 60,
-    mag: 12,
-    reserve: 48,
-    reload: 1,
-    recoil: 0.10,
-    pull: 0.03,
-    barrel: 0.45,
-    body: 0x2f3338
-  },
-  {
-    name: 'RIFLE',
-    damage: 25,
-    auto: true,
-    fireRate: 0.1,
-    pellets: 1,
-    spread: 0.012,
-    range: 100,
-    mag: 30,
-    reserve: 120,
-    reload: 1.8,
-    recoil: 0.05,
-    pull: 0.02,
-    barrel: 0.8,
-    body: 0x3d4a2f
-  },
-  {
-    name: 'ESPINGARDA',
-    damage: 22,
-    auto: false,
-    fireRate: 0.75,
-    pellets: 6,
-    spread: 0.08,
-    range: 30,
-    mag: 6,
-    reserve: 36,
-    reload: 1.6,
-    recoil: 0.2,
-    pull: 0.06,
-    barrel: 0.65,
-    body: 0x6b4a2e
-  },
-  {
-    name: 'GRANADA',
-    damage: 80,
-    radius: 6,
-    throwable: true,
-    auto: false,
-    fireRate: 1,
-    pellets: 1,
-    spread: 0,
-    range: 20,
-    mag: 3,
-    reserve: 9,
-    reload: 3,
-    recoil: 0,
-    pull: 0,
-    barrel: 0.2,
-    body: 0x4f5b3a,
-    fuse: 1.4,
-    speed: 16
-  },
-  {
-    name: 'SUBMETRALHADORA',
-    damage: 16,
-    auto: true,
-    fireRate: 0.07,
-    pellets: 1,
-    spread: 0.02,
-    range: 60,
-    mag: 30,
-    reserve: 120,
-    reload: 1.5,
-    recoil: 0.04,
-    pull: 0.015,
-    barrel: 0.5,
-    body: 0x2a2f36
-  },
-  {
-    name: 'SNIPER',
-    damage: 100,
-    auto: false,
-    fireRate: 1.4,
-    pellets: 1,
-    spread: 0.001,
-    range: 150,
-    mag: 5,
-    reserve: 25,
-    reload: 2.4,
-    recoil: 0.28,
-    pull: 0.08,
-    barrel: 1.1,
-    body: 0x333c43
-  }
-];
+  const startRound = (enemies, player, weapon) => {
+    weaponRef = weapon;
 
-export class Weapon {
-  constructor(THREE, camera, scene, targets, windows, enemies) {
-    this.THREE = THREE;
-    this.camera = camera;
-    this.scene = scene;
-    this.targets = targets || [];
-    this.windows = windows || [];
-    this.enemies = enemies;
+    planted = false;
+    plantedSite = null;
+    plantProgress = 0;
+    defuseProgress = 0;
+    bomb.visible = false;
 
-    this.raycaster = new THREE.Raycaster();
-    this.raycaster.far = 150;
+    placeEnemies(enemies);
 
-    this.index = 0;
-    this.preset = PRESETS[0];
-
-    this.state = PRESETS.map(p => ({
-      ammo: p.mag,
-      reserve: p.reserve,
-      reloadT: 0,
-      cooldown: 0
-    }));
-
-    this.ammo = this.preset.mag;
-    this.reloadT = 0;
-    this.cooldown = 0;
-    this.hits = 0;
-    this.onExplode = null;
-
-    this.projectiles = [];
-    this.effects = [];
-
-    this.recoil = 0;
-    this.triggerHeld = false;
-
-    this.weaponGroup = new THREE.Group();
-    this.createWeaponModel();
-    this.scene.add(this.weaponGroup);
-
-    this.ammoEl = document.querySelector('#ammo');
-    this.weaponEl = document.querySelector('#weapon');
-
-    this.slots = [...document.querySelectorAll('[data-slot]')];
-
-    this.slots.forEach(button => {
-      button.addEventListener('pointerdown', e => {
-        e.preventDefault();
-        this.select(Number(button.dataset.slot));
-      });
-    });
-
-    window.addEventListener('keydown', e => {
-      if (e.repeat) return;
-
-      const n = Number(e.key);
-      if (n >= 1 && n <= 6) {
-        this.select(n - 1);
-      }
-
-      if (e.code === 'KeyR') this.startReload();
-    });
-
-    window.addEventListener('pointerup', () => {
-      this.triggerHeld = false;
-    });
-
-    this.updateHud();
-  }
-
-  createWeaponModel() {
-    const T = this.THREE;
-
-    const material = new T.MeshLambertMaterial({
-      color: this.preset.body
-    });
-
-    const geometry = new T.BoxGeometry(0.18, 0.16, 0.65);
-
-    this.weaponMesh = new T.Mesh(geometry, material);
-
-    this.weaponGroup.add(this.weaponMesh);
-
-    this.weaponGroup.position.set(0.32, -0.28, -0.65);
-  }
-
-  updateWeaponModel() {
-    const T = this.THREE;
-
-    this.weaponMesh.material.color.setHex(this.preset.body);
-
-    const scale = this.preset.barrel;
-
-    this.weaponMesh.scale.set(
+    allyPack.reset(
+      { x: OX + T_SPAWN.x, z: OZ + T_SPAWN.z },
+      100,
       1,
-      1,
-      0.65 + scale * 0.35
+      4
     );
 
-    this.weaponGroup.visible = true;
-  }
+    enemies.allies.length = 0;
+    enemies.allies.push(...allyPack.list);
 
-  select(index) {
-    if (!Number.isInteger(index)) return;
-    if (index < 0 || index >= PRESETS.length) return;
-    if (this.index === index) return;
+    camera.position.set(
+      OX + T_SPAWN.x,
+      1.7,
+      OZ + T_SPAWN.z
+    );
 
-    this.index = index;
-    this.preset = PRESETS[index];
+    player.feetY = 0;
+    player.velocity.set(0, 0, 0);
+    state.hp = 100;
 
-    this.ammo = this.state[index].ammo;
-    this.reloadT = this.state[index].reloadT;
-    this.cooldown = this.state[index].cooldown;
+    phase = 'buy';
+    phaseT = BUY_TIME;
 
-    this.updateWeaponModel();
-    this.updateHud();
+    showBuy(true);
+  };
 
-    sound(600, 0.045, 0.06, 'sine');
-  }
+  // Visual do modo CS.
+  const applyVisual = () => {
+    saved = {
+      fogColor: scene.fog.color.getHex(),
+      fogNear: scene.fog.near,
+      fogFar: scene.fog.far,
+      bg: scene.background
+        ? scene.background.getHex()
+        : 0x9bc4d5,
 
-  syncState() {
-    const s = this.state[this.index];
+      sunPos: sun.position.clone(),
+      castShadow: sun.castShadow,
+      shadowEnabled: renderer.shadowMap.enabled,
 
-    s.ammo = this.ammo;
-    s.reloadT = this.reloadT;
-    s.cooldown = this.cooldown;
-  }
+      meshFlags: meshes.map(m => ({
+        castShadow: m.castShadow,
+        receiveShadow: m.receiveShadow
+      }))
+    };
 
-  updateHud() {
-    if (this.ammoEl) {
-      this.ammoEl.textContent = `${this.ammo}/${this.preset.mag}`;
+    scene.fog.color.set(0xe3cfa3);
+    scene.fog.near = 55;
+    scene.fog.far = 165;
+    scene.background = new THREE.Color(0xcfe2e8);
+
+    renderer.shadowMap.enabled = true;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.bias = -0.0008;
+
+    const sc = sun.shadow.camera;
+
+    sc.left = -70;
+    sc.right = 70;
+    sc.top = 70;
+    sc.bottom = -70;
+    sc.near = 1;
+    sc.far = 220;
+    sc.updateProjectionMatrix();
+
+    sun.position.set(OX - 40, 70, OZ + 30);
+    sun.target.position.set(OX, 0, OZ);
+
+    if (!sun.target.parent) {
+      scene.add(sun.target);
     }
 
-    if (this.weaponEl) {
-      this.weaponEl.textContent = this.preset.name;
-    }
+    sun.target.updateMatrixWorld();
 
-    this.slots.forEach((button, i) => {
-      button.classList.toggle('on', i === this.index);
+    for (const m of meshes) {
+      m.castShadow = true;
+      m.receiveShadow = true;
+    }
+  };
+
+  // Restaura o visual anterior.
+  const exit = () => {
+    if (!saved) return;
+
+    scene.fog.color.setHex(saved.fogColor);
+    scene.fog.near = saved.fogNear;
+    scene.fog.far = saved.fogFar;
+    scene.background = new THREE.Color(saved.bg);
+
+    renderer.shadowMap.enabled = saved.shadowEnabled;
+    sun.castShadow = saved.castShadow;
+    sun.position.copy(saved.sunPos);
+
+    meshes.forEach((m, i) => {
+      const flags = saved.meshFlags?.[i];
+
+      m.castShadow = flags ? flags.castShadow : false;
+      m.receiveShadow = flags ? flags.receiveShadow : false;
     });
-  }
 
-  startReload() {
-    if (this.reloadT > 0) return;
-    if (this.ammo >= this.preset.mag) return;
+    saved = null;
+    active = false;
+  };
 
-    const s = this.state[this.index];
+  // Inicializa a partida.
+  const enter = (enemies, player, weapon) => {
+    if (!saved) applyVisual();
 
-    if (s.reserve <= 0) return;
+    money = START_MONEY;
+    wonT = 0;
+    wonCT = 0;
 
-    this.reloadT = this.preset.reload;
-    this.syncState();
+    matchOver = false;
+    active = true;
 
-    sound(220, 0.08, 0.08);
-  }
+    enemies.objectiveFor = ctGoal;
+    allyPack.objectiveFor = tGoal;
 
-  finishReload() {
-    const s = this.state[this.index];
+    startRound(enemies, player, weapon);
+  };
 
-    const needed = this.preset.mag - this.ammo;
-    const amount = Math.min(needed, s.reserve);
-
-    this.ammo += amount;
-    s.reserve -= amount;
-
-    this.reloadT = 0;
-    this.syncState();
-    this.updateHud();
-
-    sound(480, 0.09, 0.08, 'sine');
-  }
-
-  fire() {
-    if (this.reloadT > 0) return false;
-    if (this.cooldown > 0) return false;
-
-    if (this.ammo <= 0) {
-      this.startReload();
-      sound(130, 0.05, 0.05);
-      return false;
-    }
-
-    this.ammo--;
-    this.cooldown = this.preset.fireRate;
-
-    this.syncState();
-    this.updateHud();
-
-    this.recoil = Math.min(1, this.recoil + this.preset.recoil);
-
-    if (this.preset.throwable) {
-      this.throwGrenade();
+  // Finaliza uma rodada.
+  const endRound = (winner, enemies, player, weapon) => {
+    if (winner === 'T') {
+      wonT++;
+      money += WIN_REWARD;
     } else {
-      this.shootPellets();
-      sound(
-        this.index === 5 ? 110 : 180,
-        this.index === 2 ? 0.2 : 0.09,
-        0.12
-      );
+      wonCT++;
+      money += LOSS_REWARD;
     }
 
-    return true;
-  }
+    phase = 'post';
+    phaseT = POST_TIME;
 
-  shootPellets() {
-    const T = this.THREE;
-    const direction = new T.Vector3();
+    showBuy(false);
 
-    this.camera.getWorldDirection(direction);
+    if (wonT >= WIN) return 'match_T';
+    if (wonCT >= WIN) return 'match_CT';
 
-    for (let i = 0; i < this.preset.pellets; i++) {
-      const spread = this.preset.spread;
+    return winner === 'T' ? 'win_T' : 'win_CT';
+  };
 
-      const dir = direction.clone();
+  const ctAlive = (enemies) =>
+    enemies.list.filter(e => e.alive).length;
 
-      dir.x += (Math.random() - 0.5) * spread;
-      dir.y += (Math.random() - 0.5) * spread;
-      dir.z += (Math.random() - 0.5) * spread;
+  // Atualização da partida.
+  const update = (dt, player, enemies, weapon) => {
+    if (!active || matchOver) return 'idle';
 
-      dir.normalize();
+    weaponRef = weapon;
 
-      this.raycaster.set(this.camera.position, dir);
-      this.raycaster.far = this.preset.range;
+    const ct = ctAlive(enemies);
+    const t = tAlive();
 
-      const objects = [];
+    // Recompensa por eliminações.
+    if (ct < prevEnemyAlive) {
+      money += KILL_REWARD * (prevEnemyAlive - ct);
+    }
 
-      for (const enemy of this.enemies?.list || []) {
-        if (!enemy.alive || enemy.dead) continue;
+    prevEnemyAlive = ct;
 
-        if (enemy.hitboxes?.length) {
-          objects.push(...enemy.hitboxes);
-        } else if (enemy.group) {
-          objects.push(enemy.group);
+    // Fase de compra.
+    if (phase === 'buy') {
+      phaseT -= dt;
+
+      if (phaseT <= 0) {
+        phase = 'live';
+        phaseT = ROUND_TIME;
+        showBuy(false);
+
+        return 'live';
+      }
+
+      return 'buy';
+    }
+
+    // Intervalo entre rodadas.
+    if (phase === 'post') {
+      phaseT -= dt;
+
+      if (phaseT <= 0) {
+        startRound(enemies, player, weapon);
+        return 'buy';
+      }
+
+      return 'idle';
+    }
+
+    phaseT -= dt;
+
+    // Plantio da bomba.
+    if (!planted) {
+      let inside = null;
+
+      const units = [
+        {
+          x: camera.position.x,
+          z: camera.position.z,
+          ok: state.hp > 0
+        }
+      ].concat(
+        allyPack.list
+          .filter(a => a.hp > 0 && !a.dead)
+          .map(a => ({
+            x: a.x,
+            z: a.z,
+            ok: true
+          }))
+      );
+
+      for (const u of units) {
+        if (!u.ok) continue;
+
+        for (const key of ['A', 'B']) {
+          const s = SITES[key];
+
+          if (
+            Math.hypot(
+              u.x - (OX + s.x),
+              u.z - (OZ + s.z)
+            ) < SITE_R
+          ) {
+            inside = key;
+          }
         }
       }
 
-      objects.push(...this.targets);
+      const ctInside = inside && enemies.list.some(e =>
+        e.alive &&
+        Math.hypot(
+          e.x - (OX + SITES[inside].x),
+          e.z - (OZ + SITES[inside].z)
+        ) < SITE_R
+      );
 
-      const hits = this.raycaster.intersectObjects(objects, true);
+      if (inside && !ctInside) {
+        plantProgress += dt;
 
-      if (!hits.length) continue;
+        if (plantProgress >= PLANT_TIME) {
+          planted = true;
+          plantedSite = SITES[inside];
 
-      const hit = hits[0];
-      const object = hit.object;
+          bombT = BOMB_TIME;
 
-      const enemy = object.userData?.enemy;
+          bomb.position.set(
+            OX + plantedSite.x,
+            0.5,
+            OZ + plantedSite.z
+          );
 
-      if (enemy && this.enemies?.applyHit) {
-        const killed = this.enemies.applyHit(
-          object,
-          this.preset.damage
-        );
+          bomb.visible = true;
 
-        if (killed) {
-          // O contador oficial de eliminações pertence ao sistema de inimigos.
+          return 'planted';
         }
-
-        this.hits++;
-        continue;
+      } else {
+        plantProgress = 0;
       }
+    }
 
-      const target = this.targets.find(t =>
-        t === object || t === object.parent
+    // Desarme da bomba.
+    if (planted) {
+      bombT -= dt;
+
+      const near = enemies.list.some(e =>
+        e.alive &&
+        Math.hypot(
+          e.x - bomb.position.x,
+          e.z - bomb.position.z
+        ) < DEFUSE_R
       );
 
-      if (target && target.visible) {
-        target.visible = false;
-        this.hits++;
-        continue;
+      if (near) {
+        defuseProgress += dt;
+
+        if (defuseProgress >= DEFUSE_TIME) {
+          bomb.visible = false;
+
+          return endRound(
+            'CT',
+            enemies,
+            player,
+            weapon
+          );
+        }
+      } else {
+        defuseProgress = 0;
       }
 
-      if (object.userData?.enemy) {
-        this.enemies?.applyHit?.(
-          object,
-          this.preset.damage
+      if (bombT <= 0) {
+        bomb.visible = false;
+
+        return endRound(
+          'T',
+          enemies,
+          player,
+          weapon
         );
-        this.hits++;
       }
     }
 
-    this.breakWindows();
-  }
-
-  breakWindows() {
-    if (!this.windows.length) return;
-
-    const direction = new this.THREE.Vector3();
-    this.camera.getWorldDirection(direction);
-
-    this.raycaster.set(this.camera.position, direction);
-    this.raycaster.far = this.preset.range;
-
-    for (const window of this.windows) {
-      if (!window.mesh?.visible) continue;
-
-      const hits = this.raycaster.intersectObject(
-        window.mesh,
-        true
-      );
-
-      if (hits.length) {
-        window.break?.();
-      }
-    }
-  }
-
-  throwGrenade() {
-    const T = this.THREE;
-
-    const geometry = new T.SphereGeometry(0.13, 8, 6);
-    const material = new T.MeshLambertMaterial({
-      color: 0x4f5b3a
-    });
-
-    const mesh = new T.Mesh(geometry, material);
-
-    const direction = new T.Vector3();
-    this.camera.getWorldDirection(direction);
-
-    mesh.position.copy(this.camera.position);
-    mesh.position.addScaledVector(direction, 0.8);
-
-    this.scene.add(mesh);
-
-    this.projectiles.push({
-      mesh,
-      velocity: direction.multiplyScalar(this.preset.speed),
-      fuse: this.preset.fuse,
-      radius: this.preset.radius,
-      damage: this.preset.damage,
-      gravity: 12
-    });
-
-    sound(260, 0.12, 0.1);
-  }
-
-  explode(projectile) {
-    const position = projectile.mesh.position;
-
-    this.scene.remove(projectile.mesh);
-
-    projectile.mesh.geometry.dispose();
-    projectile.mesh.material.dispose();
-
-    this.createExplosionEffect(position);
-
-    this.onExplode?.(
-      position.x,
-      position.z,
-      projectile.radius,
-      projectile.damage
-    );
-
-    sound(65, 0.7, 0.2, 'sawtooth');
-  }
-
-  createExplosionEffect(position) {
-    const T = this.THREE;
-
-    const geometry = new T.SphereGeometry(1, 8, 8);
-
-    const material = new T.MeshBasicMaterial({
-      color: 0xffa43a,
-      transparent: true,
-      opacity: 0.65
-    });
-
-    const mesh = new T.Mesh(geometry, material);
-    mesh.position.copy(position);
-
-    this.scene.add(mesh);
-
-    this.effects.push({
-      mesh,
-      life: 0.35,
-      maxLife: 0.35
-    });
-  }
-
-  updateProjectiles(dt) {
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const p = this.projectiles[i];
-
-      p.fuse -= dt;
-      p.velocity.y -= p.gravity * dt;
-
-      p.mesh.position.addScaledVector(p.velocity, dt);
-
-      if (p.mesh.position.y < 0.15) {
-        p.mesh.position.y = 0.15;
-        p.velocity.y *= -0.35;
-        p.velocity.x *= 0.65;
-        p.velocity.z *= 0.65;
-      }
-
-      if (p.fuse <= 0) {
-        this.explode(p);
-        this.projectiles.splice(i, 1);
-      }
-    }
-  }
-
-  updateEffects(dt) {
-    for (let i = this.effects.length - 1; i >= 0; i--) {
-      const effect = this.effects[i];
-
-      effect.life -= dt;
-
-      const progress = 1 - effect.life / effect.maxLife;
-
-      effect.mesh.scale.setScalar(1 + progress * 5);
-      effect.mesh.material.opacity = Math.max(
-        0,
-        0.65 * (1 - progress)
-      );
-
-      if (effect.life <= 0) {
-        this.scene.remove(effect.mesh);
-        effect.mesh.geometry.dispose();
-        effect.mesh.material.dispose();
-
-        this.effects.splice(i, 1);
-      }
-    }
-  }
-
-  update(dt) {
-    dt = Math.min(dt, 0.05);
-
-    this.cooldown = Math.max(0, this.cooldown - dt);
-
-    if (this.reloadT > 0) {
-      this.reloadT -= dt;
-
-      if (this.reloadT <= 0) {
-        this.finishReload();
-      }
+    // Vitória por eliminação.
+    if (ct === 0 && !planted) {
+      return endRound('T', enemies, player, weapon);
     }
 
-    this.recoil = Math.max(0, this.recoil - dt * 2.5);
+    if (t === 0 && !planted) {
+      return endRound('CT', enemies, player, weapon);
+    }
 
-    this.updateProjectiles(dt);
-    this.updateEffects(dt);
+    if (ct === 0 && planted) {
+      return 'live';
+    }
 
-    this.weaponGroup.position.y =
-      -0.28 + this.recoil * 0.08;
+    // Tempo esgotado.
+    if (phaseT <= 0 && !planted) {
+      return endRound('CT', enemies, player, weapon);
+    }
 
-    this.syncState();
-  }
+    updateFx(dt);
+
+    return 'live';
+  };
+
+  const getScore = () => ({
+    T: wonT,
+    CT: wonCT
+  });
+
+  const getMoney = () => money;
+
+  const getPhase = () => ({
+    phase,
+    phaseT: Math.max(0, phaseT),
+    planted
+  });
+
+  return {
+    enter,
+    exit,
+    update,
+    getScore,
+    getMoney,
+    getPhase,
+    buy,
+    shop: SHOP,
+    allyPack
+  };
 }
-
