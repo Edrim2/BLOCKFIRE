@@ -920,3 +920,4 @@ export function createSquad(THREE, scene, world, state, camera) {
     isPlayerIncapacitated,
     spawn: PLAYER_SPAWN
   };
+}
