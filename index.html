@@ -76,6 +76,16 @@
       border: 2px solid #aee8ffaa; background: #1e4a5c99; color: #fff; font-weight: 800; font-size: 11px;
       pointer-events: auto;
     }
+    #dash {
+      position: absolute; right: 26px; bottom: 176px; width: 56px; height: 56px; border-radius: 50%;
+      border: 2px solid #ffffffaa; background: #2a3a4699; color: #fff; font-weight: 800; font-size: 11px;
+      pointer-events: auto;
+    }
+    #money {
+      position: absolute; top: 86px; left: 50%; transform: translateX(-50%); padding: 3px 10px;
+      border-radius: 4px; background: #0b1218cc; color: #b7ff8a; font-weight: 800; font-size: 14px;
+      pointer-events: none; display: none;
+    }
   </style>
 </head>
 <body>
@@ -89,6 +99,7 @@
       <div class="box" id="score">0</div>
     </div>
     <div id="board-label">ABATES</div>
+    <div id="money">$800</div>
 
     <div id="vitals">
       <div class="row"><span>VIDA</span><b id="health">100</b></div>
@@ -117,48 +128,11 @@
       <div id="stick-zone"><div id="stick"></div></div>
       <button id="reload">RECARREGAR</button>
       <button id="ice">GELO</button>
+      <button id="dash">DASH</button>
       <button id="jump">PULAR</button>
       <button id="fire">ATIRAR</button>
     </div>
   </div>
-
-<script>
-(function () {
-  function showBootError(message) {
-    let panel = document.getElementById('bf-boot-error');
-
-    if (!panel) {
-      panel = document.createElement('div');
-      panel.id = 'bf-boot-error';
-      panel.style.cssText =
-        'position:fixed;z-index:999999;inset:12px;' +
-        'background:#170b0b;color:white;border:2px solid #ff5555;' +
-        'border-radius:10px;padding:16px;font:14px/1.5 monospace;' +
-        'overflow:auto;white-space:pre-wrap;';
-      document.body.appendChild(panel);
-    }
-
-    panel.textContent =
-      'BLOCKFIRE: ERRO NA INICIALIZAÇÃO\n\n' + String(message);
-  }
-
-  window.addEventListener('error', function (event) {
-    showBootError(
-      (event.message || 'Erro desconhecido') +
-      '\n' + (event.filename || '') +
-      ':' + (event.lineno || '')
-    );
-  });
-
-  window.addEventListener('unhandledrejection', function (event) {
-    showBootError(
-      'Falha assíncrona: ' +
-      (event.reason?.stack || event.reason?.message || event.reason)
-    );
-  });
-})();
-</script>
-<script type="module" src="./src/main.js"></script>
-
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>
