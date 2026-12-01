@@ -86,8 +86,41 @@ export class Allies {
   separation(a) {
     let sx = 0;
     let sz = 0;
+
     for (const o of this.list) {
-      http://127.0.0.1:9931/v1
+      if (!o || o === a || o.down || o.dead || o.hp <= 0) continue;
+
+      const dx = a.x - o.x;
+      const dz = a.z - o.z;
+      const d = Math.hypot(dx, dz);
+
+      if (d > 0 && d < SEPARATION) {
+        sx += (dx / d) * (SEPARATION - d);
+        sz += (dz / d) * (SEPARATION - d);
+      }
+    }
+
+    return { x: sx, z: sz };
+  }
+
+  // Inimigo vivo mais perto do aliado (ou do caído), dentro do alcance maxD
+  nearestFoe(a, enemies, maxD) {
+    let foe = null;
+    let bestD = maxD;
+
+    for (const e of enemies?.list || []) {
+      if (!e || !e.alive || e.dead || e.hp <= 0) continue;
+
+      const d = Math.hypot(e.x - a.x, e.z - a.z);
+      if (d < bestD) {
+        bestD = d;
+        foe = e;
+      }
+    }
+
+    return { foe, dist: bestD };
+  }
+
   // Ponto de acompanhar o jogador, com ângulo e distância próprios
   followGoal(a, player) {
     const ang = [2.6, -2.6, 0][a.index % 3];
