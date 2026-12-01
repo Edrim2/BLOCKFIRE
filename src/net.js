@@ -1,45 +1,70 @@
-// Conexão online sem servidor do jogo: WebRTC com troca manual de código.
-// O host cria a sala e gera um código; o convidado cola o código e gera uma resposta;
-// o host cola a resposta. Depois disso os celulares se falam direto.
-// O servidor público STUN só ajuda a descobrir o endereço de cada aparelho.
+// Conexão online: fala com o servidor de sinalização (para achar o amigo pelo código)
+// e depois conecta os dois celulares direto por WebRTC. O jogo não passa pelo servidor.
 
-const RTC_CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+// Troque pelo endereço do seu servidor no Render (começa com wss:// e termina em .onrender.com)
+export const SERVER_URL = 'wss://SEU-SERVIDOR.onrender.com';
 
-function encode(desc) {
-  return btoa(JSON.stringify({ type: desc.type, sdp: desc.sdp }));
-}
+const RTC = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
-function decode(code) {
-  return JSON.parse(atob(code.trim()));
-}
-
-// Espera a coleta de endereços terminar (o código já sai com todos os endereços)
-function waitIce(pc) {
-  return new Promise((resolve) => {
-    if (pc.iceGatheringState === 'complete') return resolve();
-    const done = () => {
-      if (pc.iceGatheringState === 'complete') {
-        pc.removeEventListener('icegatheringstatechange', done);
-        resolve();
-      }
-    };
-    pc.addEventListener('icegatheringstatechange', done);
-    setTimeout(resolve, 6000);
-  });
-}
-
-export class Peer {
+export class Net {
   constructor() {
+    this.ws = null;
     this.pc = null;
     this.ch = null;
-    this.onMessage = () => {};
-    this.onState = () => {};
+    this.role = null;
+    this.onState = () => {};    // 'open' | 'closed'
+    this.onMessage = () => {};  // mensagens do jogo
+    this.onInfo = () => {};     // { code } | { error } | { joined } | { waiting }
+  }
+
+  // Abre a conexão com o servidor de sinalização
+  connect() {
+    return new Promise((resolve, reject) => {
+      if (this.ws && this.ws.readyState === 1) return resolve();
+      this.ws = new WebSocket(SERVER_URL);
+      this.ws.onopen = () => resolve();
+      this.ws.onerror = () => reject(new Error('Não consegui falar com o servidor. Confira o endereço e a internet.'));
+      this.ws.onmessage = (e) => {
+        try {
+          this.handleSignal(JSON.parse(e.data));
+        } catch (err) {
+          // Mensagem inválida é ignorada
+        }
+      };
+    });
+  }
+
+  sendServer(obj) {
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(obj));
+  }
+
+  async createRoom() {
+    await this.connect();
+    this.role = 'host';
+    this.sendServer({ type: 'create' });
+  }
+
+  async joinRoom(code) {
+    await this.connect();
+    this.role = 'guest';
+    this.sendServer({ type: 'join', code });
+  }
+
+  makePC() {
+    this.pc = new RTCPeerConnection(RTC);
+    this.pc.onicecandidate = (e) => {
+      if (e.candidate) this.sendServer({ type: 'signal', data: { ice: e.candidate } });
+    };
+    this.pc.onconnectionstatechange = () => {
+      const s = this.pc.connectionState;
+      if (s === 'connected') this.onState('open');
+      if (s === 'failed' || s === 'disconnected' || s === 'closed') this.onState('closed');
+    };
+    return this.pc;
   }
 
   bind(ch) {
     this.ch = ch;
-    ch.onopen = () => this.onState('open');
-    ch.onclose = () => this.onState('closed');
     ch.onmessage = (e) => {
       try {
         this.onMessage(JSON.parse(e.data));
@@ -49,36 +74,55 @@ export class Peer {
     };
   }
 
-  // Host: cria a sala e devolve o código de convite
-  async createRoom() {
-    this.pc = new RTCPeerConnection(RTC_CONFIG);
-    this.bind(this.pc.createDataChannel('blockfire', { ordered: false, maxRetransmits: 0 }));
-    const offer = await this.pc.createOffer();
-    await this.pc.setLocalDescription(offer);
-    await waitIce(this.pc);
-    return encode(this.pc.localDescription);
-  }
+  async handleSignal(msg) {
+    if (msg.type === 'created') return this.onInfo({ code: msg.code });
+    if (msg.type === 'error') return this.onInfo({ error: msg.message });
+    if (msg.type === 'joined') return this.onInfo({ waiting: true });
+    if (msg.type === 'peer-left') return this.onState('closed');
 
-  // Host: cola a resposta do convidado para conectar
-  async acceptAnswer(code) {
-    await this.pc.setRemoteDescription(decode(code));
-  }
+    // O host cria a oferta assim que o amigo entra na sala
+    if (msg.type === 'peer-joined') {
+      this.makePC();
+      this.bind(this.pc.createDataChannel('blockfire', { ordered: false, maxRetransmits: 0 }));
+      const offer = await this.pc.createOffer();
+      await this.pc.setLocalDescription(offer);
+      this.sendServer({ type: 'signal', data: { sdp: this.pc.localDescription } });
+      return;
+    }
 
-  // Convidado: cola o código do host e devolve a resposta
-  async joinRoom(code) {
-    this.pc = new RTCPeerConnection(RTC_CONFIG);
-    this.pc.ondatachannel = (e) => this.bind(e.channel);
-    await this.pc.setRemoteDescription(decode(code));
-    const answer = await this.pc.createAnswer();
-    await this.pc.setLocalDescription(answer);
-    await waitIce(this.pc);
-    return encode(this.pc.localDescription);
+    if (msg.type === 'signal') {
+      const d = msg.data;
+
+      // Convidado recebe a oferta e responde
+      if (d.sdp && d.sdp.type === 'offer') {
+        this.makePC();
+        this.pc.ondatachannel = (e) => this.bind(e.channel);
+        await this.pc.setRemoteDescription(d.sdp);
+        const answer = await this.pc.createAnswer();
+        await this.pc.setLocalDescription(answer);
+        this.sendServer({ type: 'signal', data: { sdp: this.pc.localDescription } });
+        return;
+      }
+
+      // Host recebe a resposta
+      if (d.sdp && d.sdp.type === 'answer' && this.pc) {
+        await this.pc.setRemoteDescription(d.sdp);
+        return;
+      }
+
+      // Candidatos de rede dos dois lados
+      if (d.ice && this.pc) {
+        try {
+          await this.pc.addIceCandidate(d.ice);
+        } catch (err) {
+          // Candidato que chegou antes da hora é ignorado
+        }
+      }
+    }
   }
 
   send(obj) {
-    if (this.ch && this.ch.readyState === 'open') {
-      this.ch.send(JSON.stringify(obj));
-    }
+    if (this.ch && this.ch.readyState === 'open') this.ch.send(JSON.stringify(obj));
   }
 
   get open() {
@@ -87,7 +131,9 @@ export class Peer {
 
   close() {
     if (this.pc) this.pc.close();
+    if (this.ws) this.ws.close();
     this.pc = null;
+    this.ws = null;
     this.ch = null;
   }
 }
