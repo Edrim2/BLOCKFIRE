@@ -149,6 +149,10 @@ export function createMenu({ onPlay, onSettings }) {
             <strong>SQUAD</strong>
             <small>Zona que encolhe, suprimentos e aliados. Mapa híbrido com parkour.</small>
           </button>
+          <button class="bf-tile bf-mode bf-cfg" data-mode="cs">
+            <strong>CS</strong>
+            <small>5 contra 5 com bomba. Compre armas, plante ou desarme nos sites A e B.</small>
+          </button>
           <button class="bf-tile bf-mode off" data-mode="online" disabled>
             <strong>MATA-MATA</strong>
             <small>Online · em breve</small>
