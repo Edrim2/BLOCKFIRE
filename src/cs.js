@@ -66,6 +66,8 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
   const items = [];
   const BOX = new THREE.BoxGeometry(1, 1, 1);
   const allyPack = new Allies(THREE, scene, colliders);
+  let groundMesh = null;
+  let saved = null;
 
   // Bloco sólido: altura define o topo, usado pelo parkour
   const solid = (x, z, sx, h, sz, color) => {
@@ -207,8 +209,6 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
   let matchOver = false;
   let active = false;
   let weaponRef = null;
-  let groundMesh = null;
-  let saved = null;
 
   const tAlive = (player) => (state.hp > 0 ? 1 : 0) + allyPack.list.filter(a => a.hp > 0 && !a.dead).length;
 
