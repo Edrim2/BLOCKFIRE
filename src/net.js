@@ -2,7 +2,7 @@
 // e depois conecta os dois celulares direto por WebRTC. O jogo não passa pelo servidor.
 
 // Troque pelo endereço do seu servidor no Render (começa com wss:// e termina em .onrender.com)
-export const SERVER_URL = 'wss://SEU-SERVIDOR.onrender.com';
+export const SERVER_URL = 'wss://blockfire-xutk.onrender.com';
 
 const RTC = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
