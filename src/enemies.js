@@ -162,6 +162,34 @@ export class Enemies {
     this.list.push(e);
   }
 
+  // Limpa tudo (inimigos, gelo e rastros) para (re)começar uma partida.
+  // Usado pelo modo Squad antes de reposicionar os inimigos.
+  reset() {
+    for (const e of this.list) {
+      this.scene.remove(e.group);
+    }
+
+    this.list.length = 0;
+    this.hitboxes.length = 0;
+
+    for (const w of this.iceWalls) {
+      this.scene.remove(w.mesh);
+      w.material.dispose();
+
+      const idx = this.colliders.indexOf(w.collider);
+      if (idx >= 0) this.colliders.splice(idx, 1);
+    }
+
+    this.iceWalls.length = 0;
+
+    for (const t of this.tracers) {
+      this.scene.remove(t.group);
+    }
+
+    this.tracers.length = 0;
+    this.allies.length = 0;
+  }
+
   // Recebe a lista de pontos de nascimento vinda do mapa
   spawnAll(points = SPAWNS) {
     for (const [x, z] of points) {
