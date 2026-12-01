@@ -426,4 +426,4 @@ setInterval(() => saveProgress(), 20000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveProgress();
 });
-}
+
