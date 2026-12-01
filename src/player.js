@@ -1,4 +1,3 @@
-
 export class Player {
   constructor(THREE, camera) {
     this.THREE = THREE;
@@ -14,128 +13,475 @@ export class Player {
     this.velocity = new THREE.Vector3();
     this.direction = new THREE.Vector3();
     this.right = new THREE.Vector3();
+    this.movement = new THREE.Vector3();
+    this.up = new THREE.Vector3(0, 1, 0);
 
     this.inputX = 0;
     this.inputZ = 0;
 
     this.speed = 8;
+    this.groundAcceleration = 35;
+    this.airAcceleration = 6;
+    this.airWishSpeedCap = 2.5;
+
+    this.groundFriction = 6;
+    this.stopSpeed = 2;
+
     this.jumpForce = 7;
     this.gravity = 20;
 
     this.onGround = true;
+
+    this.jumpHeld = false;
+    this.jumpBuffer = 0;
+    this.jumpBufferDuration = 0.12;
+
+    this.isSliding = false;
+
+    this.slideSpeed = 18;
+    this.slideDuration = 0.85;
+
+    this.slideElapsed = 0;
+    this.slideInitialSpeed = 0;
+
+    this.slideDirection = new THREE.Vector3();
   }
 
   jump() {
-    if (!this.onGround) return;
+    this.jumpBuffer = this.jumpBufferDuration;
+  }
 
-    this.velocity.y = this.jumpForce;
-    this.onGround = false;
+  setJumpHeld(held) {
+    this.jumpHeld = held;
+  }
+
+  slide() {
+    if (!this.onGround || this.isSliding) return;
+
+    const horizontalSpeed = Math.sqrt(
+      this.velocity.x * this.velocity.x +
+      this.velocity.z * this.velocity.z
+    );
+
+    if (horizontalSpeed > 0.5) {
+      this.slideDirection.set(
+        this.velocity.x,
+        0,
+        this.velocity.z
+      ).normalize();
+    } else {
+      this.camera.getWorldDirection(this.direction);
+      this.direction.y = 0;
+
+      if (this.direction.lengthSq() < 0.0001) {
+        this.direction.set(0, 0, -1);
+      }
+
+      this.slideDirection.copy(this.direction).normalize();
+    }
+
+    this.slideInitialSpeed = Math.max(
+      this.slideSpeed,
+      horizontalSpeed
+    );
+
+    this.slideElapsed = 0;
+    this.isSliding = true;
+
+    this.velocity.x =
+      this.slideDirection.x * this.slideInitialSpeed;
+
+    this.velocity.z =
+      this.slideDirection.z * this.slideInitialSpeed;
   }
 
   dash() {
-    if (!this.onGround) return;
+    this.slide();
+  }
 
-    this.camera.getWorldDirection(this.direction);
-    this.direction.y = 0;
-    this.direction.normalize();
+  accelerate(wishDirection, wishSpeed, acceleration, dt, air = false) {
+    if (wishSpeed <= 0) return;
 
-    this.camera.position.addScaledVector(
-      this.direction,
-      3
+    const currentSpeed =
+      this.velocity.x * wishDirection.x +
+      this.velocity.z * wishDirection.z;
+
+    const targetSpeed = air
+      ? Math.min(wishSpeed, this.airWishSpeedCap)
+      : wishSpeed;
+
+    const addSpeed = targetSpeed - currentSpeed;
+
+    if (addSpeed <= 0) return;
+
+    let accelerationSpeed =
+      acceleration * wishSpeed * dt;
+
+    accelerationSpeed = Math.min(
+      accelerationSpeed,
+      addSpeed
+    );
+
+    this.velocity.x += wishDirection.x * accelerationSpeed;
+    this.velocity.z += wishDirection.z * accelerationSpeed;
+  }
+
+  applyFriction(dt) {
+    const speed = Math.sqrt(
+      this.velocity.x * this.velocity.x +
+      this.velocity.z * this.velocity.z
+    );
+
+    if (speed < 0.001) {
+      this.velocity.x = 0;
+      this.velocity.z = 0;
+      return;
+    }
+
+    const control = Math.max(speed, this.stopSpeed);
+    const drop = control * this.groundFriction * dt;
+
+    const newSpeed = Math.max(speed - drop, 0);
+    const scale = newSpeed / speed;
+
+    this.velocity.x *= scale;
+    this.velocity.z *= scale;
+  }
+
+  circleIntersectsBox(x, z, collider) {
+    const closestX = Math.max(
+      collider.minX,
+      Math.min(x, collider.maxX)
+    );
+
+    const closestZ = Math.max(
+      collider.minZ,
+      Math.min(z, collider.maxZ)
+    );
+
+    const dx = x - closestX;
+    const dz = z - closestZ;
+
+    return (
+      dx * dx + dz * dz <
+      this.radius * this.radius
     );
   }
 
-  update(dt, colliders = []) {
-    const THREE = this.THREE;
-
-    this.camera.getWorldDirection(this.direction);
-    this.direction.y = 0;
-    this.direction.normalize();
-
-    this.right.crossVectors(
-      this.direction,
-      new THREE.Vector3(0, 1, 0)
-    ).normalize();
-
-    const movement = new THREE.Vector3();
-
-    movement.addScaledVector(this.direction, -this.inputZ);
-    movement.addScaledVector(this.right, this.inputX);
-
-    if (movement.lengthSq() > 1) {
-      movement.normalize();
-    }
-
-    const dx = movement.x * this.speed * dt;
-    const dz = movement.z * this.speed * dt;
-
-    const oldX = this.camera.position.x;
-    const oldZ = this.camera.position.z;
-
-    const canOccupy = (x, z) => {
-      for (const c of colliders) {
-        const inside =
-          x + this.radius > c.minX &&
-          x - this.radius < c.maxX &&
-          z + this.radius > c.minZ &&
-          z - this.radius < c.maxZ;
-
-        if (!inside) continue;
-
-        const top = c.top;
-
-        // Obstáculos comuns bloqueiam a passagem.
-        if (top === undefined) return false;
-
-        // Degraus podem ser subidos gradualmente.
-        if (top > this.feetY + this.stepHeight) {
-          return false;
-        }
+  canOccupy(x, z, colliders) {
+    for (const c of colliders) {
+      if (!this.circleIntersectsBox(x, z, c)) {
+        continue;
       }
 
-      return true;
+      if (!Number.isFinite(c.top)) {
+        return false;
+      }
+
+      const allowedStep =
+        this.onGround && this.velocity.y <= 0
+          ? this.stepHeight
+          : 0.02;
+
+      if (c.top > this.feetY + allowedStep) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  moveHorizontal(dx, dz, colliders) {
+    const startX = this.camera.position.x;
+    const startZ = this.camera.position.z;
+
+    const maxStep = Math.max(this.radius * 0.25, 0.05);
+
+    const distance = Math.max(
+      Math.abs(dx),
+      Math.abs(dz)
+    );
+
+    const steps = Math.max(
+      1,
+      Math.ceil(distance / maxStep)
+    );
+
+    const stepX = dx / steps;
+    const stepZ = dz / steps;
+
+    let blockedX = false;
+    let blockedZ = false;
+
+    for (let i = 0; i < steps; i++) {
+      const currentX = this.camera.position.x;
+      const currentZ = this.camera.position.z;
+
+      const nextX = currentX + stepX;
+
+      if (this.canOccupy(nextX, currentZ, colliders)) {
+        this.camera.position.x = nextX;
+      } else {
+        blockedX = true;
+      }
+
+      const nextZ = this.camera.position.z + stepZ;
+
+      if (
+        this.canOccupy(
+          this.camera.position.x,
+          nextZ,
+          colliders
+        )
+      ) {
+        this.camera.position.z = nextZ;
+      } else {
+        blockedZ = true;
+      }
+    }
+
+    return {
+      blockedX,
+      blockedZ,
+      movedX: this.camera.position.x - startX,
+      movedZ: this.camera.position.z - startZ
     };
+  }
 
-    let nextX = oldX + dx;
-    let nextZ = oldZ + dz;
-
-    if (canOccupy(nextX, oldZ)) {
-      this.camera.position.x = nextX;
-    }
-
-    if (canOccupy(this.camera.position.x, nextZ)) {
-      this.camera.position.z = nextZ;
-    }
-
-    // Detecta o degrau mais alto sob o jogador.
+  findGroundY(maxHeight, colliders) {
     let groundY = 0;
 
     for (const c of colliders) {
-      if (c.top === undefined) continue;
+      if (!Number.isFinite(c.top)) continue;
+      if (c.top > maxHeight) continue;
 
-      const inside =
-        this.camera.position.x + this.radius > c.minX &&
-        this.camera.position.x - this.radius < c.maxX &&
-        this.camera.position.z + this.radius > c.minZ &&
-        this.camera.position.z - this.radius < c.maxZ;
-
-      if (inside && c.top <= this.feetY + this.stepHeight) {
+      if (
+        this.circleIntersectsBox(
+          this.camera.position.x,
+          this.camera.position.z,
+          c
+        )
+      ) {
         groundY = Math.max(groundY, c.top);
       }
     }
 
-    // Gravidade e pulo.
-    this.velocity.y -= this.gravity * dt;
-    this.feetY += this.velocity.y * dt;
+    return groundY;
+  }
 
-    if (this.feetY <= groundY) {
-      this.feetY = groundY;
-      this.velocity.y = 0;
-      this.onGround = true;
-    } else {
-      this.onGround = false;
+  findLandingY(previousY, nextY, colliders) {
+    let groundY = null;
+
+    if (previousY >= 0 && nextY <= 0) {
+      groundY = 0;
     }
 
-    this.camera.position.y = this.feetY + this.height;
+    for (const c of colliders) {
+      if (!Number.isFinite(c.top)) continue;
+
+      if (
+        !this.circleIntersectsBox(
+          this.camera.position.x,
+          this.camera.position.z,
+          c
+        )
+      ) {
+        continue;
+      }
+
+      if (
+        previousY >= c.top &&
+        nextY <= c.top
+      ) {
+        if (groundY === null || c.top > groundY) {
+          groundY = c.top;
+        }
+      }
+    }
+
+    return groundY;
+  }
+
+  update(dt, colliders = []) {
+    dt = Math.min(Math.max(dt, 0), 0.05);
+
+    if (dt <= 0) return;
+
+    this.jumpBuffer = Math.max(
+      0,
+      this.jumpBuffer - dt
+    );
+
+    if (
+      this.onGround &&
+      (this.jumpHeld || this.jumpBuffer > 0)
+    ) {
+      this.velocity.y = this.jumpForce;
+      this.onGround = false;
+
+      this.jumpBuffer = 0;
+      this.isSliding = false;
+    }
+
+    this.camera.getWorldDirection(this.direction);
+    this.direction.y = 0;
+
+    if (this.direction.lengthSq() < 0.0001) {
+      this.direction.set(0, 0, -1);
+    }
+
+    this.direction.normalize();
+
+    this.right.crossVectors(
+      this.direction,
+      this.up
+    ).normalize();
+
+    if (this.isSliding) {
+      const previousElapsed = this.slideElapsed;
+
+      this.slideElapsed = Math.min(
+        this.slideElapsed + dt,
+        this.slideDuration
+      );
+
+      const startSpeed =
+        this.slideInitialSpeed *
+        (1 - previousElapsed / this.slideDuration);
+
+      const endSpeed =
+        this.slideInitialSpeed *
+        (1 - this.slideElapsed / this.slideDuration);
+
+      const averageSpeed = (startSpeed + endSpeed) * 0.5;
+
+      const slideDistance = averageSpeed * dt;
+
+      const result = this.moveHorizontal(
+        this.slideDirection.x * slideDistance,
+        this.slideDirection.z * slideDistance,
+        colliders
+      );
+
+      this.velocity.x =
+        this.slideDirection.x * endSpeed;
+
+      this.velocity.z =
+        this.slideDirection.z * endSpeed;
+
+      if (result.blockedX || result.blockedZ) {
+        this.slideElapsed = this.slideDuration;
+      }
+
+      if (this.slideElapsed >= this.slideDuration) {
+        this.isSliding = false;
+
+        this.velocity.x = 0;
+        this.velocity.z = 0;
+      }
+    }
+
+    else {
+      if (this.onGround) {
+        this.applyFriction(dt);
+      }
+
+      this.movement.set(0, 0, 0);
+
+      this.movement.addScaledVector(
+        this.direction,
+        -this.inputZ
+      );
+
+      this.movement.addScaledVector(
+        this.right,
+        this.inputX
+      );
+
+      let wishSpeed = this.speed;
+
+      const inputMagnitude = this.movement.length();
+
+      if (inputMagnitude > 0.0001) {
+        wishSpeed *= Math.min(inputMagnitude, 1);
+
+        this.movement.normalize();
+
+        if (this.onGround) {
+          this.accelerate(
+            this.movement,
+            wishSpeed,
+            this.groundAcceleration,
+            dt
+          );
+        } else {
+          this.accelerate(
+            this.movement,
+            wishSpeed,
+            this.airAcceleration,
+            dt,
+            true
+          );
+        }
+      }
+
+      const result = this.moveHorizontal(
+        this.velocity.x * dt,
+        this.velocity.z * dt,
+        colliders
+      );
+
+      if (result.blockedX) {
+        this.velocity.x = 0;
+      }
+
+      if (result.blockedZ) {
+        this.velocity.z = 0;
+      }
+    }
+
+    if (this.onGround) {
+      const groundY = this.findGroundY(
+        this.feetY + this.stepHeight,
+        colliders
+      );
+
+      if (this.feetY - groundY <= this.stepHeight) {
+        this.feetY = groundY;
+        this.velocity.y = 0;
+      } else {
+        this.onGround = false;
+      }
+    }
+
+    if (!this.onGround) {
+      const previousY = this.feetY;
+
+      this.velocity.y -= this.gravity * dt;
+
+      const nextY =
+        previousY + this.velocity.y * dt;
+
+      if (this.velocity.y <= 0) {
+        const landingY = this.findLandingY(
+          previousY,
+          nextY,
+          colliders
+        );
+
+        if (landingY !== null) {
+          this.feetY = landingY;
+          this.velocity.y = 0;
+          this.onGround = true;
+        } else {
+          this.feetY = nextY;
+        }
+      } else {
+        this.feetY = nextY;
+      }
+    }
+
+    this.camera.position.y =
+      this.feetY + this.height;
   }
 }
