@@ -48,7 +48,7 @@ const KILL_REWARD = 300;
 const WIN_REWARD = 3000;
 const LOSS_REWARD = 1900;
 
-const SITES = { A: { x: 0, z: -40 }, B: { x: 0, z: 40 } };
+const SITES = { A: { x: -22, z: -36 }, B: { x: 22, z: 36 } };
 const T_SPAWN = { x: 0, z: -54 };
 const CT_SPAWN = { x: 0, z: 54 };
 
@@ -82,63 +82,52 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
   };
   const deco = (x, y, z, sx, sy, sz, color) => items.push({ x: OX + x, y, z: OZ + z, sx, sy, sz, color });
 
-  // ---------- Mapa: Deserto (vila de paredes brancas, praça com contêineres, arcos e rampa) ----------
-  const SAND = 0xd9c39a;
-  const WALL = 0xf2efe6;
-  const WALL2 = 0xe0d8c6;
-  const SANDBOX = 0xc9b07f;
-  const CONTAINER = 0x4fa3c9;
-  const ASPHALT = 0x6e6e6a;
+  // ---------- Mapa: layout tático de bomba (A e B, mid com portas, corredores longos) ----------
+  const FLOOR = 0xcfc6b4;
+  const WALL = 0xe9e3d4;
+  const WALL_DARK = 0xb9b09c;
+  const CRATE = 0xa38a5c;
+  const ACCENT_A = 0xff7a1c;
+  const ACCENT_B = 0x3a7bd5;
 
-  const groundTex = noiseTexture(THREE, 256, 28, 1);
-  groundTex.repeat.set(20, 32);
-  groundMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(80, 130),
-    new THREE.MeshLambertMaterial({ map: groundTex, color: SAND })
-  );
-  groundMesh.rotation.x = -Math.PI / 2;
-  groundMesh.position.set(OX, 0, OZ);
-  scene.add(groundMesh);
-  deco(0, 0.02, 0, 10, 0.04, 130, ASPHALT);    // rua central
-  deco(-20, 0.02, 0, 6, 0.04, 130, ASPHALT);   // rua lateral
-  deco(SITES.A.x, 0.03, SITES.A.z, SITE_R * 2, 0.06, SITE_R * 2, 0xff7a1c); // pátio A
-  deco(SITES.B.x, 0.03, SITES.B.z, SITE_R * 2, 0.06, SITE_R * 2, 0x3a7bd5); // pátio B
+  // Chão e faixas de piso
+  deco(0, -0.1, 0, 80, 0.2, 130, FLOOR);
+  deco(SITES.A.x, 0.03, SITES.A.z, 12, 0.06, 12, ACCENT_A);
+  deco(SITES.B.x, 0.03, SITES.B.z, 12, 0.06, 12, ACCENT_B);
 
-  // Perímetro de muros brancos
-  solid(-36, 0, 2, 4.5, 120, WALL);
-  solid(36, 0, 2, 4.5, 120, WALL);
-  solid(0, -62, 72, 4.5, 2, WALL);
-  solid(0, 62, 72, 4.5, 2, WALL);
+  // Perímetro
+  solid(-40, 0, 2, 4.5, 124, WALL);
+  solid(40, 0, 2, 4.5, 124, WALL);
+  solid(0, -62, 80, 4.5, 2, WALL);
+  solid(0, 62, 80, 4.5, 2, WALL);
 
-  // Pátio A (norte da vila): plataforma elevada com contêineres
-  solid(0, -40, 20, 1.2, 14, SAND);
-  solid(-6, -42, 4, 2.4, 4, CONTAINER);
-  solid(4, -44, 3, 2.4, 3, CONTAINER);
-  solid(0, -36, 5, 1.2, 2, WALL2);
-  solid(-14, -40, 2, 3.2, 14, WALL);
+  // Mid: muro central com porta (gap entre x -4 e 4)
+  solid(-22, 0, 36, 3.2, 2, WALL_DARK);
+  solid(18, 0, 28, 3.2, 2, WALL_DARK);
+  // Corredor longo leste (ligação T ao B) e corredor curto oeste (ligação T ao A)
+  solid(12, -26, 2, 3.2, 40, WALL);
+  solid(-12, 26, 2, 3.2, 40, WALL);
 
-  // Pátio B (sul): arco de duas colunas e contêineres
-  solid(-10, 40, 3, 4.5, 4, WALL);
-  solid(10, 40, 3, 4.5, 4, WALL);
-  solid(0, 40, 20, 1.2, 14, SAND);
-  solid(-6, 44, 4, 2.4, 4, CONTAINER);
-  solid(6, 42, 3, 2.4, 3, CONTAINER);
-  solid(14, 40, 2, 3.2, 14, WALL);
+  // Site A (noroeste): caixas e muro de cobertura
+  solid(-22, -36, 6, 2.2, 6, CRATE);
+  solid(-30, -28, 3, 1.2, 3, CRATE);
+  solid(-14, -44, 2, 3.2, 10, WALL_DARK);
 
-  // Corredor central com muros e uma escada de degraus
-  solid(-14, -10, 2, 3, 26, WALL);
-  solid(14, 10, 2, 3, 26, WALL);
-  for (let i = 0; i < 4; i++) {
-    solid(-4, -8 + i * 2, 4, (i + 1) * 0.3, 2, SANDBOX);
+  // Site B (sudeste): caixas e muro de cobertura
+  solid(22, 36, 6, 2.2, 6, CRATE);
+  solid(30, 28, 3, 1.2, 3, CRATE);
+  solid(14, 44, 2, 3.2, 10, WALL_DARK);
+
+  // Mid e caminhos: caixas de cobertura
+  solid(-4, -14, 3, 2.2, 3, CRATE);
+  solid(6, 14, 3, 2.2, 3, CRATE);
+  solid(-26, 8, 4, 1.2, 2, WALL_DARK);
+  solid(26, -8, 4, 1.2, 2, WALL_DARK);
+
+  // Degraus para subir no mid (parkour)
+  for (let i = 0; i < 3; i++) {
+    solid(-2, -4 + i * 2, 3, (i + 1) * 0.5, 2, CRATE);
   }
-
-  // Caixas e cobertura de areia pela vila
-  solid(-22, -20, 3, 1.2, 3, SANDBOX);
-  solid(22, 20, 3, 1.2, 3, SANDBOX);
-  solid(20, -18, 3, 2.4, 3, SANDBOX);
-  solid(-20, 18, 3, 2.4, 3, SANDBOX);
-  solid(-26, 0, 2, 1.6, 6, WALL2);
-  solid(26, 0, 2, 1.6, 6, WALL2);
 
   const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: noiseTexture(THREE, 256, 40, 1) });
   const mesh = new THREE.InstancedMesh(BOX, whiteMat, items.length);
@@ -224,6 +213,20 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     weaponRef.reloadT = 0;
   };
 
+  // Procura um lugar livre perto de (x, z), para o bot não nascer dentro de uma parede
+  const freeSpot = (x, z) => {
+    for (let r = 0; r < 6; r++) {
+      for (let k = 0; k < 8; k++) {
+        const ang = (k * Math.PI) / 4;
+        const px = x + Math.cos(ang) * r * 1.5;
+        const pz = z + Math.sin(ang) * r * 1.5;
+        const blocked = colliders.some(c => px + 0.5 > c.minX && px - 0.5 < c.maxX && pz + 0.5 > c.minZ && pz - 0.5 < c.maxZ && (c.top ?? 99) > 0.6);
+        if (!blocked) return { x: px, z: pz };
+      }
+    }
+    return { x, z };
+  };
+
   const placeEnemies = (enemies) => {
     for (const e of enemies.list) scene.remove(e.group);
     enemies.list.length = 0;
@@ -231,7 +234,8 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     enemies.noRevive = true;
     enemies.downMode = false;
     for (let i = 0; i < 5; i++) {
-      enemies.spawn(OX + CT_SPAWN.x + (i - 2) * 3, OZ + CT_SPAWN.z);
+      const spot = freeSpot(OX + CT_SPAWN.x + (i - 2) * 3, OZ + CT_SPAWN.z);
+      enemies.spawn(spot.x, spot.z);
     }
     prevEnemyAlive = 5;
   };
