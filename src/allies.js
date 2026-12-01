@@ -1,403 +1,461 @@
-// Aliados individuais do squad. Cada um tem um papel (ataque, cobertura ou flanco)
-// e decide sozinho onde andar e em quem atirar. Quando um aliado cai, fica caído por
-// 30 segundos: o aliado vivo mais perto corre até ele, cria uma cobertura de gelo e
-// reanima. Quem não for resgatado a tempo morre de vez.
+// Modo CS: 5 contra 5 com bomba. Você e seus aliados são T (plantam a bomba em A ou B).
+// Os inimigos são CT (defendem os sites e desarmam a bomba). Economia, compra antes
+// de cada rodada e vitória ao chegar a 7 rodadas.
 
-const ROLES = ['ataque', 'cobertura', 'flanco'];
-const LEASH = 26;          // distância máxima do jogador antes de voltar a acompanhar
-const SHOOT_RANGE = 30;
-const SEPARATION = 2.2;    // distância mínima entre aliados
-const FOE_RANGE = 40;      // alcance para perceber um inimigo
-const DOWN_TIME = 30;      // segundos caído antes de morrer
-const REVIVE_TIME = 3;     // segundos de reanimação
-const REVIVE_HP = 0.4;     // vida ao levantar (fração da vida máxima)
-const RESCUE_RANGE = 60;   // alcance para o aliado correr até um caído
+import { Allies } from './allies.js';
 
-// Gira de um ângulo a outro pelo caminho mais curto
-function lerpAngle(a, b, t) {
-  let d = b - a;
-  while (d > Math.PI) d -= 2 * Math.PI;
-  while (d < -Math.PI) d += 2 * Math.PI;
-  return a + d * t;
+// Textura procedural: grão e manchas, gerada no próprio celular (sem arquivo de imagem)
+function noiseTexture(THREE, size, amp, repeat) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const g = c.getContext('2d');
+  const img = g.createImageData(size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 205 + (Math.random() * 2 - 1) * amp;
+    img.data[i] = v;
+    img.data[i + 1] = v;
+    img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  for (let k = 0; k < 60; k++) {
+    g.fillStyle = `rgba(0,0,0,${Math.random() * 0.07})`;
+    g.beginPath();
+    g.arc(Math.random() * size, Math.random() * size, 3 + Math.random() * 20, 0, Math.PI * 2);
+    g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  return tex;
 }
 
-export class Allies {
-  constructor(THREE, scene, colliders) {
-    this.THREE = THREE;
-    this.scene = scene;
-    this.colliders = colliders;
-    this.list = [];
-    this.covers = [];
-    this.hpMax = 100;
-    this.dmgMul = 1;
-    this.shots = [];
-    this.objectiveFor = null; // modo CS: objetivo de cada aliado
+const OX = -600;
+const OZ = 600;
+const WIN = 7;
+const BUY_TIME = 8;
+const ROUND_TIME = 115;
+const POST_TIME = 3;
+const PLANT_TIME = 3;
+const DEFUSE_TIME = 5;
+const BOMB_TIME = 40;
+const SITE_R = 4.5;
+const DEFUSE_R = 3;
+const START_MONEY = 800;
+const KILL_REWARD = 300;
+const WIN_REWARD = 3000;
+const LOSS_REWARD = 1900;
 
-    this.box = new THREE.BoxGeometry(1, 1, 1);
-    this.bodyMat = new THREE.MeshLambertMaterial({ color: 0x2f6fd0 });
-    this.skinMat = new THREE.MeshLambertMaterial({ color: 0xd9a77e });
-    this.legsMat = new THREE.MeshLambertMaterial({ color: 0x2d3446 });
-    this.tracerMat = new THREE.MeshBasicMaterial({ color: 0x6cc4ff });
+const SITES = { A: { x: 0, z: -40 }, B: { x: 0, z: 40 } };
+const T_SPAWN = { x: 0, z: -54 };
+const CT_SPAWN = { x: 0, z: 54 };
+
+// Armas: índice no weapon.select (PRESETS em weapons.js)
+const SHOP = [
+  { name: 'PISTOLA', idx: 0, price: 0 },
+  { name: 'SMG', idx: 4, price: 1200 },
+  { name: 'ESPINGARDA', idx: 2, price: 1800 },
+  { name: 'RIFLE', idx: 1, price: 2700 },
+  { name: 'SNIPER', idx: 5, price: 4750 }
+];
+
+export function createCS(THREE, scene, world, state, camera, sun, renderer) {
+  const colliders = world.colliders;
+  const items = [];
+  const BOX = new THREE.BoxGeometry(1, 1, 1);
+  const allyPack = new Allies(THREE, scene, colliders);
+
+  // Bloco sólido: altura define o topo, usado pelo parkour
+  const solid = (x, z, sx, h, sz, color) => {
+    items.push({ x: OX + x, y: h / 2, z: OZ + z, sx, sy: h, sz, color });
+    colliders.push({
+      minX: OX + x - sx / 2,
+      maxX: OX + x + sx / 2,
+      minZ: OZ + z - sz / 2,
+      maxZ: OZ + z + sz / 2,
+      top: h
+    });
+  };
+  const deco = (x, y, z, sx, sy, sz, color) => items.push({ x: OX + x, y, z: OZ + z, sx, sy, sz, color });
+
+  // ---------- Mapa: Deserto (vila de paredes brancas, praça com contêineres, arcos e rampa) ----------
+  const SAND = 0xd9c39a;
+  const WALL = 0xf2efe6;
+  const WALL2 = 0xe0d8c6;
+  const SANDBOX = 0xc9b07f;
+  const CONTAINER = 0x4fa3c9;
+  const ASPHALT = 0x6e6e6a;
+
+  const groundTex = noiseTexture(THREE, 256, 28, 1);
+  groundTex.repeat.set(20, 32);
+  groundMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(80, 130),
+    new THREE.MeshLambertMaterial({ map: groundTex, color: SAND })
+  );
+  groundMesh.rotation.x = -Math.PI / 2;
+  groundMesh.position.set(OX, 0, OZ);
+  scene.add(groundMesh);
+  deco(0, 0.02, 0, 10, 0.04, 130, ASPHALT);    // rua central
+  deco(-20, 0.02, 0, 6, 0.04, 130, ASPHALT);   // rua lateral
+  deco(SITES.A.x, 0.03, SITES.A.z, SITE_R * 2, 0.06, SITE_R * 2, 0xff7a1c); // pátio A
+  deco(SITES.B.x, 0.03, SITES.B.z, SITE_R * 2, 0.06, SITE_R * 2, 0x3a7bd5); // pátio B
+
+  // Perímetro de muros brancos
+  solid(-36, 0, 2, 4.5, 120, WALL);
+  solid(36, 0, 2, 4.5, 120, WALL);
+  solid(0, -62, 72, 4.5, 2, WALL);
+  solid(0, 62, 72, 4.5, 2, WALL);
+
+  // Pátio A (norte da vila): plataforma elevada com contêineres
+  solid(0, -40, 20, 1.2, 14, SAND);
+  solid(-6, -42, 4, 2.4, 4, CONTAINER);
+  solid(4, -44, 3, 2.4, 3, CONTAINER);
+  solid(0, -36, 5, 1.2, 2, WALL2);
+  solid(-14, -40, 2, 3.2, 14, WALL);
+
+  // Pátio B (sul): arco de duas colunas e contêineres
+  solid(-10, 40, 3, 4.5, 4, WALL);
+  solid(10, 40, 3, 4.5, 4, WALL);
+  solid(0, 40, 20, 1.2, 14, SAND);
+  solid(-6, 44, 4, 2.4, 4, CONTAINER);
+  solid(6, 42, 3, 2.4, 3, CONTAINER);
+  solid(14, 40, 2, 3.2, 14, WALL);
+
+  // Corredor central com muros e uma escada de degraus
+  solid(-14, -10, 2, 3, 26, WALL);
+  solid(14, 10, 2, 3, 26, WALL);
+  for (let i = 0; i < 4; i++) {
+    solid(-4, -8 + i * 2, 4, (i + 1) * 0.3, 2, SANDBOX);
   }
 
-  makeGroup() {
-    const group = new this.THREE.Group();
-    const parts = [
-      [this.legsMat, 0, 0.5, 0, 0.6, 1, 0.3],
-      [this.bodyMat, 0, 1.2, 0, 0.7, 0.9, 0.4],
-      [this.skinMat, 0, 1.85, 0, 0.42, 0.42, 0.42]
-    ];
-    for (const [material, x, y, z, sx, sy, sz] of parts) {
-      const part = new this.THREE.Mesh(this.box, material);
-      part.position.set(x, y, z);
-      part.scale.set(sx, sy, sz);
-      group.add(part);
+  // Caixas e cobertura de areia pela vila
+  solid(-22, -20, 3, 1.2, 3, SANDBOX);
+  solid(22, 20, 3, 1.2, 3, SANDBOX);
+  solid(20, -18, 3, 2.4, 3, SANDBOX);
+  solid(-20, 18, 3, 2.4, 3, SANDBOX);
+  solid(-26, 0, 2, 1.6, 6, WALL2);
+  solid(26, 0, 2, 1.6, 6, WALL2);
+
+  const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: noiseTexture(THREE, 256, 40, 1) });
+  const mesh = new THREE.InstancedMesh(BOX, whiteMat, items.length);
+  const m = new THREE.Matrix4();
+  const p = new THREE.Vector3();
+  const s = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  const c = new THREE.Color();
+  items.forEach((it, i) => {
+    p.set(it.x, it.y, it.z);
+    s.set(it.sx, it.sy, it.sz);
+    m.compose(p, q, s);
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, c.setHex(it.color));
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  scene.add(mesh);
+
+  // Bomba (visual)
+  const bombMat = new THREE.MeshLambertMaterial({ color: 0xe0493b });
+  const bomb = new THREE.Mesh(BOX, bombMat);
+  bomb.scale.set(0.8, 0.5, 0.6);
+  bomb.visible = false;
+  scene.add(bomb);
+
+  // ---------- Compra ----------
+  const panel = document.createElement('div');
+  panel.style.cssText =
+    'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:35;display:none;' +
+    'background:#0b1218f2;color:#fff;border-radius:12px;padding:14px;min-width:260px;' +
+    'font:700 14px system-ui,Arial,sans-serif;pointer-events:auto;';
+  panel.innerHTML = '<div style="letter-spacing:2px;margin-bottom:10px;">COMPRA</div>';
+  const buttons = [];
+  for (const item of SHOP) {
+    const b = document.createElement('button');
+    b.style.cssText =
+      'display:flex;justify-content:space-between;width:100%;padding:10px;margin:4px 0;border:0;' +
+      'border-radius:8px;background:#ffffff1a;color:#fff;font:700 13px system-ui,Arial,sans-serif;';
+    b.textContent = `${item.name}`;
+    const price = document.createElement('span');
+    price.textContent = item.price ? `$${item.price}` : 'grátis';
+    b.appendChild(price);
+    b.addEventListener('click', () => buy(item));
+    panel.appendChild(b);
+    buttons.push({ b, item });
+  }
+  const close = document.createElement('button');
+  close.textContent = 'FECHAR';
+  close.style.cssText = 'width:100%;padding:10px;margin-top:8px;border:0;border-radius:8px;background:#ff9f1c;color:#1c1c1c;font-weight:900;';
+  close.addEventListener('click', () => { panel.style.display = 'none'; });
+  panel.appendChild(close);
+  document.body.appendChild(panel);
+
+  // ---------- Partida ----------
+  let money = START_MONEY;
+  let wonT = 0;
+  let wonCT = 0;
+  let phase = 'buy';
+  let phaseT = BUY_TIME;
+  let planted = false;
+  let plantedSite = null;
+  let plantProgress = 0;
+  let defuseProgress = 0;
+  let bombT = 0;
+  let prevEnemyAlive = 0;
+  let prevAllyAlive = 0;
+  let matchOver = false;
+  let active = false;
+  let weaponRef = null;
+  let groundMesh = null;
+  let saved = null;
+
+  const tAlive = (player) => (state.hp > 0 ? 1 : 0) + allyPack.list.filter(a => a.hp > 0 && !a.dead).length;
+
+  const showBuy = (on) => { panel.style.display = on ? 'block' : 'none'; };
+
+  // Compra uma arma e recarrega
+  const buy = (item) => {
+    if (phase !== 'buy' || !weaponRef) return;
+    if (money < item.price) return;
+    money -= item.price;
+    weaponRef.select(item.idx);
+    weaponRef.ammo = weaponRef.preset.mag;
+    weaponRef.reloadT = 0;
+  };
+
+  const placeEnemies = (enemies) => {
+    for (const e of enemies.list) scene.remove(e.group);
+    enemies.list.length = 0;
+    enemies.hitboxes.length = 0;
+    enemies.noRevive = true;
+    enemies.downMode = false;
+    for (let i = 0; i < 5; i++) {
+      enemies.spawn(OX + CT_SPAWN.x + (i - 2) * 3, OZ + CT_SPAWN.z);
     }
-    return group;
-  }
+    prevEnemyAlive = 5;
+  };
 
-  // Procura um lugar livre perto de (x, z), para não nascer dentro de uma parede
-  freeSpot(x, z) {
-    for (let r = 0; r < 6; r++) {
-      for (let k = 0; k < 8; k++) {
-        const ang = (k * Math.PI) / 4;
-        const px = x + Math.cos(ang) * r * 1.5;
-        const pz = z + Math.sin(ang) * r * 1.5;
-        if (!this.blocked(px, pz)) return { x: px, z: pz };
-      }
-    }
-    return { x, z };
-  }
+  // Objetivo do CT: defender um site, ou ir até a bomba quando ela estiver plantada
+  const ctGoal = (e) => {
+    if (planted) return { x: OX + plantedSite.x, z: OZ + plantedSite.z };
+    const site = e.index % 2 === 0 ? SITES.A : SITES.B;
+    return { x: OX + site.x, z: OZ + site.z };
+  };
 
-  // Objetos com topo acima de 0,6 bloqueiam o aliado
-  blocked(x, z, r = 0.5) {
-    return this.colliders.some(c =>
-      x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ && (c.top ?? 99) > 0.6
-    );
-  }
+  // Objetivo do T: ir para A (dois aliados) ou B (os outros), e proteger a bomba depois
+  const tGoal = (a) => {
+    if (planted) return { x: OX + plantedSite.x, z: OZ + plantedSite.z, hold: false };
+    const site = a.index < 2 ? SITES.A : SITES.B;
+    return { x: OX + site.x, z: OZ + site.z, hold: false };
+  };
 
-  // Movimento por eixo, para deslizar ao longo das paredes
-  move(a, dx, dz) {
-    if (!this.blocked(a.x + dx, a.z)) a.x += dx;
-    if (!this.blocked(a.x, a.z + dz)) a.z += dz;
-  }
+  const startRound = (enemies, player, weapon) => {
+    weaponRef = weapon;
+    planted = false;
+    plantedSite = null;
+    plantProgress = 0;
+    defuseProgress = 0;
+    bomb.visible = false;
 
-  // Empurra o aliado para longe dos outros aliados vivos
-  separation(a) {
-    let sx = 0;
-    let sz = 0;
-    for (const o of this.list) {
-      if (o === a || o.hp <= 0 || o.dead) continue;
-      const dx = a.x - o.x;
-      const dz = a.z - o.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 0 && d < SEPARATION) {
-        sx += (dx / d) * (SEPARATION - d);
-        sz += (dz / d) * (SEPARATION - d);
-      }
-    }
-    return { x: sx, z: sz };
-  }
+    placeEnemies(enemies);
+    allyPack.reset({ x: OX + T_SPAWN.x, z: OZ + T_SPAWN.z }, 100, 1, 4);
+    enemies.allies.length = 0;
+    enemies.allies.push(...allyPack.list);
+    prevAllyAlive = 4;
 
-  // Inimigo vivo mais perto dentro do alcance
-  nearestFoe(a, enemies, maxD) {
-    let best = null;
-    let bestD = maxD;
-    for (const e of enemies.list) {
-      if (!e.alive) continue;
-      const d = Math.hypot(e.x - a.x, e.z - a.z);
-      if (d < bestD) {
-        bestD = d;
-        best = e;
-      }
-    }
-    return { foe: best, dist: bestD };
-  }
+    camera.position.set(OX + T_SPAWN.x, 1.7, OZ + T_SPAWN.z);
+    player.feetY = 0;
+    player.velocity.set(0, 0, 0);
+    state.hp = 100;
 
-  // Ponto de acompanhar o jogador, com ângulo e distância próprios
-  followGoal(a, player) {
-    const ang = [2.6, -2.6, 0][a.index % 3];
-    const dist = [5, 6, 8][a.index % 3];
-    return {
-      x: player.x - Math.sin(ang) * dist + Math.sin(a.t * 1.3 + a.index) * 0.8,
-      z: player.z - Math.cos(ang) * dist + Math.cos(a.t * 1.1 + a.index) * 0.8,
-      hold: false
+    phase = 'buy';
+    phaseT = BUY_TIME;
+    showBuy(true);
+  };
+
+  // Visual do CS: névoa de calor, céu claro, sombra do sol. Guarda o que existia antes.
+  const applyVisual = () => {
+    saved = {
+      fogColor: scene.fog.color.getHex(),
+      fogNear: scene.fog.near,
+      fogFar: scene.fog.far,
+      bg: scene.background ? scene.background.getHex() : 0x9bc4d5,
+      sunPos: sun.position.clone(),
+      castShadow: sun.castShadow,
+      shadowEnabled: renderer.shadowMap.enabled
     };
-  }
 
-  // Ponto que o aliado quer alcançar, de acordo com o papel e o inimigo mais perto
-  goalFor(a, player, foe, foeDist) {
-    if (foe) {
-      const dx = a.x - foe.x;
-      const dz = a.z - foe.z;
-      const d = Math.hypot(dx, dz) || 1;
+    scene.fog.color.set(0xe3cfa3);
+    scene.fog.near = 55;
+    scene.fog.far = 165;
+    scene.background = new THREE.Color(0xcfe2e8);
 
-      if (a.role === 'ataque') {
-        return { x: foe.x + (dx / d) * 10, z: foe.z + (dz / d) * 10, hold: false };
-      }
-      if (a.role === 'flanco') {
-        const ex = foe.x - player.x;
-        const ez = foe.z - player.z;
-        const ed = Math.hypot(ex, ez) || 1;
-        const side = a.index % 2 === 0 ? 1 : -1;
-        return { x: foe.x + (-ez / ed) * 8 * side, z: foe.z + (ex / ed) * 8 * side, hold: false };
-      }
-      if (a.role === 'cobertura' && foeDist < 22) {
-        return { x: a.x, z: a.z, hold: true };
-      }
+    renderer.shadowMap.enabled = true;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.bias = -0.0008;
+    const sc = sun.shadow.camera;
+    sc.left = -70;
+    sc.right = 70;
+    sc.top = 70;
+    sc.bottom = -70;
+    sc.near = 1;
+    sc.far = 220;
+    sc.updateProjectionMatrix();
+    sun.position.set(OX - 40, 70, OZ + 30);
+    sun.target.position.set(OX, 0, OZ);
+    if (!sun.target.parent) scene.add(sun.target);
+    sun.target.updateMatrixWorld();
+
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    groundMesh.receiveShadow = true;
+  };
+
+  // Restaura o visual dos outros modos
+  const exit = () => {
+    if (!saved) return;
+    scene.fog.color.setHex(saved.fogColor);
+    scene.fog.near = saved.fogNear;
+    scene.fog.far = saved.fogFar;
+    scene.background = new THREE.Color(saved.bg);
+    renderer.shadowMap.enabled = saved.shadowEnabled;
+    sun.castShadow = saved.castShadow;
+    sun.position.copy(saved.sunPos);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    groundMesh.receiveShadow = false;
+    saved = null;
+    active = false;
+  };
+
+  // Entra no modo: zera as rodadas e começa a primeira compra
+  const enter = (enemies, player, weapon) => {
+    if (!saved) applyVisual();
+    money = START_MONEY;
+    wonT = 0;
+    wonCT = 0;
+    matchOver = false;
+    active = true;
+    enemies.objectiveFor = ctGoal;
+    allyPack.objectiveFor = tGoal;
+    startRound(enemies, player, weapon);
+  };
+
+  const endRound = (winner, enemies, player, weapon) => {
+    if (winner === 'T') {
+      wonT++;
+      money += WIN_REWARD;
+    } else {
+      wonCT++;
+      money += LOSS_REWARD;
     }
-    return this.followGoal(a, player);
-  }
+    phase = 'post';
+    phaseT = POST_TIME;
+    showBuy(false);
+    if (wonT >= WIN) return 'match_T';
+    if (wonCT >= WIN) return 'match_CT';
+    return winner === 'T' ? 'win_T' : 'win_CT';
+  };
 
-  // Alvo deste aliado: o inimigo vivo mais perto com linha de visão livre
-  bestTarget(a, enemies) {
-    let best = null;
-    let bestD = SHOOT_RANGE;
-    for (const e of enemies.list) {
-      if (!e.alive) continue;
-      const d = Math.hypot(e.x - a.x, e.z - a.z);
-      if (d < bestD && enemies.lineOfSight(a.x, a.z, e.x, e.z)) {
-        bestD = d;
-        best = e;
+  const ctAlive = (enemies) => enemies.list.filter(e => e.alive).length;
+
+  // Retorna um evento: 'idle', 'buy', 'live', 'planted', 'defused', 'exploded', 'win_T', 'win_CT', 'match_T', 'match_CT'
+  const update = (dt, player, enemies, weapon) => {
+    if (!active || matchOver) return 'idle';
+    weaponRef = weapon;
+    const ct = ctAlive(enemies);
+    const t = tAlive(player);
+
+    // Recompensa por abate
+    if (ct < prevEnemyAlive) money += KILL_REWARD * (prevEnemyAlive - ct);
+    prevEnemyAlive = ct;
+
+    if (phase === 'buy') {
+      phaseT -= dt;
+      if (phaseT <= 0) {
+        phase = 'live';
+        phaseT = ROUND_TIME;
+        showBuy(false);
+        return 'live';
       }
-    }
-    return best;
-  }
-
-  // Cobertura de gelo: uma parede perpendicular à direção (dx, dz)
-  placeCover(x, z, dx, dz) {
-    const THREE = this.THREE;
-    const d = Math.hypot(dx, dz) || 1;
-    const alongX = Math.abs(dx) > Math.abs(dz);
-    const cx = x + (dx / d) * 1.8;
-    const cz = z + (dz / d) * 1.8;
-    const W = 3.2;
-    const H = 2.4;
-    const T = 0.4;
-    const sx = alongX ? T : W;
-    const sz = alongX ? W : T;
-
-    const material = new THREE.MeshLambertMaterial({
-      color: 0xaee8ff,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false
-    });
-    const mesh = new THREE.Mesh(this.box, material);
-    mesh.position.set(cx, H / 2, cz);
-    mesh.scale.set(sx, H, sz);
-    this.scene.add(mesh);
-
-    const collider = { minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2 };
-    this.colliders.push(collider);
-    this.covers.push({ mesh, material, collider, life: 8 });
-  }
-
-  tracer(x1, y1, z1, x2, y2, z2) {
-    const THREE = this.THREE;
-    const a = new THREE.Vector3(x1, y1, z1);
-    const b = new THREE.Vector3(x2, y2, z2);
-    const len = a.distanceTo(b);
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, len, 4), this.tracerMat);
-    mesh.position.copy(a).add(b).multiplyScalar(0.5);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-    this.scene.add(mesh);
-    this.shots.push({ mesh, life: 0.1 });
-  }
-
-  // Prepara a rodada: cria os aliados (só na primeira vez) e os coloca com vida cheia
-  reset(origin, hpMax, dmgMul, count = 3) {
-    this.hpMax = hpMax;
-    this.dmgMul = dmgMul;
-
-    while (this.list.length < count) {
-      const i = this.list.length;
-      this.list.push({
-        group: this.makeGroup(), x: 0, z: 0, hp: hpMax, dead: false, down: false, downT: 0,
-        rescuer: null, rescue: null, reviveT: 0, coverDone: false, cd: 0, t: 0, yaw: 0,
-        index: i, role: ROLES[i % ROLES.length]
-      });
+      return 'buy';
     }
 
-    this.list.forEach((a, i) => {
-      const p = this.freeSpot(origin.x + (i - 1) * 3, origin.z - 3);
-      a.x = p.x;
-      a.z = p.z;
-      a.hp = hpMax;
-      a.dead = false;
-      a.down = false;
-      a.downT = 0;
-      a.rescuer = null;
-      a.rescue = null;
-      a.reviveT = 0;
-      a.coverDone = false;
-      a.cd = 0.5 + i * 0.2;
-      a.index = i;
-      a.role = ROLES[i % ROLES.length];
-      a.group.rotation.x = 0;
-      if (!a.group.parent) this.scene.add(a.group);
-    });
-  }
-
-  // Há aliados que ainda contam para a equipe (vivos ou caídos esperando resgate)
-  alive() {
-    return this.list.some(a => !a.dead);
-  }
-
-  // Caídos: contagem de 30 segundos e designação dos socorristas
-  updateDowned(dt) {
-    for (const a of this.list) {
-      if (a.dead) continue;
-      if (!a.down && a.hp <= 0) {
-        a.down = true;
-        a.downT = DOWN_TIME;
-        a.rescue = null;
-        a.group.rotation.x = -Math.PI / 2;
+    if (phase === 'post') {
+      phaseT -= dt;
+      if (phaseT <= 0) {
+        startRound(enemies, player, weapon);
+        return 'buy';
       }
-      if (a.down) {
-        a.downT -= dt;
-        if (a.downT <= 0) {
-          a.down = false;
-          a.dead = true;
-          if (a.rescuer) a.rescuer.rescue = null;
-          this.scene.remove(a.group);
+      return 'idle';
+    }
+
+    // Fase de rodada
+    phaseT -= dt;
+
+    // Plantar: T dentro de um site sem CT, por 3 segundos
+    if (!planted) {
+      let inside = null;
+      const units = [{ x: camera.position.x, z: camera.position.z, ok: state.hp > 0 }]
+        .concat(allyPack.list.filter(a => a.hp > 0 && !a.dead).map(a => ({ x: a.x, z: a.z, ok: true })));
+      for (const u of units) {
+        if (!u.ok) continue;
+        for (const key of ['A', 'B']) {
+          const s = SITES[key];
+          if (Math.hypot(u.x - (OX + s.x), u.z - (OZ + s.z)) < SITE_R) inside = key;
         }
       }
-    }
-
-    for (const d of this.list) {
-      if (!d.down || d.dead) continue;
-      if (d.rescuer && !d.rescuer.down && !d.rescuer.dead && d.rescuer.rescue === d) continue;
-
-      // Socorrista: o aliado vivo mais perto que ainda não esteja socorrendo outro
-      let best = null;
-      let bestD = RESCUE_RANGE;
-      for (const r of this.list) {
-        if (r === d || r.down || r.dead) continue;
-        if (r.rescue && r.rescue !== d) continue;
-        const dd = Math.hypot(r.x - d.x, r.z - d.z);
-        if (dd < bestD) {
-          bestD = dd;
-          best = r;
-        }
-      }
-      d.rescuer = best;
-      if (best) best.rescue = d;
-    }
-  }
-
-  update(dt, player, enemies) {
-    this.updateDowned(dt);
-
-    this.list.forEach((a) => {
-      if (a.dead || a.down) return;
-
-      a.t += dt;
-      const { foe, dist: foeDist } = this.nearestFoe(a, enemies, FOE_RANGE);
-      let goal = this.goalFor(a, player, foe, foeDist);
-
-      // Longe demais do jogador: volta a acompanhar, sem ir atrás de inimigos
-      if (Math.hypot(a.x - player.x, a.z - player.z) > LEASH) {
-        goal = this.followGoal(a, player);
-      }
-
-      // Objetivo do modo (ex.: ir até o site), se não houver socorro a fazer
-      if (this.objectiveFor && !foe) {
-        const o = this.objectiveFor(a);
-        if (o) goal = o;
-      }
-
-      // Socorro: corre até o caído, cria a cobertura e reanima
-      const downed = a.rescue && a.rescue.down && !a.rescue.dead ? a.rescue : null;
-      if (downed) {
-        const dd = Math.hypot(downed.x - a.x, downed.z - a.z);
-        if (dd > 2.2) {
-          goal = { x: downed.x, z: downed.z, hold: false };
-          a.reviveT = 0;
-        } else {
-          goal = { x: a.x, z: a.z, hold: true };
-          if (!downed.coverDone) {
-            // Cobertura de gelo entre o caído e o inimigo mais perto (ou o jogador)
-            const threat = this.nearestFoe(downed, enemies, 60).foe;
-            const tx = threat ? threat.x : player.x;
-            const tz = threat ? threat.z : player.z;
-            this.placeCover(downed.x, downed.z, tx - downed.x, tz - downed.z);
-            downed.coverDone = true;
-          }
-          a.reviveT += dt;
-          if (a.reviveT >= REVIVE_TIME) {
-            downed.down = false;
-            downed.hp = this.hpMax * REVIVE_HP;
-            downed.downT = 0;
-            downed.rescuer = null;
-            downed.coverDone = false;
-            downed.group.rotation.x = 0;
-            a.rescue = null;
-            a.reviveT = 0;
-          }
+      const ctInside = inside && enemies.list.some(e => e.alive && Math.hypot(e.x - (OX + SITES[inside].x), e.z - (OZ + SITES[inside].z)) < SITE_R);
+      if (inside && !ctInside) {
+        plantProgress += dt;
+        if (plantProgress >= PLANT_TIME) {
+          planted = true;
+          plantedSite = SITES[inside];
+          bombT = BOMB_TIME;
+          bomb.position.set(OX + plantedSite.x, 0.5, OZ + plantedSite.z);
+          bomb.visible = true;
+          return 'planted';
         }
       } else {
-        a.reviveT = 0;
+        plantProgress = 0;
       }
+    }
 
-      if (!goal.hold) {
-        const dx = goal.x - a.x;
-        const dz = goal.z - a.z;
-        const d = Math.hypot(dx, dz);
-        const sep = this.separation(a);
-        if (d > 0.8) {
-          const step = Math.min(d, 6 * dt);
-          this.move(a, (dx / d) * step + sep.x * dt * 2, (dz / d) * step + sep.z * dt * 2);
-        } else {
-          this.move(a, sep.x * dt * 2, sep.z * dt * 2);
+    // Desarmar: CT dentro do raio da bomba por 5 segundos
+    if (planted) {
+      bombT -= dt;
+      const near = enemies.list.some(e => e.alive && Math.hypot(e.x - bomb.position.x, e.z - bomb.position.z) < DEFUSE_R);
+      if (near) {
+        defuseProgress += dt;
+        if (defuseProgress >= DEFUSE_TIME) {
+          bomb.visible = false;
+          return endRound('CT', enemies, player, weapon);
         }
-      }
-
-      // Gira suavemente para o inimigo, ou para o jogador
-      const lookX = downed ? downed.x : foe ? foe.x : player.x;
-      const lookZ = downed ? downed.z : foe ? foe.z : player.z;
-      const targetYaw = Math.atan2(lookX - a.x, lookZ - a.z);
-      a.yaw = lerpAngle(a.yaw, targetYaw, Math.min(1, dt * 8));
-      a.group.position.set(a.x, 0, a.z);
-      a.group.rotation.y = a.yaw;
-
-      // Quem está reanimando não atira
-      if (downed) return;
-
-      a.cd -= dt;
-      if (a.cd > 0) return;
-      const target = this.bestTarget(a, enemies);
-      if (target) {
-        this.tracer(a.x, 1.4, a.z, target.x, 1.3, target.z);
-        enemies.applyHit({ userData: { enemy: target, head: false } }, 14 * this.dmgMul);
-        a.cd = 0.9 + Math.random() * 0.4;
       } else {
-        a.cd = 0.4;
+        defuseProgress = 0;
       }
-    });
-
-    // Coberturas de gelo somem devagar
-    for (let i = this.covers.length - 1; i >= 0; i--) {
-      const c = this.covers[i];
-      c.life -= dt;
-      c.material.opacity = 0.72 * Math.min(1, Math.max(0, c.life));
-      if (c.life <= 0) {
-        this.scene.remove(c.mesh);
-        c.material.dispose();
-        const idx = this.colliders.indexOf(c.collider);
-        if (idx >= 0) this.colliders.splice(idx, 1);
-        this.covers.splice(i, 1);
+      if (bombT <= 0) {
+        bomb.visible = false;
+        return endRound('T', enemies, player, weapon);
       }
     }
 
-    // Traçantes somem sozinhos
-    for (let i = this.shots.length - 1; i >= 0; i--) {
-      this.shots[i].life -= dt;
-      if (this.shots[i].life <= 0) {
-        this.scene.remove(this.shots[i].mesh);
-        this.shots[i].mesh.geometry.dispose();
-        this.shots.splice(i, 1);
-      }
-    }
-  }
+    // Vitória por eliminação
+    if (ct === 0 && !planted) return endRound('T', enemies, player, weapon);
+    if (t === 0 && !planted) return endRound('CT', enemies, player, weapon);
+    if (ct === 0 && planted) return 'live'; // a bomba explode, ou um T ainda a desarma
+
+    // Tempo acabou sem bomba plantada: CT vence
+    if (phaseT <= 0 && !planted) return endRound('CT', enemies, player, weapon);
+
+    return 'live';
+  };
+
+  const getScore = () => ({ T: wonT, CT: wonCT });
+  const getMoney = () => money;
+  const getPhase = () => ({ phase, phaseT: Math.max(0, phaseT), planted });
+
+  return { enter, exit, update, getScore, getMoney, getPhase, buy, shop: SHOP, allyPack };
 }
