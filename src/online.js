@@ -1,13 +1,14 @@
-// Painel de conexão online: criar sala, entrar com código e ver o outro jogador.
-// Envia a posição do jogador 10 vezes por segundo e desenha o outro como um bonequinho.
+// Painel online: criar sala (recebe um código), entrar pelo código ou pelo link,
+// e ver o outro jogador. Envia a posição 10 vezes por segundo e desenha o boneco dele.
 
-import { Peer } from './net.js';
+import { Net } from './net.js';
 
 export function createOnline({ THREE, scene, onConnected, onClose }) {
-  const peer = new Peer();
+  const net = new Net();
   let remote = null;
   let remoteTarget = null;
   let sendT = 0;
+  let connected = false;
 
   // Boneco do outro jogador
   const avatar = new THREE.Group();
@@ -34,99 +35,109 @@ export function createOnline({ THREE, scene, onConnected, onClose }) {
   panel.innerHTML = `
     <div style="width:min(440px,94vw);max-height:92vh;overflow:auto;background:#1b2a36;border-radius:12px;padding:16px;">
       <div style="font-weight:900;letter-spacing:2px;margin-bottom:10px;">ONLINE</div>
-      <div id="on-status" style="opacity:.8;margin-bottom:10px;">Escolha criar uma sala ou entrar numa sala.</div>
-      <div style="display:flex;gap:8px;margin-bottom:12px;">
-        <button id="on-create" style="flex:1;padding:12px;border:0;border-radius:8px;background:#ff9f1c;color:#1c1c1c;font-weight:900;">CRIAR SALA</button>
-        <button id="on-join" style="flex:1;padding:12px;border:0;border-radius:8px;background:#3a7bd5;color:#fff;font-weight:900;">ENTRAR</button>
-      </div>
+      <div id="on-status" style="opacity:.85;margin-bottom:12px;">Crie uma sala ou entre com o código do seu amigo.</div>
       <div id="on-area"></div>
       <button id="on-close" style="width:100%;margin-top:12px;padding:10px;border:0;border-radius:8px;background:#ffffff1a;color:#fff;font-weight:800;">FECHAR</button>
     </div>`;
   document.body.appendChild(panel);
 
-  const $ = (id) => panel.querySelector(id);
+  const $ = (sel) => panel.querySelector(sel);
   const status = (text) => { $('#on-status').textContent = text; };
   const area = (html) => { $('#on-area').innerHTML = html; };
 
-  const field = (label, id, readonly) =>
-    `<div style="margin-bottom:8px;"><div style="opacity:.7;margin-bottom:4px;">${label}</div>` +
-    `<textarea id="${id}" ${readonly ? 'readonly' : ''} rows="4" style="width:100%;box-sizing:border-box;padding:8px;border-radius:6px;border:0;font:12px monospace;"></textarea></div>`;
+  const btn = (id, text, color = '#ff9f1c', fg = '#1c1c1c') =>
+    `<button id="${id}" style="width:100%;margin-bottom:8px;padding:12px;border:0;border-radius:8px;background:${color};color:${fg};font-weight:900;">${text}</button>`;
 
-  peer.onState = (s) => {
+  function showMenu() {
+    area(
+      btn('on-create', 'CRIAR SALA') +
+      `<input id="on-code" maxlength="5" placeholder="Código da sala" style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:8px;border-radius:8px;border:0;font:800 18px monospace;text-transform:uppercase;text-align:center;letter-spacing:4px;">` +
+      btn('on-join', 'ENTRAR NA SALA', '#3a7bd5', '#fff')
+    );
+    $('#on-create').addEventListener('click', createRoom);
+    $('#on-join').addEventListener('click', () => joinRoom($('#on-code').value));
+    // Se o link trouxe o código (#sala=ABCDE), já deixa preenchido
+    const fromLink = /sala=([A-Za-z0-9]{5})/.exec(location.hash + location.search);
+    if (fromLink) $('#on-code').value = fromLink[1].toUpperCase();
+  }
+
+  async function createRoom() {
+    status('Conectando ao servidor...');
+    try {
+      await net.createRoom();
+    } catch (err) {
+      status(err.message);
+    }
+  }
+
+  async function joinRoom(code) {
+    code = String(code || '').trim().toUpperCase();
+    if (code.length !== 5) return status('O código tem 5 letras e números.');
+    status('Entrando na sala...');
+    try {
+      await net.joinRoom(code);
+    } catch (err) {
+      status(err.message);
+    }
+  }
+
+  net.onInfo = (info) => {
+    if (info.code) {
+      status(`Sala criada! Mande este código ao seu amigo: ${info.code}`);
+      area(
+        `<div style="font:900 34px monospace;letter-spacing:6px;text-align:center;padding:14px;background:#0b1218;border-radius:10px;margin-bottom:10px;">${info.code}</div>` +
+        `<div style="opacity:.7;text-align:center;">Esperando seu amigo entrar...</div>`
+      );
+    } else if (info.error) {
+      status(info.error);
+    } else if (info.waiting) {
+      status('Entrou na sala. Conectando com o host...');
+      area('<div style="opacity:.7;text-align:center;">Aguarde a conexão...</div>');
+    }
+  };
+
+  net.onState = (s) => {
     if (s === 'open') {
-      status('Conectado! Vocês já se veem na partida.');
+      connected = true;
       avatar.visible = true;
+      status('Conectado! Vocês já se veem na partida.');
+      panel.style.display = 'none';
       if (onConnected) onConnected();
     } else if (s === 'closed') {
-      status('Conexão encerrada.');
+      connected = false;
       avatar.visible = false;
+      remote = null;
+      remoteTarget = null;
+      status('Conexão encerrada.');
     }
   };
 
   // Recebe a posição do outro jogador
-  peer.onMessage = (msg) => {
+  net.onMessage = (msg) => {
     if (msg.t === 'p') {
       remoteTarget = msg;
-      if (!remote) remote = msg;
+      if (!remote) remote = { ...msg };
     }
   };
-
-  // Host: cria a sala e mostra o código para copiar
-  $('#on-create').addEventListener('click', async () => {
-    status('Gerando código da sala...');
-    const code = await peer.createRoom();
-    status('Copie o código e envie ao seu amigo. Depois cole a resposta dele abaixo.');
-    area(
-      field('Código da sala (envie ao amigo)', 'on-offer', true) +
-      field('Resposta do amigo (cole aqui)', 'on-answer', false) +
-      '<button id="on-connect" style="width:100%;padding:12px;border:0;border-radius:8px;background:#7bd88f;color:#1c1c1c;font-weight:900;">CONECTAR</button>'
-    );
-    $('#on-offer').value = code;
-    $('#on-connect').addEventListener('click', async () => {
-      try {
-        await peer.acceptAnswer($('#on-answer').value);
-        status('Resposta recebida. Conectando...');
-      } catch (err) {
-        status('Resposta inválida. Confira se copiou o código inteiro.');
-      }
-    });
-  });
-
-  // Convidado: cola o código do host e gera a resposta
-  $('#on-join').addEventListener('click', () => {
-    status('Cole o código da sala que seu amigo enviou.');
-    area(
-      field('Código da sala', 'on-in', false) +
-      '<button id="on-gen" style="width:100%;padding:12px;border:0;border-radius:8px;background:#ff9f1c;color:#1c1c1c;font-weight:900;">GERAR RESPOSTA</button>' +
-      '<div id="on-out"></div>'
-    );
-    $('#on-gen').addEventListener('click', async () => {
-      try {
-        const answer = await peer.joinRoom($('#on-in').value);
-        status('Envie a resposta ao host. Quando ele conectar, a partida começa.');
-        $('#on-out').innerHTML = field('Sua resposta (envie ao host)', 'on-ans', true);
-        $('#on-ans').value = answer;
-      } catch (err) {
-        status('Código inválido. Confira se copiou o código inteiro.');
-      }
-    });
-  });
 
   $('#on-close').addEventListener('click', () => {
     panel.style.display = 'none';
     if (onClose) onClose();
   });
 
+  showMenu();
+
   return {
     open() {
       panel.style.display = 'flex';
+      if (!connected) showMenu();
     },
     // Envia a posição e suaviza o boneco do outro jogador
     update(dt, camera) {
       sendT += dt;
-      if (sendT >= 0.1 && peer.open) {
+      if (sendT >= 0.1 && net.open) {
         sendT = 0;
-        peer.send({ t: 'p', x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: camera.rotation.y });
+        net.send({ t: 'p', x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: camera.rotation.y });
       }
       if (remoteTarget && avatar.visible) {
         const k = Math.min(1, dt * 12);
@@ -140,8 +151,7 @@ export function createOnline({ THREE, scene, onConnected, onClose }) {
       }
     },
     get connected() {
-      return peer.open;
-    },
-    peer
+      return connected;
+    }
   };
 }
