@@ -11,6 +11,7 @@ import { createCS } from './cs.js';
 import { loadProgress, saveProgress } from './save.js';
 import { showLogin } from './login.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
+import { createOnline } from './online.js';
 
 // Física (escombros). Se o CDN falhar, o jogo continua sem física.
 let CANNON = null;
@@ -83,6 +84,7 @@ const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, en
 const squad = createSquad(THREE, scene, world, state, camera);
 const csMode = createCS(THREE, scene, world, state, camera, sun, renderer);
 const moneyEl = document.querySelector('#money');
+const online = createOnline({ THREE, scene, onConnected: () => showMsg('AMIGO CONECTADO'), onClose: () => {} });
 
 // Mundo físico: gravidade e chão. Escombros caem, batem e rolam.
 const physics = CANNON ? new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) }) : null;
@@ -200,6 +202,7 @@ const settingsMenu = createSettings({
 // Menu principal: JOGAR começa a partida
 const mainMenu = createMenu({
   onPlay: (mode, diff) => startGame(mode, diff),
+  onOnline: () => online.open(),
   onSettings: () => settingsMenu.show()
 });
 
@@ -307,11 +310,21 @@ function showMsg(text) {
   }, 2200);
 }
 
-document.querySelector('#leave')?.addEventListener('pointerdown', (e) => {
+// SAIR: espera o progresso ser salvo e volta ao menu (recarrega o jogo)
+let leaving = false;
+document.querySelector('#leave')?.addEventListener('pointerdown', async (e) => {
   e.preventDefault();
+  if (leaving) return;
+  leaving = true;
   started = false;
-  saveProgress();
-  setTimeout(() => location.reload(), 150);
+  paused = true;
+  message.textContent = 'Saindo da partida...';
+  message.style.pointerEvents = 'none';
+  try {
+    await saveProgress();
+  } finally {
+    location.reload();
+  }
 });
 
 const hpFill = document.querySelector('#hp-fill');
@@ -418,6 +431,7 @@ function loop(now) {
   }
   camera.position.add(camOffset);
 
+  online.update(dt, camera);
   updateHud();
   renderer.render(scene, camera);
 }
