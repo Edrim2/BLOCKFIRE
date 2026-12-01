@@ -4,7 +4,9 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const root = path.resolve(__dirname, '..');
+// O jogo pronto fica em www/ (gerado por "npm run build").
+// Servir a raiz do repositório entregava o servidor de sinalização no lugar do jogo.
+const root = path.resolve(__dirname, '..', 'www');
 
 const mime = {
     '.html': 'text/html',

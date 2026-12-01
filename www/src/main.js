@@ -288,8 +288,12 @@ window.addEventListener('keydown', e => {
   if (e.code === 'ShiftLeft' && !paused) player.dash();
 });
 
-renderer.domElement.addEventListener('click', () => {
-  if (started && !paused && !controls.isTouch) shoot();
+// PC: segurar o botão esquerdo atira. Nas armas automáticas o disparo
+// continua sozinho enquanto o botão estiver pressionado (weapons.update).
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (!started || paused || controls.isTouch) return;
+  weapon.beginTrigger(e.pointerId);
+  shoot();
 });
 
 function shoot() {

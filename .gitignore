@@ -1,0 +1,10 @@
+# Dependências instaladas (npm install / npm ci)
+node_modules/
+
+# Pacotes gerados
+dist/
+android/
+
+# Sistema
+.DS_Store
+Thumbs.db
