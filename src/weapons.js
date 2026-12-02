@@ -232,13 +232,26 @@ const PRESETS = [
     pattern: RECOIL_AK,
     sound: rifleSound
   },
-  {
-    name: 'ESPINGARDA', damage: 22, auto: false, fireRate: 0.8,
-    pellets: 6, spread: 0.07, moveSpread: 0.03, range: 30, mag: 6, reload: 2.1, reserve: 4,
-    recoil: 0.2, pull: 0.06, barrel: 0.65, body: 0x6b4a2e,
-    pattern: [[0.06, 0.005], [0.05, -0.005]],
-    sound: shotgunSound
-  },
+{
+  name: 'ESPINGARDA',
+  damage: 22,
+  auto: false,
+  fireRate: 0.8,
+  pellets: 6,
+  spread: 0.07,
+  moveSpread: 0.03,
+  range: 30,
+  mag: 6,
+  reload: 2.1,
+  shellReload: 0.62,
+  reserve: 4,
+  recoil: 0.2,
+  pull: 0.06,
+  barrel: 0.65,
+  body: 0x6b4a2e,
+  pattern: [[0.06, 0.005], [0.05, -0.005]],
+  sound: shotgunSound
+},
   {
     name: 'GRANADA HE', utilityType: 'he', damage: 80, radius: 6, throwable: true,
     auto: false, fireRate: 1, pellets: 1, spread: 0,
@@ -345,7 +358,13 @@ this.shotgunPump = null;
     this.iceWalls = [];
 
     this.presets = PRESETS;
-    this.state = PRESETS.map(p => ({ ammo: p.mag, reloadT: 0 }));
+  this.state = PRESETS.map(p => ({
+  ammo: p.mag,
+  reloadT: 0,
+  shotgunReloading: false
+}));
+
+this.shotgunReloading = false;
     this.ammo = 0;
     this.reloadT = 0;
 
@@ -422,18 +441,28 @@ this.shotgunPump = null;
     });
 
     // Mira do sniper no PC: botão direito
-    window.addEventListener('pointerdown', e => {
-      if (e.button !== 2 || e.target?.closest?.('button')) return;
-      e.preventDefault();
-      this.beginAim(e.pointerId);
-    });
-    window.addEventListener('pointerup', e => this.endAim(e.pointerId));
-    window.addEventListener('pointercancel', e => this.endAim(e.pointerId));
-    window.addEventListener('contextmenu', e => e.preventDefault());
-    window.addEventListener('blur', () => {
-      this.aimPointers.clear();
-      this.setAiming(false);
-    });
+  window.addEventListener('pointerdown', e => {
+  if (e.button !== 2 || e.target?.closest?.('button')) return;
+
+  e.preventDefault();
+  this.beginAim(e.pointerId);
+});
+
+window.addEventListener('pointerup', e => {
+  if (e.pointerType === 'mouse' && e.button !== 2) return;
+  this.endAim(e.pointerId);
+});
+
+window.addEventListener('pointercancel', e => {
+  this.endAim(e.pointerId);
+});
+
+window.addEventListener('contextmenu', e => e.preventDefault());
+
+window.addEventListener('blur', () => {
+  this.aimPointers.clear();
+  this.setAiming(false);
+});
 
     const fireBtn = document.querySelector('#fire');
 
@@ -443,13 +472,15 @@ this.shotgunPump = null;
       this.beginTrigger(e.pointerId);
     });
 
-    window.addEventListener('pointerup', e => {
-      this.endTrigger(e.pointerId);
-    });
+window.addEventListener('pointerup', e => {
+  // Only LMB release should stop firing.
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  this.endTrigger(e.pointerId);
+});
 
-    window.addEventListener('pointercancel', e => {
-      this.endTrigger(e.pointerId);
-    });
+window.addEventListener('pointercancel', e => {
+  this.endTrigger(e.pointerId);
+});
 
     window.addEventListener('blur', () => this.clearTriggers());
 
@@ -827,9 +858,35 @@ this.pumpT = 0;
       this.model.remove(child);
     }
 
-    this.weaponGroup = new this.THREE.Group();
-    this.handGroup = new this.THREE.Group();
-    this.model.add(this.weaponGroup, this.handGroup);
+this.weaponGroup = new this.THREE.Group();
+
+this.handGroup = new this.THREE.Group();
+
+this.rightHandGroup = new this.THREE.Group();
+
+const tube = (
+  color, x, y, z, radius, length,
+  parent = this.weaponGroup
+) => {
+  const mesh = new this.THREE.Mesh(
+    new this.THREE.CylinderGeometry(radius, radius, length, 8),
+    this.gunMat(color)
+  );
+
+  mesh.rotation.x = Math.PI / 2;
+  mesh.position.set(x, y, z);
+  mesh.renderOrder = 999;
+  mesh.castShadow = true;
+
+  parent.add(mesh);
+  return mesh;
+};
+
+this.model.add(
+  this.weaponGroup,
+  this.handGroup,
+  this.rightHandGroup
+);
     this.muzzle = new this.THREE.Object3D();
     this.weaponGroup.add(this.muzzle);
 
@@ -847,7 +904,16 @@ this.pumpT = 0;
       heldGrenade.position.set(0.19, -0.17, -0.29);
       heldGrenade.scale.setScalar(0.9);
       this.weaponGroup.add(heldGrenade);
-      part(skin, 0.16, -0.25, -0.12, 0.25, 0.19, 0.34, this.handGroup);
+     part(
+  skin,
+  0.16,
+  -0.25,
+  -0.12,
+  0.25,
+  0.19,
+  0.34,
+  this.rightHandGroup
+);
       this.muzzle.position.set(0.19, -0.18, -0.4);
       this.flash = new this.THREE.Group();
       this.flash.visible = false;
@@ -856,91 +922,487 @@ this.pumpT = 0;
       return;
     }
 
-    switch (p.name) {
-      case 'PISTOLA': {
-        part(body, 0, 0, -0.25, 0.14, 0.13, 0.43);
-        part(0x3a4148, 0, 0.075, -0.27, 0.125, 0.055, 0.42);
-        part(dark, 0, 0.025, -0.49, 0.052, 0.05, 0.12);
-        part(rubber, 0, -0.14, -0.06, 0.105, 0.24, 0.15).rotation.x = 0.18;
-        part(dark, 0, -0.08, -0.17, 0.055, 0.11, 0.06);
-        part(trim, 0, 0.105, -0.24, 0.035, 0.025, 0.07);
-        part(0x111418, 0, 0.105, -0.46, 0.035, 0.035, 0.05);
-        this.muzzle.position.set(0, 0.015, -0.57);
-        break;
-      }
-      case 'RIFLE': {
-        part(0x3d4a2f, 0, 0, -0.26, 0.16, 0.16, 0.48);
-        part(0x303b2a, 0, -0.015, 0.12, 0.14, 0.13, 0.3);
-        part(0x1b211a, 0, -0.02, 0.29, 0.17, 0.16, 0.16);
-        part(0x30383e, 0, 0, -0.72, 0.075, 0.075, 0.8);
-        part(0x424b40, 0, -0.01, -0.45, 0.16, 0.13, 0.38);
-        part(0x171b1f, 0, -0.18, -0.23, 0.12, 0.25, 0.19);
-        part(0x20272c, 0, 0.13, -0.36, 0.045, 0.08, 0.09);
-        part(0x20272c, 0, 0.13, -0.74, 0.055, 0.08, 0.08);
-        part(0x9aa1a5, 0.085, 0.005, -0.4, 0.018, 0.018, 0.12);
-        this.muzzle.position.set(0, 0.005, -1.14);
-        break;
-      }
-      case 'ESPINGARDA': {
-        part(0x65452e, 0, -0.015, 0.1, 0.15, 0.16, 0.38);
-        part(0x6b4a2e, 0, 0.005, -0.24, 0.16, 0.15, 0.45);
-        part(0x20252a, 0, 0.015, -0.77, 0.07, 0.07, 0.93);
-        part(0x252a2e, 0, -0.105, -0.72, 0.06, 0.06, 0.82);
-      this.shotgunPump = new this.THREE.Group();
-this.weaponGroup.add(this.shotgunPump);
+  switch (p.name) {
 
-part(
-  0x8a633d,
-  0,
-  -0.095,
-  -0.46,
-  0.16,
-  0.12,
-  0.27,
-  this.shotgunPump
-);
-        part(0x1a1e22, 0, -0.13, -0.25, 0.12, 0.1, 0.15);
-        part(trim, 0, 0.105, -0.4, 0.035, 0.025, 0.07);
-        this.muzzle.position.set(0, 0.02, -1.25);
-        break;
-      }
-      case 'SUBMETRALHADORA': {
-        part(0x2a2f36, 0, 0, -0.25, 0.15, 0.15, 0.43);
-        part(0x1b2025, 0, 0.015, -0.51, 0.065, 0.065, 0.48);
-        part(0x303941, 0, -0.16, -0.24, 0.1, 0.22, 0.14);
-        part(0x151a1f, 0.095, -0.005, -0.23, 0.075, 0.23, 0.12);
-        part(0x20262b, 0, 0.01, 0.12, 0.12, 0.12, 0.28);
-        part(0x272d33, 0, 0.115, -0.35, 0.12, 0.075, 0.22);
-        part(trim, 0, 0.12, -0.58, 0.03, 0.03, 0.07);
-        this.muzzle.position.set(0, 0.01, -0.82);
-        break;
-      }
-      case 'SNIPER': {
-        part(0x3b4a3a, 0, -0.005, -0.22, 0.17, 0.16, 0.47);
-        part(0x252b2e, 0, 0.01, -0.91, 0.065, 0.065, 1.18);
-        part(0x3f4a3d, 0, -0.03, -0.48, 0.15, 0.13, 0.52);
-        part(0x22272b, 0, 0.145, -0.36, 0.115, 0.115, 0.43);
-        part(0x15191d, 0, 0.145, -0.36, 0.075, 0.075, 0.48);
-        part(0x1d2226, 0, 0.145, -0.59, 0.16, 0.035, 0.045);
-        part(0x1d2226, 0, 0.145, -0.13, 0.16, 0.035, 0.045);
-        part(0x252b2d, 0, -0.17, -0.14, 0.11, 0.27, 0.18);
-        part(0xb3b7b1, 0, 0.105, -0.95, 0.03, 0.03, 0.1);
-        part(0x171b20, 0, 0.035, -1.55, 0.055, 0.055, 0.16);
-        this.muzzle.position.set(0, 0.01, -1.66);
-        break;
-      }
-      default: {
-        part(body, 0, 0, -0.25, 0.14, 0.14, 0.5);
-        part(dark, 0, 0, -0.7, 0.06, 0.06, p.barrel || 0.6);
-        this.muzzle.position.set(0, 0.01, -0.9);
-      }
+  case 'PISTOLA': {
+
+    // Main lower frame.
+    part(body, 0, -0.005, -0.24, 0.17, 0.13, 0.43);
+
+    // Upper slide.
+    part(0x353d45, 0, 0.085, -0.27, 0.165, 0.085, 0.52);
+    part(0x252b31, 0, 0.13, -0.27, 0.14, 0.025, 0.47);
+
+    // Front and rear slide sections.
+    part(0x252b31, 0, 0.075, -0.51, 0.17, 0.08, 0.07);
+    part(0x252b31, 0, 0.075, -0.035, 0.17, 0.08, 0.07);
+
+    // Barrel.
+    tube(metal, 0, 0.025, -0.58, 0.042, 0.43);
+    tube(dark, 0, 0.025, -0.80, 0.048, 0.035);
+
+    // Muzzle opening.
+    part(0x080b0e, 0, 0.025, -0.822, 0.055, 0.055, 0.018);
+
+    // Ejection port.
+    part(0x10151a, 0.085, 0.075, -0.30, 0.012, 0.043, 0.15);
+    part(0x8c969d, 0.092, 0.076, -0.30, 0.008, 0.025, 0.08);
+
+    // Slide serrations.
+    for (let i = 0; i < 5; i++) {
+      const z = -0.055 - i * 0.035;
+
+      part(0x171c21, 0.085, 0.075, z, 0.012, 0.052, 0.015);
+      part(0x171c21, -0.085, 0.075, z, 0.012, 0.052, 0.015);
     }
 
-    // Rectangular forearms and palms make the hands visibly grip the weapon.
-    part(skin, 0.205, -0.255, 0.13, 0.25, 0.24, 0.53, this.handGroup).rotation.y = -0.18;
-    part(skin, 0.125, -0.145, -0.10, 0.25, 0.19, 0.27, this.handGroup).rotation.y = -0.12;
-    part(skin, -0.215, -0.265, -0.12, 0.25, 0.24, 0.53, this.handGroup).rotation.y = 0.18;
-    part(skin, -0.115, -0.145, -0.43, 0.25, 0.19, 0.27, this.handGroup).rotation.y = 0.12;
+    // Front sight.
+    part(dark, 0, 0.151, -0.49, 0.045, 0.035, 0.035);
+
+    // Rear sight.
+    part(dark, 0, 0.151, -0.06, 0.065, 0.035, 0.045);
+    part(0x9aa1a5, 0, 0.169, -0.06, 0.018, 0.012, 0.025);
+
+    // Grip.
+    const grip = part(rubber, 0, -0.16, -0.025, 0.135, 0.30, 0.17);
+    grip.rotation.x = -0.16;
+
+    // Grip side panels.
+    part(0x30353a, 0.073, -0.16, -0.025, 0.018, 0.22, 0.15);
+    part(0x30353a, -0.073, -0.16, -0.025, 0.018, 0.22, 0.15);
+
+    // Grip grooves.
+    for (let i = 0; i < 4; i++) {
+      part(dark, 0.085, -0.09 - i * 0.045, -0.025, 0.01, 0.014, 0.105);
+      part(dark, -0.085, -0.09 - i * 0.045, -0.025, 0.01, 0.014, 0.105);
+    }
+
+    // Magazine base.
+    part(0x11161a, 0, -0.315, -0.025, 0.115, 0.035, 0.145);
+
+    // Trigger guard.
+    part(metal, 0, -0.115, -0.20, 0.105, 0.035, 0.16);
+    part(dark, 0, -0.085, -0.23, 0.025, 0.065, 0.025);
+
+    // Safety controls.
+    part(0x8c969d, 0.095, 0.005, -0.10, 0.025, 0.045, 0.065);
+    part(0x171c21, -0.095, 0.005, -0.10, 0.025, 0.045, 0.065);
+
+    // Under-barrel accessory rail.
+    part(dark, 0, -0.09, -0.42, 0.09, 0.025, 0.20);
+
+    this.muzzle.position.set(0, 0.025, -0.84);
+    break;
+  }
+
+  case 'RIFLE': {
+
+    // Rear stock.
+    part(0x30372c, 0, -0.015, 0.36, 0.17, 0.17, 0.37);
+    part(0x202521, 0, -0.015, 0.56, 0.19, 0.20, 0.085);
+
+    // Stock adjustment section.
+    part(0x171c20, 0, 0.035, 0.20, 0.12, 0.07, 0.20);
+    part(0x202521, 0, 0.10, 0.36, 0.12, 0.045, 0.27);
+
+    // Stock adjustment holes.
+    for (let i = 0; i < 3; i++) {
+      part(dark, 0.09, -0.005, 0.23 + i * 0.075, 0.012, 0.035, 0.035);
+    }
+
+    // Receiver.
+    part(0x384337, 0, 0.005, -0.28, 0.19, 0.19, 0.48);
+    part(0x30383a, 0, 0.095, -0.28, 0.18, 0.045, 0.43);
+
+    // Upper receiver.
+    part(0x30383b, 0, 0.135, -0.30, 0.15, 0.045, 0.40);
+
+    // Handguard.
+    part(0x303a2d, 0, 0.005, -0.79, 0.19, 0.17, 0.66);
+    part(0x242d25, 0, -0.005, -0.79, 0.20, 0.11, 0.63);
+
+    // Internal barrel.
+    tube(metal, 0, 0.015, -1.31, 0.034, 0.54);
+
+    // Flash hider.
+    tube(dark, 0, 0.015, -1.60, 0.055, 0.12);
+
+    part(dark, 0, 0.015, -1.665, 0.065, 0.065, 0.035);
+
+    // Barrel gas block.
+    part(0x252b30, 0, 0.025, -1.075, 0.125, 0.12, 0.10);
+
+    // Gas system.
+    tube(0x20262b, 0, 0.085, -1.06, 0.018, 0.20);
+
+    // Full-length top rail.
+    part(dark, 0, 0.153, -0.78, 0.115, 0.035, 1.28);
+
+    // Top rail teeth.
+    for (let i = 0; i < 12; i++) {
+      part(0x41484d, 0, 0.178, -0.20 - i * 0.105, 0.12, 0.015, 0.025);
+    }
+
+    // Side rails.
+    part(0x1e252a, 0.105, 0.005, -0.79, 0.025, 0.12, 0.58);
+    part(0x1e252a, -0.105, 0.005, -0.79, 0.025, 0.12, 0.58);
+
+    // Rail grooves.
+    for (let i = 0; i < 8; i++) {
+      const z = -0.53 - i * 0.07;
+
+      part(0x11171b, 0.119, 0.005, z, 0.012, 0.045, 0.025);
+      part(0x11171b, -0.119, 0.005, z, 0.012, 0.045, 0.025);
+    }
+
+    // Magazine.
+    part(0x202629, 0, -0.205, -0.28, 0.15, 0.31, 0.18);
+    part(0x151a1e, 0, -0.365, -0.28, 0.17, 0.035, 0.19);
+
+    // Magazine front curve.
+    part(0x252b2d, 0, -0.29, -0.365, 0.13, 0.15, 0.035);
+
+    // Magazine ribs.
+    for (let i = 0; i < 5; i++) {
+      part(0x41484a, 0, -0.13 - i * 0.045, -0.375, 0.12, 0.012, 0.012);
+    }
+
+    // Pistol grip.
+    const grip = part(rubber, 0, -0.18, -0.005, 0.125, 0.28, 0.17);
+    grip.rotation.x = -0.20;
+
+    // Grip base.
+    part(0x15191d, 0, -0.32, -0.005, 0.13, 0.035, 0.18);
+
+    // Trigger guard and trigger.
+    part(metal, 0, -0.125, -0.18, 0.12, 0.035, 0.17);
+    part(dark, 0, -0.09, -0.21, 0.025, 0.07, 0.03);
+
+    // Ejection port.
+    part(0x101519, 0.101, 0.045, -0.30, 0.015, 0.065, 0.16);
+    part(0x8c969d, 0.112, 0.045, -0.30, 0.01, 0.035, 0.09);
+
+    // Charging handle.
+    part(0x858c8f, 0.12, 0.095, -0.12, 0.045, 0.04, 0.10);
+
+    // Front sight.
+    part(dark, 0, 0.22, -1.02, 0.065, 0.12, 0.07);
+    part(0x171b20, 0, 0.28, -1.02, 0.025, 0.055, 0.025);
+
+    // Rear sight.
+    part(dark, 0, 0.22, -0.13, 0.07, 0.10, 0.06);
+
+    // Sling attachment points.
+    part(0x858c8f, 0.105, -0.005, 0.19, 0.045, 0.055, 0.055);
+    part(0x858c8f, -0.105, -0.005, 0.19, 0.045, 0.055, 0.055);
+
+    this.muzzle.position.set(0, 0.015, -1.69);
+    break;
+  }
+
+
+  case 'ESPINGARDA': {
+
+    // Rear stock.
+    part(0x684c32, 0, -0.005, 0.37, 0.17, 0.17, 0.39);
+    part(0x20252a, 0, -0.005, 0.59, 0.19, 0.20, 0.065);
+
+    // Stock cheek rest.
+    part(0x383e3d, 0, 0.105, 0.35, 0.14, 0.045, 0.29);
+
+    // Receiver.
+    part(0x30363b, 0, 0.01, -0.28, 0.19, 0.19, 0.47);
+    part(0x252b30, 0, 0.115, -0.28, 0.17, 0.04, 0.40);
+
+    // Ejection port.
+    part(dark, 0.098, 0.025, -0.30, 0.015, 0.075, 0.19);
+    part(trim, 0.11, 0.025, -0.30, 0.012, 0.035, 0.12);
+
+    // Bolt handle.
+    part(0x8c969d, 0.13, 0.045, -0.12, 0.075, 0.045, 0.045);
+    part(dark, 0.16, 0.045, -0.12, 0.035, 0.06, 0.06);
+
+    // Long barrel.
+    tube(0x252b30, 0, 0.035, -0.91, 0.043, 1.18);
+
+    // Muzzle.
+    tube(0x151a1e, 0, 0.035, -1.525, 0.055, 0.12);
+    part(0x080b0e, 0, 0.035, -1.59, 0.065, 0.065, 0.025);
+
+    // Magazine tube beneath the barrel.
+    tube(0x20262b, 0, -0.11, -0.90, 0.035, 1.05);
+
+    // Magazine tube front cap.
+    part(0x171c20, 0, -0.11, -1.44, 0.09, 0.09, 0.08);
+
+    // Pump assembly.
+    this.shotgunPump = new this.THREE.Group();
+    this.weaponGroup.add(this.shotgunPump);
+
+    // Fore-end handguard.
+    part(0x765335, 0, -0.125, -0.72, 0.205, 0.145, 0.43, this.shotgunPump);
+
+    // Fore-end protective upper section.
+    part(0x24292d, 0, -0.045, -0.72, 0.19, 0.035, 0.42, this.shotgunPump);
+
+    // Fore-end grooves.
+    for (let i = 0; i < 6; i++) {
+      part(
+        0x4e3726,
+        0,
+        -0.055,
+        -0.53 - i * 0.065,
+        0.21,
+        0.012,
+        0.018,
+        this.shotgunPump
+      );
+    }
+
+    // Pump side panels.
+    part(0x906b43, 0.108, -0.13, -0.72, 0.012, 0.085, 0.35, this.shotgunPump);
+    part(0x906b43, -0.108, -0.13, -0.72, 0.012, 0.085, 0.35, this.shotgunPump);
+
+    // Pump mounting tube.
+    tube(0x171c20, 0, -0.10, -0.76, 0.018, 0.50, this.shotgunPump);
+
+    // Pistol grip.
+    const grip = part(rubber, 0, -0.18, -0.005, 0.13, 0.28, 0.18);
+    grip.rotation.x = -0.18;
+
+    // Grip panels.
+    part(0x353a3c, 0.075, -0.18, -0.005, 0.016, 0.21, 0.15);
+    part(0x353a3c, -0.075, -0.18, -0.005, 0.016, 0.21, 0.15);
+
+    // Trigger and trigger guard.
+    part(metal, 0, -0.12, -0.19, 0.11, 0.035, 0.16);
+    part(dark, 0, -0.085, -0.22, 0.025, 0.065, 0.025);
+
+    // Top Picatinny rail.
+    part(dark, 0, 0.15, -0.65, 0.095, 0.035, 0.67);
+
+    // Rail teeth.
+    for (let i = 0; i < 7; i++) {
+      part(0x4b5155, 0, 0.175, -0.38 - i * 0.085, 0.10, 0.015, 0.024);
+    }
+
+    // Front sight.
+    part(dark, 0, 0.22, -1.40, 0.055, 0.10, 0.045);
+
+    // Rear ghost-ring sight.
+    part(dark, 0, 0.23, -0.20, 0.085, 0.085, 0.045);
+    part(0x8c969d, 0, 0.23, -0.20, 0.045, 0.045, 0.05);
+
+    // Sling attachment points.
+    part(trim, 0.10, -0.01, 0.26, 0.035, 0.06, 0.06);
+
+    this.muzzle.position.set(0, 0.035, -1.61);
+    break;
+  }
+
+  case 'SUBMETRALHADORA': {
+
+    // Compact rear folding stock.
+    part(0x252b30, 0, 0.015, 0.24, 0.13, 0.13, 0.30);
+    part(0x171c20, 0, 0.015, 0.43, 0.15, 0.16, 0.10);
+
+    // Stock hinge.
+    part(0x8c969d, 0, 0.015, 0.075, 0.17, 0.10, 0.10);
+
+    // Main receiver.
+    part(0x303740, 0, 0.015, -0.23, 0.19, 0.20, 0.50);
+    part(0x242a31, 0, 0.11, -0.25, 0.16, 0.035, 0.43);
+
+    // Compact front receiver.
+    part(0x272d34, 0, 0.015, -0.57, 0.15, 0.15, 0.19);
+
+    // Barrel.
+    tube(metal, 0, 0.025, -0.81, 0.032, 0.40);
+    tube(dark, 0, 0.025, -1.025, 0.045, 0.08);
+
+    // Muzzle crown.
+    part(0x080b0e, 0, 0.025, -1.07, 0.055, 0.055, 0.025);
+
+    // Front handguard.
+    part(0x242a31, 0, -0.04, -0.57, 0.17, 0.12, 0.20);
+
+    // Cooling vents.
+    for (let i = 0; i < 5; i++) {
+      const z = -0.48 - i * 0.035;
+
+      part(dark, 0.09, 0.015, z, 0.012, 0.035, 0.02);
+      part(dark, -0.09, 0.015, z, 0.012, 0.035, 0.02);
+    }
+
+    // Long top rail.
+    part(dark, 0, 0.15, -0.37, 0.12, 0.035, 0.72);
+
+    for (let i = 0; i < 7; i++) {
+      part(0x444c53, 0, 0.175, -0.10 - i * 0.095, 0.12, 0.015, 0.025);
+    }
+
+    // Compact optic.
+    part(0x171c21, 0, 0.235, -0.24, 0.105, 0.12, 0.17);
+    part(0x303840, 0, 0.235, -0.24, 0.08, 0.085, 0.13);
+    part(0x101519, 0, 0.235, -0.33, 0.085, 0.09, 0.025);
+    part(0x101519, 0, 0.235, -0.15, 0.085, 0.09, 0.025);
+
+    // Magazine inside grip.
+    part(0x20262b, 0, -0.22, -0.035, 0.12, 0.27, 0.15);
+    part(0x151a1f, 0, -0.36, -0.035, 0.14, 0.035, 0.17);
+
+    // Magazine grooves.
+    for (let i = 0; i < 5; i++) {
+      part(0x464d52, 0, -0.14 - i * 0.04, -0.118, 0.09, 0.012, 0.012);
+    }
+
+    // Grip panels.
+    part(rubber, 0.075, -0.15, -0.02, 0.018, 0.21, 0.13);
+    part(rubber, -0.075, -0.15, -0.02, 0.018, 0.21, 0.13);
+
+    // Trigger guard.
+    part(metal, 0, -0.115, -0.18, 0.105, 0.035, 0.14);
+    part(dark, 0, -0.085, -0.20, 0.025, 0.065, 0.025);
+
+    // Charging handle.
+    part(trim, 0.11, 0.06, -0.31, 0.055, 0.045, 0.07);
+
+    // Selector switch.
+    part(0x8c969d, 0.105, 0.005, -0.08, 0.025, 0.055, 0.065);
+
+    // Front sling attachment.
+    part(0x8c969d, -0.095, -0.025, -0.56, 0.035, 0.07, 0.055);
+
+    this.muzzle.position.set(0, 0.025, -1.08);
+    break;
+  }
+
+  case 'SNIPER': {
+
+    part(0x3b4938, 0, -0.015, 0.35, 0.18, 0.19, 0.58);
+
+    part(0x242a2b, 0, -0.015, 0.65, 0.20, 0.23, 0.09);
+
+    part(0x101519, 0, -0.015, 0.705, 0.19, 0.19, 0.035);
+
+    part(0x525d4d, 0, 0.12, 0.30, 0.15, 0.07, 0.36);
+
+    part(0x171d20, 0, 0.09, 0.10, 0.09, 0.035, 0.28);
+
+    part(0x424d3d, 0, 0.005, -0.28, 0.19, 0.20, 0.56);
+    part(0x303a32, 0, 0.105, -0.28, 0.17, 0.045, 0.50);
+
+    part(0x303a32, 0.098, 0.015, -0.28, 0.025, 0.12, 0.37);
+    part(0x303a32, -0.098, 0.015, -0.28, 0.025, 0.12, 0.37);
+
+    tube(metal, 0, 0.025, -1.28, 0.041, 1.42);
+
+    part(0x252c30, 0, 0.025, -0.72, 0.095, 0.095, 0.13);
+
+    tube(0x20262b, 0, 0.025, -2.04, 0.055, 0.15);
+
+    part(0x080c0f, 0.052, 0.025, -2.04, 0.012, 0.045, 0.075);
+    part(0x080c0f, -0.052, 0.025, -2.04, 0.012, 0.045, 0.075);
+
+    part(0x171d20, 0, 0.025, -1.68, 0.09, 0.09, 0.035);
+    part(0x171d20, 0, 0.025, -1.78, 0.09, 0.09, 0.035);
+
+    part(dark, 0, 0.16, -0.40, 0.12, 0.035, 0.65);
+
+    part(0x252b30, 0, 0.20, -0.23, 0.12, 0.085, 0.07);
+    part(0x252b30, 0, 0.20, -0.59, 0.12, 0.085, 0.07);
+
+    tube(0x171c21, 0, 0.32, -0.40, 0.075, 0.57);
+
+    tube(0x252b30, 0, 0.32, -0.075, 0.085, 0.13);
+    tube(0x101519, 0, 0.32, -0.005, 0.078, 0.025);
+
+    tube(0x252b30, 0, 0.32, -0.72, 0.105, 0.13);
+    tube(0x101519, 0, 0.32, -0.79, 0.095, 0.025);
+
+    tube(0x252b30, 0.09, 0.32, -0.40, 0.052, 0.13);
+    part(0x8c969d, 0.09, 0.405, -0.40, 0.035, 0.025, 0.045);
+
+    part(0x252b30, 0.11, 0.32, -0.52, 0.045, 0.06, 0.075);
+
+    part(0x8c969d, 0.13, 0.015, -0.16, 0.09, 0.04, 0.045);
+    part(0x171c20, 0.17, 0.015, -0.16, 0.045, 0.065, 0.06);
+
+    part(0x252b30, 0, 0.075, -0.15, 0.11, 0.055, 0.18);
+
+    const grip = part(rubber, 0, -0.18, -0.015, 0.14, 0.29, 0.18);
+    grip.rotation.x = -0.18;
+
+    part(0x444b45, 0.08, -0.18, -0.015, 0.018, 0.23, 0.15);
+    part(0x444b45, -0.08, -0.18, -0.015, 0.018, 0.23, 0.15);
+
+    part(0x242b2c, 0, -0.22, -0.30, 0.14, 0.29, 0.18);
+    part(0x171c20, 0, -0.37, -0.30, 0.16, 0.04, 0.20);
+
+    for (let i = 0; i < 4; i++) {
+      part(0x444b45, 0, -0.15 - i * 0.05, -0.395, 0.12, 0.012, 0.012);
+    }
+
+    part(metal, 0, -0.12, -0.19, 0.11, 0.035, 0.16);
+    part(dark, 0, -0.085, -0.22, 0.025, 0.065, 0.025);
+
+    part(0x252b30, 0, -0.07, -1.10, 0.14, 0.085, 0.11);
+
+    const bipodLeft = part(
+      0x252b30, -0.065, -0.23, -1.11,
+      0.035, 0.32, 0.045
+    );
+    bipodLeft.rotation.z = 0.22;
+
+    const bipodRight = part(
+      0x252b30, 0.065, -0.23, -1.11,
+      0.035, 0.32, 0.045
+    );
+    bipodRight.rotation.z = -0.22;
+
+    part(rubber, -0.10, -0.39, -1.11, 0.08, 0.035, 0.07);
+    part(rubber, 0.10, -0.39, -1.11, 0.08, 0.035, 0.07);
+
+    part(trim, 0.10, -0.04, 0.25, 0.04, 0.06, 0.06);
+
+    this.muzzle.position.set(0, 0.025, -2.13);
+    break;
+  }
+
+
+  default: {
+
+    part(body, 0, 0, -0.25, 0.16, 0.15, 0.48);
+    part(dark, 0, 0, -0.70, 0.07, 0.07, p.barrel || 0.6);
+
+    this.muzzle.position.set(0, 0.01, -0.90);
+    break;
+  }
+}
+
+part(
+  skin, 0.205, -0.255, 0.13,
+  0.25, 0.24, 0.53,
+  this.rightHandGroup
+).rotation.y = -0.18;
+
+part(
+  skin, 0.125, -0.145, -0.10,
+  0.25, 0.19, 0.27,
+  this.rightHandGroup
+).rotation.y = -0.12;
+
+part(
+  skin, -0.215, -0.265, -0.12,
+  0.25, 0.24, 0.53,
+  this.handGroup
+).rotation.y = 0.18;
+
+part(
+  skin, -0.115, -0.145, -0.43,
+  0.25, 0.19, 0.27,
+  this.handGroup
+).rotation.y = 0.12;
 
     this.flash = new this.THREE.Group();
     const a = new this.THREE.Mesh(this.gunBox, this.flashMat);
@@ -972,18 +1434,22 @@ part(
 
     // Guarda a munição e recarga da arma anterior.
     const previousIndex = this.index;
-    if (this.preset) {
-      this.state[this.index] = {
-        ammo: this.ammo,
-        reloadT: this.reloadT
-      };
-    }
+   if (this.preset) {
+  this.state[this.index] = {
+    ammo: this.ammo,
+    reloadT: this.reloadT,
+    shotgunReloading: this.shotgunReloading
+  };
+}
+
+    
 
     this.index = i;
     this.preset = PRESETS[i];
 
     this.ammo = this.state[i].ammo;
     this.reloadT = this.state[i].reloadT;
+    this.shotgunReloading = !!this.state[i].shotgunReloading;
 
     this.buildModel(this.preset);
     if (this.onSelect) this.onSelect(i, previousIndex);
@@ -998,21 +1464,62 @@ part(
 
   // ---------- Recarga e disparo ----------
 
-  startReload() {
-    const p = this.preset;
+cancelReload() {
+  if (this.reloadT <= 0 && !this.shotgunReloading) return false;
 
-    if ((p.utilityType && this.limitReserve) || this.reloadT > 0 || this.ammo === p.mag) return;
-    if (this.limitReserve && p.reserve !== 0 && (this.reserveAmmo[this.index] || 0) <= 0) return;
+  this.reloadT = 0;
+  this.shotgunReloading = false;
 
-    this.reloadT = p.reload;
-    reloadStartSound();
-    this.updateLabel();
+  this.state[this.index] = {
+    ammo: this.ammo,
+    reloadT: 0,
+    shotgunReloading: false
+  };
+
+  this.updateLabel();
+  return true;
+}
+
+startReload() {
+  const p = this.preset;
+
+  if (this.reloadT > 0) {
+    this.cancelReload();
+    return;
   }
+
+  if (!p || p.reload <= 0 || this.ammo >= p.mag) return;
+  if (p.utilityType && this.limitReserve) return;
+
+  if (
+    this.limitReserve &&
+    p.reserve !== 0 &&
+    (this.reserveAmmo[this.index] || 0) <= 0
+  ) return;
+
+  this.shotgunReloading = p.name === 'ESPINGARDA';
+
+  this.reloadT = this.shotgunReloading
+    ? (p.shellReload || 0.62)
+    : p.reload;
+
+  reloadStartSound();
+  this.updateLabel();
+}
 
   fire() {
     if (this.locked) return false;
     if (this.allowed && !this.allowed.has(this.index)) return false;
-    if (this.cooldown > 0 || this.reloadT > 0) return false;
+  if (this.cooldown > 0) return false;
+
+if (this.reloadT > 0) {
+
+  if (this.shotgunReloading && this.ammo > 0) {
+    this.cancelReload();
+  } else {
+    return false;
+  }
+}
 
     const p = this.preset;
 
@@ -1125,9 +1632,7 @@ this.camera.updateMatrixWorld(true);
       dir.clone().multiplyScalar(0.6)
     );
 
-    const vel = dir.multiplyScalar(Math.max(20, (p.speed || 16) * 1.35)).add(
-      new THREE.Vector3(0, 5.2, 0)
-    );
+    const vel = dir.multiplyScalar(Math.max(28, (p.speed || 16) * 1.65)) .add(new THREE.Vector3(0, 2.8, 0));
 
     const mesh = this.createGrenadeMesh(p.utilityType || 'he');
     mesh.scale.setScalar(1.12);
@@ -1673,70 +2178,147 @@ updateModelVisibility() {
   this.model.visible = allowed && !hideSniper;
 }
 
-  updateModel() {
-   this.updateModelVisibility();
-    this.camera.updateMatrixWorld();
+updateModel() {
+  this.updateModelVisibility();
+  this.camera.updateMatrixWorld();
 
-    const p = this.preset;
-const reloadProg = this.reloadT > 0 && p.reload > 0
-  ? Math.max(0, Math.min(1, 1 - this.reloadT / p.reload))
-  : 0;
+  const T = this.THREE;
+  const p = this.preset;
 
-const reloadWave = Math.sin(reloadProg * Math.PI);
+  const smoothstep = (a, b, x) => {
+    const t = T.MathUtils.clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
 
-const dip = reloadWave * (p.throwable ? 0.24 : 0.10);
-    const swapDip = (this.swapT / 0.25) * 0.22;
-    const bobX = Math.sin(this.bobT * 0.5) * 0.009 * this.moveAmt;
-    const bobY = (0.5 - Math.cos(this.bobT)) * 0.010 * this.moveAmt;
-    const aim = this.aimBlend;
+  const reloadDuration = this.shotgunReloading
+    ? (p.shellReload || 0.62)
+    : (p.reload || 1);
 
-    const base = new this.THREE.Vector3(
-      this.THREE.MathUtils.lerp(0.28, 0.0, aim) + bobX + this.swayX,
-      this.THREE.MathUtils.lerp(-0.27, -0.205, aim) - bobY - dip - swapDip + this.swayY,
-      this.THREE.MathUtils.lerp(-0.5, -0.68, aim) + this.pull + this.shotKick
-    );
-    base.applyMatrix4(this.camera.matrixWorld);
-    this.model.position.copy(base);
+  const reloadProg = this.reloadT > 0 && reloadDuration > 0
+    ? T.MathUtils.clamp(1 - this.reloadT / reloadDuration, 0, 1)
+    : 0;
 
-    const throwSwing = this.throwT > 0
-      ? Math.sin((this.throwT / 0.3) * Math.PI) * 0.6
-      : 0;
-    const turnQ = new this.THREE.Quaternion().setFromEuler(
-      new this.THREE.Euler(this.swayY * 1.1, this.swayX * 1.15, -this.walkLean + this.swayX * 0.35)
-    );
-    const kickQ = new this.THREE.Quaternion().setFromEuler(
-      new this.THREE.Euler(this.kick + this.shotKick * 0.9 - throwSwing, this.shotYaw, this.shotRoll)
-    );
-    this.model.quaternion.copy(this.camera.quaternion).multiply(turnQ);
-    
-const weaponDrop = reloadWave * (p.throwable ? 0.24 : 0.12);
-const handDrop = reloadWave * (p.throwable ? 0.42 : 0.19);
+  // Magazine removal: left arm reaches down.
+  const removeMag = this.reloadT > 0 && !this.shotgunReloading
+    ? smoothstep(0.02, 0.25, reloadProg) *
+      (1 - smoothstep(0.38, 0.49, reloadProg))
+    : 0;
 
-this.weaponGroup.position.set(
-  0,
-  0.015 * aim - weaponDrop * 0.45,
-  -weaponDrop * 0.3
-);
+  // Magazine insertion: left arm returns upward to the weapon.
+  const insertMag = this.reloadT > 0 && !this.shotgunReloading
+    ? smoothstep(0.49, 0.65, reloadProg) *
+      (1 - smoothstep(0.84, 0.96, reloadProg))
+    : 0;
 
-this.weaponGroup.quaternion.copy(kickQ);
+  // Shotgun: repeated reach-and-insert motion for each shell.
+  const shellReach = this.reloadT > 0 && this.shotgunReloading
+    ? Math.sin(reloadProg * Math.PI)
+    : 0;
 
-this.weaponGroup.rotation.x += reloadWave * (
-  p.throwable ? 0.35 : 0.85
-);
+  const aim = this.aimBlend;
 
-this.handGroup.position.set(
-  0,
-  -handDrop,
-  -handDrop * 0.35
-);
+  const bobX = Math.sin(this.bobT * 0.5) * 0.009 * this.moveAmt;
+  const bobY = (0.5 - Math.cos(this.bobT)) * 0.010 * this.moveAmt;
 
-this.handGroup.rotation.set(
-  -reloadWave * (p.throwable ? 0.52 : 0.35),
-  0,
-  -this.walkLean * 0.45
-);
-    this.model.updateMatrixWorld(true);
+  const dip =
+    removeMag * 0.05 -
+    insertMag * 0.025 +
+    shellReach * 0.025;
+
+  const swapDip = (this.swapT / 0.25) * 0.22;
+
+  const base = new T.Vector3(
+    T.MathUtils.lerp(0.28, 0.0, aim) + bobX + this.swayX,
+    T.MathUtils.lerp(-0.27, -0.205, aim) -
+      bobY - dip - swapDip + this.swayY,
+    T.MathUtils.lerp(-0.5, -0.68, aim) +
+      this.pull + this.shotKick
+  );
+
+  base.applyMatrix4(this.camera.matrixWorld);
+  this.model.position.copy(base);
+
+  const throwSwing = this.throwT > 0
+    ? Math.sin((this.throwT / 0.22) * Math.PI) * 0.6
+    : 0;
+
+  const turnQ = new T.Quaternion().setFromEuler(
+    new T.Euler(
+      this.swayY * 1.1,
+      this.swayX * 1.15,
+      -this.walkLean + this.swayX * 0.35
+    )
+  );
+
+  const kickQ = new T.Quaternion().setFromEuler(
+    new T.Euler(
+      this.kick + this.shotKick * 0.9 - throwSwing,
+      this.shotYaw,
+      this.shotRoll
+    )
+  );
+
+  this.model.quaternion.copy(this.camera.quaternion).multiply(turnQ);
+
+  this.weaponGroup.position.set(
+    0,
+    0.015 * aim - removeMag * 0.055 + insertMag * 0.025,
+    -removeMag * 0.025 + insertMag * 0.015
+  );
+
+  this.weaponGroup.quaternion.copy(kickQ);
+
+  this.weaponGroup.rotation.x +=
+    removeMag * 0.75 +
+    insertMag * 0.38 +
+    shellReach * 0.18;
+
+  const pumpProgress = this.pumpT > 0
+    ? 1 - this.pumpT / this.pumpDuration
+    : 0;
+
+  const pumpStroke = pumpProgress < 0.42
+    ? smoothstep(0, 0.42, pumpProgress)
+    : 1 - smoothstep(0.42, 1, pumpProgress);
+
+  const pumpAmount = p.name === 'ESPINGARDA'
+    ? pumpStroke
+    : 0;
+
+  const pumpOffset = pumpAmount * 0.20;
+
+  if (this.shotgunPump) {
+    this.shotgunPump.position.z = pumpOffset;
   }
+
+  this.handGroup.position.set(
+    -removeMag * 0.025,
+    -removeMag * 0.22 +
+      insertMag * 0.11 -
+      shellReach * 0.07,
+    -removeMag * 0.08 -
+      insertMag * 0.10 -
+      shellReach * 0.14 +
+      pumpOffset * 0.65
+  );
+
+  this.handGroup.rotation.set(
+    -removeMag * 0.35 +
+      insertMag * 0.28 +
+      shellReach * 0.28 -
+      pumpAmount * 0.50,
+    0,
+    -this.walkLean * 0.45 +
+      removeMag * 0.20 -
+      insertMag * 0.20 +
+      pumpAmount * 0.25
+  );
+
+  this.rightHandGroup.position.set(0, 0, 0);
+  this.rightHandGroup.rotation.set(0, 0, 0);
+
+  this.model.updateMatrixWorld(true);
+}
 
   // ---------- Loop principal ----------
 
@@ -1783,53 +2365,78 @@ this.handGroup.rotation.set(
     this.swapT = Math.max(0, this.swapT - dt);
     this.throwT = Math.max(0, this.throwT - dt);
 
-    // Shotgun pump action.
+    // Shotgun 
 this.pumpT = Math.max(0, this.pumpT - dt);
 
-let pumpOffset = 0;
 
-if (this.pumpT > 0) {
-  const progress = 1 - this.pumpT / this.pumpDuration;
-
-  const stroke = progress < 0.35
-    ? progress / 0.35
-    : 1 - (progress - 0.35) / 0.65;
-
-  pumpOffset = 0.20 * Math.max(0, Math.min(1, stroke));
-}
-
-if (this.shotgunPump) {
-  this.shotgunPump.position.z = pumpOffset;
-}
-
-if (this.handGroup) {
-  this.handGroup.position.z = pumpOffset * 0.65;
-}
 
     // Armas automáticas continuam disparando enquanto o botão estiver pressionado.
     if (this.trigger && this.preset.auto) {
       this.fire();
     }
 
-    if (this.reloadT > 0) {
-      this.reloadT -= dt;
+ if (this.reloadT > 0) {
+  this.reloadT = Math.max(0, this.reloadT - dt);
 
-      if (this.reloadT <= 0) {
-        this.reloadT = 0;
+  if (this.reloadT <= 0) {
+    const p = this.preset;
 
-        // Puxa a munição da reserva (no CS o pente não se enche sozinho)
-        const mag = this.preset.mag;
-        const need = mag - this.ammo;
-        if (!this.limitReserve || this.preset.reserve === 0) {
-          this.ammo = mag;
-        } else {
-          const take = Math.min(need, this.reserveAmmo[this.index] || 0);
-          this.ammo += take;
-          this.reserveAmmo[this.index] = (this.reserveAmmo[this.index] || 0) - take;
+    if (this.shotgunReloading) {
+      const hasReserve =
+        !this.limitReserve ||
+        p.reserve === 0 ||
+        (this.reserveAmmo[this.index] || 0) > 0;
+
+      if (this.ammo < p.mag && hasReserve) {
+        this.ammo++;
+
+        if (this.limitReserve && p.reserve !== 0) {
+          this.reserveAmmo[this.index]--;
         }
+
         reloadEndSound();
       }
+
+      const canInsertAnother =
+        this.ammo < p.mag &&
+        (
+          !this.limitReserve ||
+          p.reserve === 0 ||
+          (this.reserveAmmo[this.index] || 0) > 0
+        );
+
+      if (canInsertAnother) {
+        // Start the next individual shell insertion.
+        this.reloadT = p.shellReload || 0.62;
+      } else {
+        this.shotgunReloading = false;
+      }
+    } else {
+      const mag = p.mag;
+      const need = mag - this.ammo;
+
+      if (!this.limitReserve || p.reserve === 0) {
+        this.ammo = mag;
+      } else {
+        const take = Math.min(
+          need,
+          this.reserveAmmo[this.index] || 0
+        );
+
+        this.ammo += take;
+        this.reserveAmmo[this.index] -= take;
+      }
+
+      reloadEndSound();
     }
+
+    this.state[this.index] = {
+      ammo: this.ammo,
+      reloadT: this.reloadT,
+      shotgunReloading: this.shotgunReloading
+    };
+  }
+}
 
     this.kick *= Math.exp(-dt * 13);
     this.pull *= Math.exp(-dt * 12);
@@ -1843,9 +2450,17 @@ if (this.handGroup) {
       const backP = Math.min(this.recoilPitch, dt * 0.55);
       const backY = Math.min(Math.abs(this.recoilYaw), dt * 0.35) * Math.sign(this.recoilYaw || 1);
       if (this.recoilPitch > 0.0001 || Math.abs(this.recoilYaw) > 0.0001) {
-        if (this.onRecoil) this.onRecoil(-backP, -backY);
-        this.recoilPitch = Math.max(0, this.recoilPitch - backP);
-        this.recoilYaw -= backY;
+    const partialRecovery = 0.40;
+
+if (this.onRecoil) {
+  this.onRecoil(
+    -backP * partialRecovery,
+    -backY * partialRecovery
+  );
+}
+
+this.recoilPitch = Math.max(0, this.recoilPitch - backP);
+this.recoilYaw -= backY;
       }
       if (this.cooldown <= 0) this.shotIndex = 0;
     }
@@ -1908,7 +2523,7 @@ if (this.handGroup) {
     for (let i = this.grenades.length - 1; i >= 0; i--) {
       const g = this.grenades[i];
 
-      g.vel.y -= 20 * dt;
+      g.vel.y -= 28 * dt;
       const previous = g.mesh.position.clone();
       const next = previous.clone().addScaledVector(g.vel, dt);
       const walls = this.enemies?.colliders || [];
