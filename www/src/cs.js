@@ -32,7 +32,9 @@ const PICK_R = 2.4;
 const BUY_RANGE = 16;
 
 // Recompensa de abate pelo índice da arma em weapons.js
-const KILL_BY_IDX = [300, 300, 900, 300, 600, 100]; // pistola, rifle, shotgun, granada, smg, sniper
+const KILL_BY_IDX = [300, 300, 900, 300, 600, 100]; // pistola, rifle, shotgun, HE, smg, sniper
+const UTILITY_INDEX = { he: 3, molotov: 6, flash: 7, smoke: 8 };
+const UTILITY_KEYS = new Set(Object.keys(UTILITY_INDEX));
 
 // Textura procedural por material (sem arquivo de imagem)
 function surfaceTexture(THREE, base, amp, repeat, style) {
@@ -341,6 +343,8 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
   let beepT = 0;
   let spectating = false;
   let lastHitAt = -999;
+  let lastPrimaryWeapon = 0;
+  let savedWeaponCallbacks = null;
 
   let tPlan = [];
   let lastRoundPlayerDead = false;
@@ -491,8 +495,9 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
 
   let hitTimer = 0;
   function hitMarker(head, killed) {
-    hitEl.textContent = killed ? '☠' : '✕';
-    hitEl.style.color = head || killed ? '#ff3b30' : '#ffffff';
+    hitEl.textContent = killed ? 'KILL!' : '✕';
+    hitEl.style.fontSize = killed ? '22px' : '28px';
+    hitEl.style.color = head || killed ? '#ff3030' : '#ffffff';
     hitEl.style.opacity = '1';
     hitTimer = 0.18;
   }
@@ -547,7 +552,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     if (on) refreshBuy();
   }
 
-  function applyWeaponSet() {
+  function applyWeaponSet(preferredIndex = null) {
     if (!weaponRef) return;
     const allowed = new Set();
     for (const item of owned) {
@@ -555,15 +560,93 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       if (it && it.idx != null) allowed.add(it.idx);
     }
     if (!allowed.has(0)) allowed.add(0);
+    for (const type of UTILITY_KEYS) {
+      if ((nades[type] || 0) > 0) allowed.add(UTILITY_INDEX[type]);
+    }
     weaponRef.allowed = allowed;
+    weaponRef.refreshHotbar?.();
+    if (!allowed.has(weaponRef.index)) {
+      const fallback = preferredIndex != null && allowed.has(preferredIndex)
+        ? preferredIndex
+        : (allowed.has(0) ? 0 : allowed.values().next().value);
+      if (fallback != null) weaponRef.select(fallback);
+    }
+  }
+
+  function syncUtilityAmmo() {
+    if (!weaponRef) return;
+    for (const type of UTILITY_KEYS) {
+      const idx = UTILITY_INDEX[type];
+      const ammo = nades[type] > 0 ? 1 : 0;
+      if (weaponRef.state[idx]) weaponRef.state[idx] = { ammo, reloadT: 0 };
+      if (weaponRef.index === idx) {
+        weaponRef.ammo = ammo;
+        weaponRef.reloadT = 0;
+      }
+    }
+    weaponRef.updateLabel?.();
+  }
+
+  function equipUtility(type) {
+    if (!weaponRef || !UTILITY_KEYS.has(type) || (nades[type] || 0) <= 0) return false;
+    if (!['buy', 'live'].includes(phase) || state.hp <= 0) return false;
+    if (!weaponRef.preset?.utilityType) lastPrimaryWeapon = weaponRef.index;
+    const idx = UTILITY_INDEX[type];
+    applyWeaponSet();
+    syncUtilityAmmo();
+    weaponRef.select(idx);
+    addFeed('UTILITÁRIO', `${type.toUpperCase()} EQUIPADA · CLIQUE PARA LANÇAR`, '#b7ff8a');
+    return true;
+  }
+
+  function onUtilityShot(type) {
+    if (!UTILITY_KEYS.has(type) || !weaponRef) return;
+    nades[type] = Math.max(0, (nades[type] || 0) - 1);
+    const idx = UTILITY_INDEX[type];
+    const remaining = nades[type];
+    if (remaining > 0) {
+      if (weaponRef.state[idx]) weaponRef.state[idx] = { ammo: 1, reloadT: 0 };
+      if (weaponRef.index === idx) weaponRef.ammo = 1;
+    } else {
+      if (weaponRef.state[idx]) weaponRef.state[idx] = { ammo: 0, reloadT: 0 };
+    }
+    applyWeaponSet(lastPrimaryWeapon);
+    syncUtilityAmmo();
+    addFeed('UTILITÁRIO', `${type.toUpperCase()} LANÇADA`, '#b7ff8a');
+  }
+
+  function onUtilityExplode(type, pos, radius) {
+    if (!enemiesRef || !pos) return;
+    if (type === 'smoke') {
+      addSmoke(pos.x, pos.z);
+      addFeed('SMOKE', 'COBRINDO A ÁREA', '#b7ff8a');
+      return;
+    }
+    if (type === 'flash') {
+      addFlash(pos.x, 1.5, pos.z, 0xffffff, 2.4, 0.35);
+      const playerDistance = Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z);
+      const playerVisible = enemiesRef.lineOfSight(pos.x, pos.z, camera.position.x, camera.position.z);
+      if (playerVisible && playerDistance < radius) {
+        blindT = Math.max(blindT, 2.6 * (1 - playerDistance / radius));
+      }
+      for (const e of enemiesRef.list) {
+        if (!e.alive || e.dead) continue;
+        const d = Math.hypot(e.x - pos.x, e.z - pos.z);
+        if (d < radius && enemiesRef.lineOfSight(pos.x, pos.z, e.x, e.z)) {
+          e.blindT = Math.max(e.blindT || 0, 3.2 * (1 - d / radius));
+        }
+      }
+      addFeed('FLASH', 'EXPLODIU', '#b7ff8a');
+    }
   }
 
   function fillWeapon(idx) {
     if (!weaponRef) return;
     const p = (weaponRef.presets && weaponRef.presets[idx]) || weaponRef.preset;
-    weaponRef.state[idx].ammo = p.mag;
+    const utilityAmmo = p.utilityType ? Math.min(1, nades[p.utilityType] || 0) : p.mag;
+    weaponRef.state[idx].ammo = utilityAmmo;
     weaponRef.state[idx].reloadT = 0;
-    weaponRef.ammo = p.mag;
+    weaponRef.ammo = utilityAmmo;
     weaponRef.reloadT = 0;
     const prop = p.reserve || 0;
     weaponRef.reserveAmmo[idx] = prop * p.mag;
@@ -600,7 +683,13 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       undo = () => { kit = false; };
     } else if (item.kind === 'nade') {
       nades[item.nade]++;
-      undo = () => { nades[item.nade]--; };
+      applyWeaponSet();
+      syncUtilityAmmo();
+      undo = () => {
+        nades[item.nade] = Math.max(0, nades[item.nade] - 1);
+        applyWeaponSet();
+        syncUtilityAmmo();
+      };
     }
 
     lastBuy = { name: item.name, price: item.price, undo };
@@ -652,56 +741,10 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     };
   }
 
-  let hePrev = 0;
-  function useHE() {
-    if (nades.he <= 0 || !weaponRef || state.hp <= 0) return;
-    nades.he--;
-    hePrev = weaponRef.index === 3 ? hePrev : weaponRef.index;
-    if (weaponRef.allowed) {
-      weaponRef.allowed.add(3);
-    }
-    weaponRef.state[3].ammo = 1;
-    weaponRef.ammo = 1;
-    weaponRef.reloadT = 0;
-    weaponRef.select(3);
-    addFeed('HE', 'LANÇADA · ATIRE', '#b7ff8a');
-  }
-
-  function useFlash() {
-    if (nades.flash <= 0 || state.hp <= 0) return;
-    nades.flash--;
-    const p = aimAhead(8);
-    addFlash(p.x, 1.6, p.z, 0xffffff, 1.2, 0.4);
-    beep(2200, 0.12, 0.05);
-    const d = Math.hypot(camera.position.x - p.x, camera.position.z - p.z);
-    blindT = Math.max(blindT, Math.max(0, 2.4 - d * 0.12));
-    if (enemiesRef) {
-      for (const e of enemiesRef.list) {
-        if (!e.alive) continue;
-        const de = Math.hypot(e.x - p.x, e.z - p.z);
-        if (de < 18 && enemiesRef.lineOfSight(p.x, p.z, e.x, e.z)) {
-          e.blindT = Math.max(e.blindT || 0, 3.5);
-        }
-      }
-    }
-    addFeed('FLASH', 'LANÇADA', '#b7ff8a');
-  }
-
-  function useSmoke() {
-    if (nades.smoke <= 0 || state.hp <= 0) return;
-    nades.smoke--;
-    const p = aimAhead(9);
-    addSmoke(p.x, p.z);
-    addFeed('SMOKE', 'LANÇADA', '#b7ff8a');
-  }
-
-  function useMolotov() {
-    if (nades.molotov <= 0 || state.hp <= 0) return;
-    nades.molotov--;
-    const p = aimAhead(9);
-    addFire(p.x, p.z);
-    addFeed('MOLOTOV', 'LANÇADO', '#ff8a2a');
-  }
+  function useHE() { return equipUtility('he'); }
+  function useFlash() { return equipUtility('flash'); }
+  function useSmoke() { return equipUtility('smoke'); }
+  function useMolotov() { return equipUtility('molotov'); }
 
   // ---------- Entrada (teclado + botões) ----------
   const queue = { buy: 0, he: 0, flash: 0, smoke: 0, molotov: 0, board: 0 };
@@ -878,6 +921,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
 
     if (weaponRef) {
       applyWeaponSet();
+      syncUtilityAmmo();
       let idx = weaponRef.index;
       if (weaponRef.allowed && !weaponRef.allowed.has(idx)) idx = 0;
       fillWeapon(idx);
@@ -951,6 +995,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     armor = 0; helmet = false; kit = false;
     nades = { he: 0, flash: 0, smoke: 0, molotov: 0 };
     lastBuy = null;
+    lastPrimaryWeapon = 0;
     matchOver = false;
     planted = false; plantedSite = null; plantedKey = null;
     bombT = 0;
@@ -959,6 +1004,8 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     weaponRef.locked = true;
     state.hp = 100;
     lastRoundPlayerDead = false;
+    applyWeaponSet();
+    syncUtilityAmmo();
     tPlan = planAttack(4);
 
     const s = tSpawn();
@@ -1000,6 +1047,21 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     weaponRef = weapon;
     active = true;
     weapon.limitReserve = true;
+    savedWeaponCallbacks = {
+      onExplode: weapon.onExplode,
+      onFireDamage: weapon.onFireDamage,
+      onUtilityShot: weapon.onUtilityShot,
+      onUtilityExplode: weapon.onUtilityExplode,
+      onSelect: weapon.onSelect
+    };
+    weapon.onExplode = (x, z, radius, damage) => enemies.damageArea(x, z, radius, damage);
+    weapon.onFireDamage = (x, z, radius, damage) => enemies.damageArea(x, z, radius, damage);
+    weapon.onUtilityShot = onUtilityShot;
+    weapon.onUtilityExplode = onUtilityExplode;
+    weapon.onSelect = (nextIndex, previousIndex) => {
+      const previousPreset = weapon.presets?.[previousIndex];
+      if (previousPreset && !previousPreset.utilityType) lastPrimaryWeapon = previousIndex;
+    };
 
     enemies.objectiveFor = ctGoal;
     enemies.smokeBlocks = smokeBlocks;
@@ -1063,7 +1125,17 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     if (weaponRef) {
       weaponRef.locked = false;
       weaponRef.allowed = null;
+      if (weaponRef.preset?.utilityType) weaponRef.select(0);
+      weaponRef.refreshHotbar?.();
       weaponRef.limitReserve = false;
+      if (savedWeaponCallbacks) {
+        weaponRef.onExplode = savedWeaponCallbacks.onExplode;
+        weaponRef.onFireDamage = savedWeaponCallbacks.onFireDamage;
+        weaponRef.onUtilityShot = savedWeaponCallbacks.onUtilityShot;
+        weaponRef.onUtilityExplode = savedWeaponCallbacks.onUtilityExplode;
+        weaponRef.onSelect = savedWeaponCallbacks.onSelect;
+        savedWeaponCallbacks = null;
+      }
       weaponRef.onHitEnemy = null;
       weaponRef.onShot = null;
       weaponRef.setScope?.(false);
@@ -1378,9 +1450,12 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       const info = nadeBtns[key];
       const n = nades[key] || 0;
       info.el.style.display = n > 0 ? 'block' : 'none';
-      info.el.textContent = `${info.label} ${n}`;
-      info.el.disabled = phase !== 'live' || state.hp <= 0;
-      info.el.style.opacity = (phase === 'live' && state.hp > 0) ? '1' : '0.45';
+      const utilityIndex = UTILITY_INDEX[key];
+      const selected = weaponRef && weaponRef.index === utilityIndex;
+      info.el.textContent = `${selected ? '▶ ' : ''}${info.label} ${n}`;
+      info.el.disabled = !['buy', 'live'].includes(phase) || state.hp <= 0;
+      info.el.style.opacity = (['buy', 'live'].includes(phase) && state.hp > 0) ? '1' : '0.45';
+      info.el.title = `Equipar ${info.label}; clique em ATIRAR para lançar`;
     }
 
     gearEl.innerHTML =
@@ -1534,12 +1609,6 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       const ev = endRound(outcome, reason);
       updateHud(dt);
       return ev;
-    }
-
-    // HE lançada: volta para a arma anterior e tira a granada da lista
-    if (weapon.index === 3 && weapon.ammo <= 0) {
-      if (weapon.allowed) weapon.allowed.delete(3);
-      weapon.select(hePrev === 3 ? 0 : hePrev);
     }
 
     updateHud(dt);

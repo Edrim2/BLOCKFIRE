@@ -80,6 +80,29 @@ const player = new Player(THREE, camera);
 const controls = new Controls(renderer.domElement, camera, player);
 const enemies = new Enemies(THREE, scene, state, world.colliders);
 const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, enemies);
+
+weapon.onAim = aiming => {
+  player.setAiming(aiming);
+  const dashButton = document.querySelector('#dash');
+  if (dashButton) {
+    dashButton.style.opacity = aiming ? '0.35' : '';
+    dashButton.setAttribute('aria-disabled', String(aiming));
+  }
+};
+
+weapon.onRecoil = (pitch, yaw) => {
+  const limit = Math.PI / 2 - 0.01;
+  controls.pitch = Math.max(-limit, Math.min(limit, controls.pitch - pitch));
+  controls.yaw += yaw;
+  camera.rotation.order = 'YXZ';
+  camera.rotation.x = controls.pitch;
+  camera.rotation.y = controls.yaw;
+};
+
+weapon.onFireDamage = (x, z, radius, damage) => {
+  enemies.damageArea(x, z, radius, damage);
+};
+
 const squad = createSquad(THREE, scene, world, state, camera);
 const csMode = createCS(THREE, scene, world, state, camera, sun, renderer);
 const moneyEl = document.querySelector('#money');
@@ -310,6 +333,7 @@ document.querySelector('#jump').addEventListener('pointerdown', e => {
 });
 
 document.querySelector('#fire').addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
   e.preventDefault();
   if (started && !paused) shoot();
 });
@@ -326,10 +350,12 @@ window.addEventListener('keydown', e => {
 // PC: segurar o botão esquerdo atira. Nas armas automáticas o disparo
 // continua sozinho enquanto o botão estiver pressionado (weapons.update).
 renderer.domElement.addEventListener('pointerdown', e => {
-  if (!started || paused || controls.isTouch || incapacitated()) return;
+  if (e.button !== 0 || !started || paused || controls.isTouch) return;
   weapon.beginTrigger(e.pointerId);
   shoot();
-});
+ });
+
+window.addEventListener('blur', () => weapon.clearTriggers());
 
 function shoot() {
   if (incapacitated()) return;

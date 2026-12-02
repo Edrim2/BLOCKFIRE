@@ -34,41 +34,67 @@ export class Allies {
     this.objectiveFor = null; // modo CS: objetivo de cada aliado
 
     this.box = new THREE.BoxGeometry(1, 1, 1);
-    this.bodyMat = new THREE.MeshLambertMaterial({ color: 0x2f6fd0 });
+    this.bodyMat = new THREE.MeshLambertMaterial({ color: 0x2868bf });
+    this.vestMat = new THREE.MeshLambertMaterial({ color: 0x174d91 });
     this.skinMat = new THREE.MeshLambertMaterial({ color: 0xd9a77e });
-    this.legsMat = new THREE.MeshLambertMaterial({ color: 0x2d3446 });
+    this.legsMat = new THREE.MeshLambertMaterial({ color: 0x273449 });
+    this.bootMat = new THREE.MeshLambertMaterial({ color: 0x171c24 });
+    this.beltMat = new THREE.MeshLambertMaterial({ color: 0x202b3a });
+    this.packMat = new THREE.MeshLambertMaterial({ color: 0x315f91 });
+    this.gunMat = new THREE.MeshLambertMaterial({ color: 0x20262d });
+    this.accentMat = new THREE.MeshLambertMaterial({ color: 0x66b8ff });
     this.tracerMat = new THREE.MeshBasicMaterial({ color: 0x6cc4ff });
   }
 
   makeGroup() {
-    const group = new this.THREE.Group();
+    const THREE = this.THREE;
+    const group = new THREE.Group();
+    group.rotation.order = 'YXZ';
 
-    // Pernas em dois pivôs separados: giram em volta do quadril ao andar
-    const legL = new this.THREE.Group();
-    legL.position.set(-0.17, 0.98, 0);
-    const legR = new this.THREE.Group();
-    legR.position.set(0.17, 0.98, 0);
+    const part = (parent, material, x, y, z, sx, sy, sz) => {
+      const mesh = new THREE.Mesh(this.box, material);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(sx, sy, sz);
+      mesh.castShadow = true;
+      parent.add(mesh);
+      return mesh;
+    };
+
+    const legL = new THREE.Group();
+    legL.position.set(-0.2, 0.95, 0);
+    const legR = new THREE.Group();
+    legR.position.set(0.2, 0.95, 0);
     group.add(legL, legR);
-
     for (const leg of [legL, legR]) {
-      const part = new this.THREE.Mesh(this.box, this.legsMat);
-      part.position.set(0, -0.49, 0);
-      part.scale.set(0.28, 0.98, 0.3);
-      leg.add(part);
+      part(leg, this.legsMat, 0, -0.35, 0, 0.3, 0.7, 0.3);
+      part(leg, this.bootMat, 0, -0.83, -0.04, 0.32, 0.24, 0.36);
+      part(leg, this.accentMat, 0, -0.12, -0.158, 0.19, 0.08, 0.018);
     }
 
-    const parts = [
-      [this.bodyMat, 0, 1.2, 0, 0.7, 0.9, 0.4],
-      [this.skinMat, 0, 1.85, 0, 0.42, 0.42, 0.42]
-    ];
-    for (const [material, x, y, z, sx, sy, sz] of parts) {
-      const part = new this.THREE.Mesh(this.box, material);
-      part.position.set(x, y, z);
-      part.scale.set(sx, sy, sz);
-      group.add(part);
-    }
+    part(group, this.bodyMat, 0, 1.2, 0, 0.7, 0.9, 0.4);
+    part(group, this.vestMat, 0, 1.22, -0.03, 0.76, 0.62, 0.44);
+    part(group, this.beltMat, 0, 0.84, 0, 0.72, 0.1, 0.42);
+    part(group, this.packMat, 0, 1.25, 0.3, 0.6, 0.7, 0.3);
+    part(group, this.skinMat, 0, 1.85, 0, 0.42, 0.42, 0.42);
+    part(group, this.vestMat, 0, 2.06, 0.02, 0.44, 0.12, 0.44);
+    part(group, this.accentMat, 0, 1.2, -0.235, 0.19, 0.2, 0.025);
+
+    const arm = new THREE.Group();
+    arm.position.set(0.5, 1.5, -0.05);
+    group.add(arm);
+    part(arm, this.bodyMat, 0, -0.3, 0, 0.25, 0.8, 0.25);
+    part(arm, this.skinMat, -0.05, -0.48, -0.35, 0.14, 0.14, 0.14);
+    part(arm, this.gunMat, -0.05, -0.25, -0.7, 0.14, 0.16, 0.9);
+    part(arm, this.packMat, -0.05, -0.3, 0.07, 0.12, 0.2, 0.4);
+    part(arm, this.gunMat, -0.05, -0.42, -0.65, 0.08, 0.2, 0.1);
+
+    const muzzle = new THREE.Object3D();
+    muzzle.position.set(-0.05, -0.25, -1.15);
+    arm.add(muzzle);
 
     group.userData.legs = [legL, legR];
+    group.userData.arm = arm;
+    group.userData.muzzle = muzzle;
     return group;
   }
 
@@ -82,9 +108,13 @@ export class Allies {
     a.walk = (a.walk || 0) + (goal - (a.walk || 0)) * Math.min(1, dt * 8);
     a.phase = (a.phase || 0) + dt * 9 * a.walk;
 
-    const swing = Math.sin(a.phase) * 0.55 * a.walk;
+    const swing = Math.sin(a.phase) * 0.58 * a.walk;
     legs[0].rotation.x = swing;
     legs[1].rotation.x = -swing;
+    a.recoil = Math.max(0, (a.recoil || 0) - dt * 2.4);
+    if (a.group?.userData?.arm) {
+      a.group.userData.arm.rotation.x = -a.recoil + Math.sin(a.phase * 0.5) * 0.025 * a.walk;
+    }
   }
 
   // Procura um lugar livre perto de (x, z), para não nascer dentro de uma parede
@@ -109,8 +139,14 @@ export class Allies {
 
   // Movimento por eixo, para deslizar ao longo das paredes
   move(a, dx, dz) {
-    if (!this.blocked(a.x + dx, a.z)) a.x += dx;
-    if (!this.blocked(a.x, a.z + dz)) a.z += dz;
+    const maxStep = 0.28;
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / maxStep));
+    const sx = dx / steps;
+    const sz = dz / steps;
+    for (let i = 0; i < steps; i++) {
+      if (!this.blocked(a.x + sx, a.z)) a.x += sx;
+      if (!this.blocked(a.x, a.z + sz)) a.z += sz;
+    }
   }
 
   // Empurra o aliado para longe dos outros aliados vivos
@@ -192,17 +228,47 @@ export class Allies {
   // Alvo deste aliado: o inimigo vivo mais perto com linha de visão livre
   bestTarget(a, enemies) {
     let best = null;
-    let bestD = SHOOT_RANGE;
+    let bestScore = Infinity;
     const list = Array.isArray(enemies) ? enemies : Array.isArray(enemies?.list) ? enemies.list : [];
     for (const e of list) {
-      if (!e.alive) continue;
+      if (!e || !e.alive || e.dead || e.hp <= 0) continue;
       const d = Math.hypot(e.x - a.x, e.z - a.z);
-      if (d < bestD && enemies.lineOfSight(a.x, a.z, e.x, e.z)) {
-        bestD = d;
+      if (d >= SHOOT_RANGE) continue;
+      if (typeof enemies.lineOfSight === 'function' && !enemies.lineOfSight(a.x, a.z, e.x, e.z)) continue;
+      const score = d - (a.target === e ? 2.2 : 0) - (e.state === 'combat' ? 0.35 : 0);
+      if (score < bestScore) {
+        bestScore = score;
         best = e;
       }
     }
+    a.target = best;
     return best;
+  }
+
+  shootAt(a, target, enemies, distance, movingSpeed) {
+    const THREE = this.THREE;
+    a.group.updateMatrixWorld(true);
+    const muzzle = a.group.userData.muzzle;
+    const from = muzzle
+      ? muzzle.getWorldPosition(new THREE.Vector3())
+      : new THREE.Vector3(a.x, 1.4, a.z);
+    const aimPoint = new THREE.Vector3(target.x, 1.35, target.z);
+    const movingPenalty = Math.min(0.2, movingSpeed * 0.035);
+    const roleBonus = a.role === 'cobertura' ? 0.04 : a.role === 'flanco' ? 0.015 : 0;
+    const accuracy = Math.max(0.25, Math.min(0.88, 0.84 - distance * 0.012 - movingPenalty + roleBonus));
+    const spread = 0.12 + distance * 0.012 + movingPenalty;
+    const end = aimPoint.clone().add(new THREE.Vector3(
+      (Math.random() - 0.5) * spread,
+      (Math.random() - 0.5) * spread * 0.65,
+      (Math.random() - 0.5) * spread
+    ));
+    this.tracer(from.x, from.y, from.z, end.x, end.y, end.z);
+    a.recoil = Math.min(0.42, (a.recoil || 0) + 0.16);
+
+    if (Math.random() < accuracy) {
+      const head = Math.random() < 0.1;
+      enemies.applyHit({ userData: { enemy: target, head } }, (head ? 16 : 13) * this.dmgMul);
+    }
   }
 
   // Cobertura de gelo: uma parede perpendicular à direção (dx, dz)
@@ -256,6 +322,7 @@ export class Allies {
       this.list.push({
         group: this.makeGroup(), x: 0, z: 0, hp: hpMax, dead: false, down: false, downT: 0,
         rescuer: null, rescue: null, reviveT: 0, coverDone: false, cd: 0, t: 0, yaw: 0,
+        vx: 0, vz: 0, target: null, recoil: 0, walk: 0, phase: 0,
         index: i, role: ROLES[i % ROLES.length]
       });
     }
@@ -272,10 +339,11 @@ export class Allies {
       a.rescue = null;
       a.reviveT = 0;
       a.coverDone = false;
+      a.vx = 0; a.vz = 0; a.target = null; a.recoil = 0; a.walk = 0; a.phase = 0;
       a.cd = 0.5 + i * 0.2;
       a.index = i;
       a.role = ROLES[i % ROLES.length];
-      a.group.rotation.x = 0;
+      a.group.rotation.set(0, a.yaw || 0, 0);
       if (!a.group.parent) this.scene.add(a.group);
     });
   }
@@ -395,40 +463,39 @@ export class Allies {
         a.reviveT = 0;
       }
 
-      if (!goal.hold) {
-        const dx = goal.x - a.x;
-        const dz = goal.z - a.z;
-        const d = Math.hypot(dx, dz);
-        const sep = this.separation(a);
-        if (d > 0.8) {
-          const step = Math.min(d, 6 * dt);
-          this.move(a, (dx / d) * step + sep.x * dt * 2, (dz / d) * step + sep.z * dt * 2);
-        } else {
-          this.move(a, sep.x * dt * 2, sep.z * dt * 2);
-        }
-      }
+      const sep = this.separation(a);
+      const dx = goal.x - a.x;
+      const dz = goal.z - a.z;
+      const d = Math.hypot(dx, dz);
+      const movingGoal = !goal.hold && d > 0.75;
+      const roleSpeed = a.role === 'flanco' ? 5.9 : a.role === 'ataque' ? 5.5 : 4.7;
+      const rescueSpeed = downed ? 6.2 : roleSpeed;
+      const targetVX = movingGoal ? (dx / d) * rescueSpeed : 0;
+      const targetVZ = movingGoal ? (dz / d) * rescueSpeed : 0;
+      const velocityAlpha = 1 - Math.exp(-dt * (movingGoal ? 8.5 : 10));
+      a.vx = (a.vx || 0) + (targetVX - (a.vx || 0)) * velocityAlpha;
+      a.vz = (a.vz || 0) + (targetVZ - (a.vz || 0)) * velocityAlpha;
+      this.move(a, a.vx * dt + sep.x * dt * 1.8, a.vz * dt + sep.z * dt * 1.8);
 
-      // Gira suavemente para o inimigo, ou para o jogador
       const lookX = downed ? downed.x : foe ? foe.x : player.x;
       const lookZ = downed ? downed.z : foe ? foe.z : player.z;
-      const targetYaw = Math.atan2(lookX - a.x, lookZ - a.z);
-      a.yaw = lerpAngle(a.yaw, targetYaw, Math.min(1, dt * 8));
+      const targetYaw = Math.atan2(-(lookX - a.x), -(lookZ - a.z));
+      a.yaw = lerpAngle(a.yaw, targetYaw, 1 - Math.exp(-dt * 9));
       a.group.position.set(a.x, 0, a.z);
       a.group.rotation.y = a.yaw;
       this.animateWalk(a, dt, Math.hypot(a.x - ox, a.z - oz));
 
-      // Quem está reanimando não atira
       if (downed) return;
 
-      a.cd -= dt;
-      if (a.cd > 0) return;
+      a.cd = Math.max(0, a.cd - dt);
       const target = this.bestTarget(a, enemies);
-      if (target) {
-        this.tracer(a.x, 1.4, a.z, target.x, 1.3, target.z);
-        enemies.applyHit({ userData: { enemy: target, head: false } }, 14 * this.dmgMul);
-        a.cd = 0.9 + Math.random() * 0.4;
-      } else {
-        a.cd = 0.4;
+      if (target && a.cd <= 0) {
+        const distance = Math.hypot(target.x - a.x, target.z - a.z);
+        const movingSpeed = Math.hypot(a.vx || 0, a.vz || 0);
+        this.shootAt(a, target, enemies, distance, movingSpeed);
+        a.cd = (a.role === 'flanco' ? 0.72 : a.role === 'ataque' ? 0.82 : 1.02) + Math.random() * 0.28;
+      } else if (!target) {
+        a.cd = Math.max(a.cd, 0.12);
       }
     });
 
