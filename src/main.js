@@ -6,7 +6,7 @@ import { Weapon, setVolume } from './weapons.js';
 import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
-import { createSquad } from './squad.js';
+import { createSquad, DIFFICULTY } from './squad.js';
 import { createCS } from './cs.js';
 import { loadProgress, saveProgress } from './save.js';
 import { showLogin } from './login.js';
@@ -229,7 +229,12 @@ function startGame(chosen, diff) {
   mode = chosen || 'sobrevivencia';
   matchStart = performance.now();
   enemies.noRevive = mode === 'squad';
-  if (mode !== 'squad') enemies.tuning = { hp: 1, aim: 1, cd: 1 };
+  if (mode !== 'squad') {
+    // No CS a dificuldade escolhida no menu também vale para os CT
+    enemies.tuning = mode === 'cs'
+      ? (DIFFICULTY.enemy[diff?.enemy] || DIFFICULTY.enemy.normal)
+      : { hp: 1, aim: 1, cd: 1 };
+  }
   if (mode === 'squad') squad.enter(enemies, player, diff);
   if (mode === 'cs') {
     player.setCrouch(false);

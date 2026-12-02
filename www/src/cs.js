@@ -439,12 +439,27 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
 
   // ---------- HUD: helpers ----------
   let feed = [];
-  function addFeed(who, what, color = '#fff') {
-    feed.unshift({ who, what, color, life: 5 });
-    if (feed.length > 5) feed.pop();
+  function renderFeed() {
     feedEl.innerHTML = feed
       .map(f => `<div style="color:${f.color}">${f.who} <span style="color:#cfd8e3">${f.what}</span></div>`)
       .join('');
+  }
+  function addFeed(who, what, color = '#fff') {
+    feed.unshift({ who, what, color, life: 5 });
+    if (feed.length > 5) feed.pop();
+    renderFeed();
+  }
+  function tickFeed(dt) {
+    if (!feed.length) return;
+    let expired = false;
+    for (const f of feed) {
+      f.life -= dt;
+      if (f.life <= 0) expired = true;
+    }
+    if (expired) {
+      feed = feed.filter(f => f.life > 0);
+      renderFeed();
+    }
   }
 
   let hitTimer = 0;
@@ -1307,6 +1322,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
 
   // ---------- HUD ----------
   function updateHud(dt) {
+    tickFeed(dt);
     if (hitTimer > 0) {
       hitTimer -= dt;
       if (hitTimer <= 0) hitEl.style.opacity = '0';
