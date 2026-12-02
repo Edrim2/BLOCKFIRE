@@ -42,6 +42,23 @@ jobs:
           test -f www/src/main.js
           echo "www/ pronta para o Capacitor"
 
+
+      - name: Mostrar alterações deste build
+        run: |
+          echo "=========================================="
+          echo "Commit que está sendo construído:"
+          git log -1 --pretty='%h %s'
+          echo ""
+          echo "Arquivos alterados neste commit:"
+          git show --stat --oneline --format="" HEAD
+          echo ""
+          echo "Últimos commits da branch:"
+          git log --oneline -5
+          echo "=========================================="
+
+      - name: Rodar testes
+        run: npm test
+
       - name: Adicionar Android
         run: npx cap add android
 

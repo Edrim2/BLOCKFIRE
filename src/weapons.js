@@ -24,40 +24,8 @@ function makeRoomIR(ctx) {
     const data = ir.getChannelData(c);
     for (let i = 0; i < len; i++) {
       data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
   }
-
-  buildLabel() {
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
   return ir;
 }
 
@@ -94,40 +62,8 @@ function ac() {
     const data = noiseBuffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) {
       data[i] = Math.random() * 2 - 1;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
   }
-
-  buildLabel() {
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
@@ -280,92 +216,28 @@ const PRESETS = [
     recoil: 0.09, pull: 0.03, barrel: 0.45, body: 0x2f3338,
     pattern: [[0.010, 0.001], [0.012, -0.001], [0.014, 0.002]],
     sound: pistolSound
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {,
+  },
   {
     name: 'RIFLE', damage: 36, auto: true, fireRate: 0.1,
     pellets: 1, spread: 0.006, moveSpread: 0.05, range: 100, mag: 30, reload: 2.4, reserve: 3,
     recoil: 0.05, pull: 0.02, barrel: 0.8, body: 0x3d4a2f,
     pattern: RECOIL_AK,
     sound: rifleSound
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {,
+  },
   {
     name: 'ESPINGARDA', damage: 22, auto: false, fireRate: 0.8,
     pellets: 6, spread: 0.07, moveSpread: 0.03, range: 30, mag: 6, reload: 2.1, reserve: 4,
     recoil: 0.2, pull: 0.06, barrel: 0.65, body: 0x6b4a2e,
     pattern: [[0.06, 0.005], [0.05, -0.005]],
     sound: shotgunSound
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {,
+  },
   {
     name: 'GRANADA', damage: 80, radius: 6, throwable: true,
     auto: false, fireRate: 1, pellets: 1, spread: 0,
     range: 20, mag: 3, reload: 3, reserve: 0, recoil: 0, pull: 0,
     barrel: 0.2, body: 0x4f5b3a, fuse: 1.4, speed: 16,
     sound: grenadeThrowSound
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {,
+  },
   {
     name: 'SUBMETRALHADORA', damage: 26, auto: true,
     fireRate: 0.075, pellets: 1, spread: 0.009, moveSpread: 0.035,
@@ -373,23 +245,7 @@ const PRESETS = [
     pull: 0.015, barrel: 0.5, body: 0x2a2f36,
     pattern: RECOIL_SMG,
     sound: smgSound
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {,
+  },
   {
     name: 'SNIPER', damage: 115, auto: false,
     fireRate: 1.45, pellets: 1, spread: 0.02, moveSpread: 0.09,
@@ -398,23 +254,7 @@ const PRESETS = [
     scope: true, scopeFov: 26,
     pattern: [[0.075, 0]],
     sound: sniperSound
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 ];
 
 const BEAM_CORE = 0xfff6c8;
@@ -505,23 +345,7 @@ export class Weapon {
       transparent: true,
       opacity: 0.95,
       depthTest: false
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+    });
 
     this.model = new THREE.Group();
     this.model.visible = false;
@@ -535,40 +359,8 @@ export class Weapon {
         e.preventDefault();
         e.stopPropagation();
         this.select(i);
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+      });
+    });
 
     this.select(0);
 
@@ -576,126 +368,30 @@ export class Weapon {
       const n = Number(e.key);
       if (n >= 1 && n <= PRESETS.length) this.select(n - 1);
       if (e.key === 'r' || e.key === 'R') this.startReload();
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+    });
 
     // Mira do sniper no PC: botão direito
     window.addEventListener('mousedown', e => {
       if (e.button === 2) this.toggleScope();
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+    });
     window.addEventListener('contextmenu', e => {
       if (this.preset.scope) e.preventDefault();
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+    });
 
     const fireBtn = document.querySelector('#fire');
 
     fireBtn?.addEventListener('pointerdown', e => {
       e.preventDefault();
       this.beginTrigger(e.pointerId);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+    });
 
     window.addEventListener('pointerup', e => {
       this.endTrigger(e.pointerId);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+    });
 
     window.addEventListener('pointercancel', e => {
       this.endTrigger(e.pointerId);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+    });
 
     window.addEventListener('blur', () => this.clearTriggers());
 
@@ -703,40 +399,8 @@ export class Weapon {
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.clearTriggers();
-      this.toggleScopeUI(this.scoped);
+    });
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   // ---------- Controle independente do disparo ----------
 
@@ -744,66 +408,18 @@ export class Weapon {
     if (pointerId == null) return;
     this.triggerPointers.add(pointerId);
     this.trigger = this.triggerPointers.size > 0;
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   endTrigger(pointerId) {
     if (pointerId == null) return;
     this.triggerPointers.delete(pointerId);
     this.trigger = this.triggerPointers.size > 0;
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   clearTriggers() {
     this.triggerPointers.clear();
     this.trigger = false;
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   // ---------- Interface ----------
 
@@ -818,60 +434,12 @@ export class Weapon {
       this.scopeBtn.textContent = on ? 'SAIR DA MIRA' : 'MIRA';
       this.scopeBtn.style.background = on ? '#ff9f1c' : '#0b1218cc';
       this.scopeBtn.style.color = on ? '#1c1c1c' : '#fff';
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
   }
-
-  buildLabel() {
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   toggleScope() {
     this.setScope(!this.scoped);
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   buildLabel() {
     let label = document.querySelector('#weapon');
@@ -883,23 +451,7 @@ export class Weapon {
         'background:rgba(0,0,0,.35);color:#fff;font:600 13px system-ui,sans-serif;' +
         'letter-spacing:1px;z-index:5;';
       document.body.appendChild(label);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     label.style.pointerEvents = 'auto';
     label.style.cursor = 'pointer';
@@ -908,23 +460,7 @@ export class Weapon {
       e.preventDefault();
       e.stopPropagation();
       this.select((this.index + 1) % PRESETS.length);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+    });
 
     this.label = label;
 
@@ -940,85 +476,19 @@ export class Weapon {
         e.preventDefault();
         e.stopPropagation();
         this.toggleScope();
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+      });
       document.body.appendChild(b);
       this.scopeBtn = b;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
   }
 
-  buildLabel() {
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
-
-    // Atualiza visibilidade do scope UI
-    this.toggleScopeUI(this.scoped);
-
+  updateLabel() {
     const p = this.preset;
 
     if (this.scopeBtn) {
       this.scopeBtn.style.display = p.scope ? 'block' : 'none';
       if (!p.scope && this.scoped) this.setScope(false);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
     const reserve = this.reserveAmmo[this.index] || 0;
     const showReserve = this.limitReserve && p.reserve !== 0;
     const ammoText = this.reloadT > 0
@@ -1036,57 +506,9 @@ export class Weapon {
 
       document.querySelectorAll('.slot').forEach((el, i) => {
         el.classList.toggle('on', i === this.index);
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
+      });
     }
   }
-
-  buildLabel() {);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   // ---------- Modelo da arma ----------
 
@@ -1096,41 +518,9 @@ export class Weapon {
         color,
         new this.THREE.MeshLambertMaterial({ color, depthTest: false })
       );
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
     return this.gunMats.get(color);
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   gunPart(color, x, y, z, sx, sy, sz) {
     const m = new this.THREE.Mesh(this.gunBox, this.gunMat(color));
@@ -1139,44 +529,12 @@ export class Weapon {
     m.renderOrder = 999;
     this.model.add(m);
     return m;
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   buildModel(p) {
     while (this.model.children.length) {
       this.model.remove(this.model.children[0]);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     if (p.throwable) {
       this.gunPart(0xd9a77e, 0.2, -0.25, -0.3, 0.14, 0.14, 0.14);
@@ -1190,79 +548,16 @@ export class Weapon {
       this.flash.visible = false;
       this.muzzle.add(this.flash);
       return;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     const sleeve = 0x3d4a5a;
     const skin = 0xd9a77e;
     const grip = 0x1b1d20;
+
     this.gunPart(p.body, 0, 0, -0.2, 0.12, 0.14, 0.5);
-    // Barrel with texture
     this.gunPart(0x1f2226, 0, 0.02, -0.45 - p.barrel / 2, 0.06, 0.06, p.barrel);
-    // Grip with checkering
     this.gunPart(grip, 0, -0.14, 0.02, 0.08, 0.16, 0.1);
-    // Metal parts with slightly different shades
     this.gunPart(0xdddddd, 0, 0.1, -0.35, 0.03, 0.03, 0.05);
-    this.gunPart(0x99aabb, 0, 0.12, -0.25, 0.04, 0.2, 0.1); // Additional metal detail
-    // Trigger guard
-    this.gunPart(0x556677, -0.05, 0.15, -0.3, 0.04, 0.15, 0.1);
-    // Slide/upper receiver
-    this.gunPart(0x8899aa, 0.05, 0.2, -0.1, 0.06, 0.1, 0.3);
-    // Stock/buffer tube (for rifles)
-    if (p.barrel > 0.4) {
-      this.gunPart(0x556677, 0.1, -0.3, 0.1, 0.04, 0.15, 0.5);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
-    // Hammer (for some weapons)
-    if (p.auto === false) {
-      this.gunPart(0x556677, -0.15, 0.3, 0.05, 0.03, 0.08, 0.15);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
     this.gunPart(sleeve, 0.2, -0.26, 0.22, 0.13, 0.13, 0.45).rotation.y = -0.25;
     this.gunPart(skin, 0.05, -0.17, 0.02, 0.09, 0.09, 0.1);
@@ -1288,23 +583,7 @@ export class Weapon {
     this.flash.position.set(0, 0, -0.06);
     this.flash.visible = false;
     this.muzzle.add(this.flash);
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   select(i) {
     if (!Number.isInteger(i) || i < 0 || i >= PRESETS.length) return;
@@ -1318,40 +597,8 @@ export class Weapon {
       this.state[this.index] = {
         ammo: this.ammo,
         reloadT: this.reloadT
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
+      };
     }
-  }
-
-  buildLabel() {;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
     this.index = i;
     this.preset = PRESETS[i];
@@ -1367,23 +614,7 @@ export class Weapon {
     // Não limpa os dedos pressionados.
     // Assim a troca não interrompe o disparo contínuo.
     this.updateLabel();
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   // ---------- Recarga e disparo ----------
 
@@ -1396,23 +627,7 @@ export class Weapon {
     this.reloadT = p.reload;
     reloadStartSound();
     this.updateLabel();
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   fire() {
     if (this.locked) return false;
@@ -1424,23 +639,7 @@ export class Weapon {
       emptySound();
       this.startReload();
       return false;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     this.ammo--;
     this.cooldown = p.fireRate;
@@ -1459,23 +658,7 @@ export class Weapon {
       this.recoilYaw += kickX;
       this.recoilHold = 0.22;
       this.shotIndex++;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     this.flash.visible = true;
     this.flash.rotation.z = Math.random() * Math.PI;
@@ -1491,23 +674,7 @@ export class Weapon {
     if (p.throwable) {
       this.throwGrenade();
       return false;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     this.raycaster.setFromCamera(this.center, this.camera);
 
@@ -1535,79 +702,15 @@ export class Weapon {
         dir.x += (Math.random() - 0.5) * 2 * spread;
         dir.y += (Math.random() - 0.5) * 2 * spread;
         dir.normalize();
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
+      }
 
       if (this.shootRay(origin, dir, muzzle, p)) {
         hitTarget = true;
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
+      }
     }
-  }
-
-  buildLabel() {
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
     return hitTarget;
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   throwGrenade() {
     this.throwT = 0.3;
@@ -1636,40 +739,8 @@ export class Weapon {
       fuse: p.fuse,
       radius: p.radius,
       damage: p.damage
-      this.toggleScopeUI(this.scoped);
+    });
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   explodeAt(pos, radius, damage) {
     grenadeBlastSound();
@@ -1678,40 +749,8 @@ export class Weapon {
 
     if (this.onExplode) {
       this.onExplode(pos.x, pos.z, radius, damage);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
   }
-
-  buildLabel() {
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   // ---------- Parede de gelo ----------
 
@@ -1722,78 +761,14 @@ export class Weapon {
       e.preventDefault();
       e.stopPropagation();
       this.placeIceWall();
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+    });
 
     window.addEventListener('keydown', e => {
       if (e.code === 'KeyQ' && !e.repeat) {
         this.placeIceWall();
-        this.toggleScopeUI(this.scoped);
+      }
+    });
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   placeIceWall() {
     if (this.iceCd > 0) return;
@@ -1826,23 +801,7 @@ export class Weapon {
       transparent: true,
       opacity: 0.72,
       depthWrite: false
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+    });
 
     const mesh = new THREE.Mesh(this.gunBox, material);
     mesh.position.set(cx, H / 2, cz);
@@ -1855,66 +814,18 @@ export class Weapon {
       maxX: cx + sx / 2,
       minZ: cz - sz / 2,
       maxZ: cz + sz / 2
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {;
+    };
 
     if (this.enemies) {
       this.enemies.colliders.push(collider);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     this.iceWalls.push({
       mesh,
       material,
       collider,
       life: 6
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
+    });
 
     this.spawnParticles(
       new THREE.Vector3(cx, 1.2, cz),
@@ -1923,23 +834,7 @@ export class Weapon {
       4,
       0.6
     );
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   updateIce(dt) {
     this.iceCd = Math.max(0, this.iceCd - dt);
@@ -1951,40 +846,8 @@ export class Weapon {
 
       if (this.iceBtn.textContent !== text) {
         this.iceBtn.textContent = text;
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
+      }
     }
-  }
-
-  buildLabel() {
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
     for (let i = this.iceWalls.length - 1; i >= 0; i--) {
       const w = this.iceWalls[i];
@@ -2003,93 +866,13 @@ export class Weapon {
           const idx = this.enemies.colliders.indexOf(w.collider);
           if (idx >= 0) {
             this.enemies.colliders.splice(idx, 1);
-            this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
-          this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
+          }
+        }
 
         this.iceWalls.splice(i, 1);
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
+      }
     }
   }
-
-  buildLabel() {
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   // ---------- Colisões ----------
 
@@ -2105,23 +888,7 @@ export class Weapon {
 
       if (Math.abs(d.x) < 1e-9) {
         if (o.x < c.minX || o.x > c.maxX) continue;
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() { else {
+      } else {
         let a = (c.minX - o.x) / d.x;
         let b = (c.maxX - o.x) / d.x;
 
@@ -2131,43 +898,11 @@ export class Weapon {
         t1 = Math.min(t1, b);
 
         if (t0 > t1) continue;
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
+      }
 
       if (Math.abs(d.z) < 1e-9) {
         if (o.z < c.minZ || o.z > c.maxZ) continue;
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() { else {
+      } else {
         let a = (c.minZ - o.z) / d.z;
         let b = (c.maxZ - o.z) / d.z;
 
@@ -2177,61 +912,13 @@ export class Weapon {
         t1 = Math.min(t1, b);
 
         if (t0 > t1) continue;
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
+      }
 
       if (t0 < best) best = t0;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     return best;
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   shootRay(origin, dir, muzzle, p) {
     this.raycaster.set(origin, dir);
@@ -2266,41 +953,9 @@ export class Weapon {
     if (!hit) {
       if (wallT < p.range) {
         this.spawnParticles(end, 0xd9d9d9, 4, 1.5, 0.25);
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
+      }
       return false;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     if (hit.object.userData.enemy) {
       const killed = this.enemies.applyHit(hit.object, p.damage);
@@ -2308,23 +963,7 @@ export class Weapon {
       hitSound();
       if (this.onHitEnemy) this.onHitEnemy(hit.object.userData.head, killed);
       return false;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     const win = this.windows.find(w => w.mesh === hit.object);
 
@@ -2333,23 +972,7 @@ export class Weapon {
       this.spawnParticles(hit.point, 0xcfeef7, 8, 3, 0.8);
       glassSound();
       return false;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     hit.object.visible = false;
     this.hits++;
@@ -2358,23 +981,7 @@ export class Weapon {
     hitSound();
 
     return true;
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   // ---------- Rastros ----------
 
@@ -2402,23 +1009,7 @@ export class Weapon {
         transparent: true,
         opacity: 1,
         depthTest: false
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {)
+      })
     );
 
     const glow = new THREE.Mesh(
@@ -2429,23 +1020,7 @@ export class Weapon {
         opacity: 0.45,
         depthTest: false,
         depthWrite: false
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {)
+      })
     );
 
     group.add(glow, core);
@@ -2459,40 +1034,8 @@ export class Weapon {
       glow,
       life: 0.22,
       max: 0.22
-      this.toggleScopeUI(this.scoped);
+    });
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {);
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   // ---------- Partículas ----------
 
@@ -2504,60 +1047,12 @@ export class Weapon {
           color,
           transparent: true,
           opacity: 0.9
-          this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {)
+        })
       );
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     return this.particleMats.get(color);
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   spawnParticles(point, color, count, speed, life) {
     const mat = this.particleMat(color);
@@ -2581,96 +1076,22 @@ export class Weapon {
       );
 
       this.particles.push({ mesh, vel, life, max: life });
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     while (this.particles.length > 80) {
       const old = this.particles.shift();
       this.scene.remove(old.mesh);
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
   }
-
-  buildLabel() {
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   spawnShards(point) {
     this.spawnParticles(point, 0xcfeef7, 8, 3, 0.8);
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   // ---------- Atualização do modelo ----------
 
   updateModel() {
-    // Scope crosshair: círculo que aparece quando mira
-    const scopeRay = document.createElement('div');
-    scopeRay.id = 'scope-ray';
-    scopeRay.style.cssText =
-      'position:fixed;width:60px;height:60px;left:50%;top:50%;transform:translate(-50%,-50%);' +
-      'pointer-events:none;border:2px solid #ffd166;border-radius:50%;' +
-      'background:rgba(255,209,102,0.1);z-index:10;display:none;';
-    document.body.appendChild(scopeRay);
-
     this.model.visible = !this.scoped;
-    this.toggleScopeUI(on);
     this.camera.updateMatrixWorld();
 
     const p = this.preset;
@@ -2704,23 +1125,7 @@ export class Weapon {
 
     this.model.quaternion.copy(this.camera.quaternion).multiply(kickQ);
     this.model.updateMatrixWorld(true);
-    this.toggleScopeUI(this.scoped);
   }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
   // ---------- Loop principal ----------
 
@@ -2735,23 +1140,7 @@ export class Weapon {
 
       this.moveAmt += (target - this.moveAmt) * Math.min(1, dt * 8);
       this.bobT += dt * 9 * this.moveAmt;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     this.lastCam = this.camera.position.clone();
 
@@ -2761,23 +1150,7 @@ export class Weapon {
     // Armas automáticas continuam disparando enquanto o botão estiver pressionado.
     if (this.trigger && this.preset.auto) {
       this.fire();
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     if (this.reloadT > 0) {
       this.reloadT -= dt;
@@ -2790,78 +1163,14 @@ export class Weapon {
         const need = mag - this.ammo;
         if (!this.limitReserve || this.preset.reserve === 0) {
           this.ammo = mag;
-          this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() { else {
+        } else {
           const take = Math.min(need, this.reserveAmmo[this.index] || 0);
           this.ammo += take;
           this.reserveAmmo[this.index] = (this.reserveAmmo[this.index] || 0) - take;
-          this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
+        }
         reloadEndSound();
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
+      }
     }
-  }
-
-  buildLabel() {
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
     this.kick *= Math.max(0, 1 - dt * 14);
     this.pull *= Math.max(0, 1 - dt * 14);
@@ -2875,63 +1184,15 @@ export class Weapon {
         if (this.onRecoil) this.onRecoil(-backP, -backY);
         this.recoilPitch = Math.max(0, this.recoilPitch - backP);
         this.recoilYaw -= backY;
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
+      }
       if (this.cooldown <= 0) this.shotIndex = 0;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     this.flashT -= dt;
 
     if (this.flashT <= 0) {
       this.flash.visible = false;
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
     }
-  }
-
-  buildLabel() {
 
     this.updateModel();
     this.updateLabel();
@@ -2956,40 +1217,8 @@ export class Weapon {
         e.glow.material.dispose();
 
         this.effects.splice(i, 1);
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
+      }
     }
-  }
-
-  buildLabel() {
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
     this.updateIce(dt);
 
@@ -3005,23 +1234,7 @@ export class Weapon {
         g.vel.y *= -0.3;
         g.vel.x *= 0.5;
         g.vel.z *= 0.5;
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
+      }
 
       g.mesh.rotation.x += dt * 8;
       g.fuse -= dt;
@@ -3030,40 +1243,8 @@ export class Weapon {
         this.explodeAt(g.mesh.position, g.radius, g.damage);
         this.scene.remove(g.mesh);
         this.grenades.splice(i, 1);
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
+      }
     }
-  }
-
-  buildLabel() {
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 
     // Partículas.
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -3076,55 +1257,7 @@ export class Weapon {
       if (s.life <= 0 || s.mesh.position.y < 0) {
         this.scene.remove(s.mesh);
         this.particles.splice(i, 1);
-        this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
+      }
     }
   }
-
-  buildLabel() {
-      this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
-    this.toggleScopeUI(this.scoped);
-  }
-
-  toggleScopeUI(on) {
-    const scopeRay = document.querySelector('#scope-ray');
-    if (!scopeRay) return;
-    if (on) {
-      scopeRay.style.display = 'block';
-      // Animate pulse
-      scopeRay.style.boxShadow = '0 0 12px #ffd166';
-    } else {
-      scopeRay.style.display = 'none';
-      scopeRay.style.boxShadow = 'none';
-    }
-  }
-
-  buildLabel() {
 }
