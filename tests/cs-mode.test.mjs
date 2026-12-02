@@ -65,7 +65,19 @@ class Mat3D {
 class Obj3D {
   constructor() {
     this.position = new Vec();
-    this.rotation = { x: 0, y: 0, z: 0, order: 'XYZ' };
+this.rotation = {
+  x: 0,
+  y: 0,
+  z: 0,
+  order: 'XYZ',
+
+  set(x = 0, y = 0, z = 0) {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    return this;
+  }
+};
     this.quaternion = new Quat();
     this.scale = new Vec(1, 1, 1);
     this.children = [];
