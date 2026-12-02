@@ -349,11 +349,13 @@ window.addEventListener('keydown', e => {
 
 // PC: segurar o botão esquerdo atira. Nas armas automáticas o disparo
 // continua sozinho enquanto o botão estiver pressionado (weapons.update).
-renderer.domElement.addEventListener('pointerdown', e => {
+window.addEventListener('pointerdown', e => {
   if (e.button !== 0 || !started || paused || controls.isTouch) return;
+  if (e.target?.closest?.('button, #weapon')) return;
+
   weapon.beginTrigger(e.pointerId);
   shoot();
- });
+});
 
 window.addEventListener('blur', () => weapon.clearTriggers());
 

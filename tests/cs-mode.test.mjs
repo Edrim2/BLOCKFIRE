@@ -101,6 +101,7 @@ class CanvasTexture {
 }
 
 const THREE = {
+  Object3D: Obj3D,
   Vector3: Vec,
   Quaternion: Quat,
   Matrix4: Mat,

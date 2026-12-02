@@ -337,6 +337,10 @@ export class Weapon {
     this.throwT = 0;
     this.lastCam = null;
 
+    this.pumpDuration = 0.34;
+this.pumpT = 0;
+this.shotgunPump = null;
+
     this.iceCd = 0;
     this.iceWalls = [];
 
@@ -518,9 +522,7 @@ export class Weapon {
       el.classList.toggle('on', i === this.index && available);
       if (PRESETS[i]) el.title = PRESETS[i].name;
     });
-    if (this.model) {
-      this.model.visible = this.allowed === null || this.allowed.size > 0;
-    }
+  this.updateModelVisibility();
   }
 
   setAiming(on) {
@@ -535,6 +537,7 @@ export class Weapon {
       : this.baseFov;
     this.camera.fov = targetFov;
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld(true);
 
     if (this.scopeBtn) {
       this.scopeBtn.textContent = on ? 'SAIR DA MIRA' : 'MIRA';
@@ -703,15 +706,22 @@ export class Weapon {
 
   // ---------- Modelo da arma ----------
 
-  gunMat(color) {
-    if (!this.gunMats.has(color)) {
-      this.gunMats.set(
+gunMat(color) {
+  if (!this.gunMats.has(color)) {
+    this.gunMats.set(
+      color,
+      new this.THREE.MeshLambertMaterial({
         color,
-        new this.THREE.MeshLambertMaterial({ color, depthTest: false, side: this.THREE.DoubleSide })
-      );
-    }
-    return this.gunMats.get(color);
+        side: this.THREE.DoubleSide,
+        depthTest: true,
+        depthWrite: true,
+        transparent: false
+      })
+    );
   }
+
+  return this.gunMats.get(color);
+}
 
   gunPart(color, x, y, z, sx, sy, sz, parent = null) {
     const m = new this.THREE.Mesh(this.gunBox, this.gunMat(color));
@@ -723,32 +733,95 @@ export class Weapon {
   }
 
 
-  createGrenadeMesh(type) {
-    const T = this.THREE;
-    const group = new T.Group();
-    const mat = (color, metalness=0) => new T.MeshStandardMaterial({ color, roughness: 0.72, metalness, side: T.DoubleSide });
-    const add = (geo, material, x=0, y=0, z=0) => { const m = new T.Mesh(geo, material); m.position.set(x,y,z); group.add(m); return m; };
-    if (type === 'molotov') {
-      add(new T.CylinderGeometry(0.085,0.12,0.32,8), mat(0x754020), 0, -0.04, 0);
-      add(new T.CylinderGeometry(0.035,0.05,0.12,7), mat(0x28201a), 0, 0.18, 0);
-      add(new T.BoxGeometry(0.09,0.15,0.09), mat(0xd59a45), 0, 0.30, 0);
-    } else if (type === 'flash') {
-      add(new T.CylinderGeometry(0.105,0.105,0.29,12), mat(0xe8edf0,0.15));
-      add(new T.CylinderGeometry(0.108,0.108,0.055,12), mat(0x333a40), 0, 0.12, 0);
-      add(new T.CylinderGeometry(0.108,0.108,0.045,12), mat(0x333a40), 0, -0.12, 0);
-    } else if (type === 'smoke') {
-      add(new T.CylinderGeometry(0.12,0.12,0.32,12), mat(0x65717a));
-      for (let y of [-0.09,0.09]) add(new T.TorusGeometry(0.12,0.018,5,16), mat(0xb4bcc2), 0, y, 0).rotation.x=Math.PI/2;
-    } else {
-      add(new T.SphereGeometry(0.14,12,10), mat(0x53633a));
-      add(new T.CylinderGeometry(0.07,0.07,0.12,8), mat(0x30372a), 0, 0.13, 0);
-      add(new T.BoxGeometry(0.13,0.035,0.035), mat(0xc4b47d), 0, 0.20, 0);
-    }
-    return group;
+createGrenadeMesh(type) {
+  const T = this.THREE;
+  const group = new T.Group();
+
+  const add = (color, x, y, z, sx, sy, sz) => {
+    const mesh = new T.Mesh(
+      new T.BoxGeometry(sx, sy, sz),
+      new T.MeshLambertMaterial({ color })
+    );
+
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    group.add(mesh);
+
+    return mesh;
+  };
+
+  if (type === 'he') {
+    // HE fragmentation grenade.
+    add(0x53633a, 0, 0, 0, 0.27, 0.30, 0.23);
+
+    // Fragmentation ridges.
+    add(0x687648, -0.105, 0, 0, 0.035, 0.20, 0.24);
+    add(0x687648, 0.105, 0, 0, 0.035, 0.20, 0.24);
+    add(0x435131, 0, -0.105, 0, 0.28, 0.035, 0.24);
+
+    // Fuse assembly.
+    add(0x30372a, 0, 0.17, 0, 0.15, 0.06, 0.15);
+    add(0xa9a88b, 0, 0.22, 0, 0.09, 0.045, 0.09);
+
+    // Safety lever and pin.
+    add(0x252a23, 0.15, 0.025, 0, 0.04, 0.28, 0.08);
+    add(0xb9a66b, 0.17, 0.18, 0.04, 0.045, 0.07, 0.07);
+
+  } else if (type === 'molotov') {
+    // Glass bottle.
+    add(0x435c39, 0, -0.035, 0, 0.25, 0.28, 0.20);
+
+    // Bottle shoulders.
+    add(0x526b43, 0, 0.13, 0, 0.18, 0.12, 0.16);
+
+    // Neck and cap.
+    add(0x3b5032, 0, 0.235, 0, 0.09, 0.12, 0.09);
+    add(0x34261d, 0, 0.31, 0, 0.11, 0.045, 0.11);
+
+    // Cloth around the neck.
+    add(0xd5c29a, 0, 0.28, 0.045, 0.14, 0.07, 0.045);
+    add(0xb9a27b, 0, 0.34, 0, 0.08, 0.11, 0.08);
+
+    // Flame.
+    add(0xd85b20, 0, 0.405, 0, 0.075, 0.12, 0.055);
+    add(0xffb83d, 0, 0.465, 0, 0.04, 0.075, 0.035);
+
+  } else if (type === 'flash') {
+    add(0xd8dde0, 0, 0, 0, 0.23, 0.34, 0.22);
+
+    add(0x343b40, 0, 0.19, 0, 0.25, 0.055, 0.24);
+    add(0x343b40, 0, -0.19, 0, 0.25, 0.055, 0.24);
+
+    add(0x343a3e, 0, 0.055, 0, 0.24, 0.055, 0.23);
+
+    add(0xd9b832, 0, -0.055, 0.115, 0.20, 0.025, 0.012);
+
+    add(0x777f83, 0.145, 0.16, 0, 0.035, 0.09, 0.06);
+    add(0xaaaeb0, 0.18, 0.205, 0, 0.07, 0.025, 0.025);
+
+  } else if (type === 'smoke') {
+    add(0x64736a, 0, 0, 0, 0.27, 0.35, 0.23);
+
+    add(0x303a35, 0, 0.19, 0, 0.28, 0.055, 0.24);
+    add(0x303a35, 0, -0.19, 0, 0.28, 0.055, 0.24);
+
+    add(0x414d46, 0, 0.09, 0, 0.28, 0.035, 0.24);
+    add(0x414d46, 0, -0.09, 0, 0.28, 0.035, 0.24);
+
+    add(0xadb6a6, 0, 0.01, 0.12, 0.15, 0.075, 0.012);
+    add(0x303a35, 0, 0.01, 0.13, 0.09, 0.018, 0.012);
+
+    add(0x252d29, 0, 0.235, 0, 0.12, 0.045, 0.12);
+    add(0xb5a678, 0.15, 0.18, 0, 0.04, 0.08, 0.06);
   }
+
+  return group;
+}
 
   buildModel(p) {
     this.flashLight = null;
+    this.shotgunPump = null;
+this.pumpT = 0;
     while (this.model.children.length) {
       const child = this.model.children[0];
       this.model.remove(child);
@@ -813,7 +886,19 @@ export class Weapon {
         part(0x6b4a2e, 0, 0.005, -0.24, 0.16, 0.15, 0.45);
         part(0x20252a, 0, 0.015, -0.77, 0.07, 0.07, 0.93);
         part(0x252a2e, 0, -0.105, -0.72, 0.06, 0.06, 0.82);
-        part(0x8a633d, 0, -0.095, -0.46, 0.16, 0.12, 0.27);
+      this.shotgunPump = new this.THREE.Group();
+this.weaponGroup.add(this.shotgunPump);
+
+part(
+  0x8a633d,
+  0,
+  -0.095,
+  -0.46,
+  0.16,
+  0.12,
+  0.27,
+  this.shotgunPump
+);
         part(0x1a1e22, 0, -0.13, -0.25, 0.12, 0.1, 0.15);
         part(trim, 0, 0.105, -0.4, 0.035, 0.025, 0.07);
         this.muzzle.position.set(0, 0.02, -1.25);
@@ -931,6 +1016,10 @@ export class Weapon {
 
     const p = this.preset;
 
+    if (p.name === 'ESPINGARDA') {
+  this.pumpT = this.pumpDuration;
+}
+
     if (this.ammo <= 0) {
       emptySound();
       this.startReload();
@@ -986,6 +1075,7 @@ export class Weapon {
       return false;
     }
 
+this.camera.updateMatrixWorld(true);
     this.raycaster.setFromCamera(this.center, this.camera);
 
     const baseDir = this.raycaster.ray.direction.clone();
@@ -1183,109 +1273,149 @@ export class Weapon {
     });
   }
 
-  placeIceWall() {
-    if (this.iceCd > 0) return;
+placeIceWall() {
+  if (this.iceCd > 0) return;
 
-    this.iceCd = 12;
+  this.iceCd = 12;
 
-    const THREE = this.THREE;
-    const dir = new THREE.Vector3();
+  const THREE = this.THREE;
+  const dir = new THREE.Vector3();
 
-    this.camera.getWorldDirection(dir);
-    dir.y = 0;
-    dir.normalize();
+  this.camera.getWorldDirection(dir);
+  dir.y = 0;
+  dir.normalize();
 
-    const alongX = Math.abs(dir.x) > Math.abs(dir.z);
+  const alongX = Math.abs(dir.x) > Math.abs(dir.z);
 
-    const cx = this.camera.position.x + dir.x * 3.5;
-    const cz = this.camera.position.z + dir.z * 3.5;
+  const cx = this.camera.position.x + dir.x * 3.5;
+  const cz = this.camera.position.z + dir.z * 3.5;
 
-    // Comprimento ampliado: 4 para 4.6.
-    // Altura e espessura permanecem inalteradas.
-    const W = 4.6;
-    const H = 2.6;
-    const T = 0.4;
+  const W = 4.6;
+  const H = 2.6;
+  const T = 0.4;
 
-    const sx = alongX ? T : W;
-    const sz = alongX ? W : T;
+  const sx = alongX ? T : W;
+  const sz = alongX ? W : T;
 
-    const material = new THREE.MeshLambertMaterial({
-      color: 0xaee8ff,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false
-    });
+  const material = new THREE.MeshLambertMaterial({
+    color: 0xaee8ff,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false
+  });
 
-    const mesh = new THREE.Mesh(this.gunBox, material);
-    mesh.position.set(cx, H / 2, cz);
-    mesh.scale.set(sx, H, sz);
+  const mesh = new THREE.Mesh(this.gunBox, material);
 
-    this.scene.add(mesh);
+  mesh.position.set(cx, 0.02, cz);
+  mesh.scale.set(sx, 0.04, sz);
 
-    const collider = {
-      minX: cx - sx / 2,
-      maxX: cx + sx / 2,
-      minZ: cz - sz / 2,
-      maxZ: cz + sz / 2
-    };
+  this.scene.add(mesh);
 
-    if (this.enemies) {
-      this.enemies.colliders.push(collider);
-    }
+  const collider = {
+    minX: cx - sx / 2,
+    maxX: cx + sx / 2,
+    minZ: cz - sz / 2,
+    maxZ: cz + sz / 2
+  };
 
-    this.iceWalls.push({
-      mesh,
-      material,
-      collider,
-      life: 6
-    });
-
-    this.spawnParticles(
-      new THREE.Vector3(cx, 1.2, cz),
-      0xdff7ff,
-      14,
-      4,
-      0.6
-    );
+  if (this.enemies) {
+    this.enemies.colliders.push(collider);
   }
 
-  updateIce(dt) {
-    this.iceCd = Math.max(0, this.iceCd - dt);
+  this.iceWalls.push({
+    mesh,
+    material,
+    collider,
+    life: 6,
 
-    if (this.iceBtn) {
-      const text = this.iceCd > 0
-        ? `${Math.ceil(this.iceCd)}s`
-        : 'GELO';
+    buildT: 0,
+    buildDuration: 0.42,
+    buildHeight: H,
+    particleT: 0,
 
-      if (this.iceBtn.textContent !== text) {
-        this.iceBtn.textContent = text;
-      }
+    cx,
+    cz,
+    sx,
+    sz
+  });
+}
+
+updateIce(dt) {
+  this.iceCd = Math.max(0, this.iceCd - dt);
+
+  if (this.iceBtn) {
+    const text = this.iceCd > 0
+      ? `${Math.ceil(this.iceCd)}s`
+      : 'GELO';
+
+    if (this.iceBtn.textContent !== text) {
+      this.iceBtn.textContent = text;
     }
+  }
 
-    for (let i = this.iceWalls.length - 1; i >= 0; i--) {
-      const w = this.iceWalls[i];
+  for (let i = this.iceWalls.length - 1; i >= 0; i--) {
+    const w = this.iceWalls[i];
 
-      w.life -= dt;
-      w.material.opacity = 0.72 * Math.min(
-        1,
-        Math.max(0, w.life)
-      );
+    // Construction animation.
+    if (w.buildT < w.buildDuration) {
+      w.buildT = Math.min(w.buildDuration, w.buildT + dt);
 
-      if (w.life <= 0) {
-        this.scene.remove(w.mesh);
-        w.material.dispose();
+      const progress = w.buildT / w.buildDuration;
+      const eased = 1 - Math.pow(1 - progress, 3);
 
-        if (this.enemies) {
-          const idx = this.enemies.colliders.indexOf(w.collider);
-          if (idx >= 0) {
-            this.enemies.colliders.splice(idx, 1);
-          }
+      const height = w.buildHeight * eased;
+
+      w.mesh.scale.y = height;
+      w.mesh.position.y = height / 2;
+      w.material.opacity = 0.72 * eased;
+
+      // Ice shards fly outward while the wall is being constructed.
+      w.particleT -= dt;
+
+      if (w.particleT <= 0) {
+        for (let j = 0; j < 2; j++) {
+          const px = w.cx + (Math.random() - 0.5) * w.sx;
+          const pz = w.cz + (Math.random() - 0.5) * w.sz;
+          const py = Math.max(0.2, height * Math.random());
+
+          this.spawnParticles(
+            new this.THREE.Vector3(px, py, pz),
+            0xdff7ff,
+            3,
+            2.4,
+            0.42
+          );
         }
 
-        this.iceWalls.splice(i, 1);
+        w.particleT = 0.065;
       }
+
+      if (w.buildT < w.buildDuration) continue;
+    }
+
+    // Wall lifetime and fading.
+    w.life -= dt;
+
+    w.material.opacity = 0.72 * Math.min(
+      1,
+      Math.max(0, w.life)
+    );
+
+    if (w.life <= 0) {
+      this.scene.remove(w.mesh);
+      w.material.dispose();
+
+      if (this.enemies) {
+        const idx = this.enemies.colliders.indexOf(w.collider);
+        if (idx >= 0) {
+          this.enemies.colliders.splice(idx, 1);
+        }
+      }
+
+      this.iceWalls.splice(i, 1);
     }
   }
+}
 
   // ---------- Colisões ----------
 
@@ -1532,15 +1662,29 @@ export class Weapon {
 
   // ---------- Atualização do modelo ----------
 
+updateModelVisibility() {
+  if (!this.model) return;
+
+  const allowed = this.allowed === null ||
+    (this.allowed.size > 0 && this.allowed.has(this.index));
+
+  const hideSniper = this.preset?.scope && this.aiming;
+
+  this.model.visible = allowed && !hideSniper;
+}
+
   updateModel() {
-    this.model.visible = this.allowed === null || (this.allowed.size > 0 && this.allowed.has(this.index));
+   this.updateModelVisibility();
     this.camera.updateMatrixWorld();
 
     const p = this.preset;
-    const reloadProg = this.reloadT > 0
-      ? 1 - this.reloadT / p.reload
-      : 0;
-    const dip = Math.sin(reloadProg * Math.PI) * 0.09;
+const reloadProg = this.reloadT > 0 && p.reload > 0
+  ? Math.max(0, Math.min(1, 1 - this.reloadT / p.reload))
+  : 0;
+
+const reloadWave = Math.sin(reloadProg * Math.PI);
+
+const dip = reloadWave * (p.throwable ? 0.24 : 0.10);
     const swapDip = (this.swapT / 0.25) * 0.22;
     const bobX = Math.sin(this.bobT * 0.5) * 0.009 * this.moveAmt;
     const bobY = (0.5 - Math.cos(this.bobT)) * 0.010 * this.moveAmt;
@@ -1564,13 +1708,34 @@ export class Weapon {
       new this.THREE.Euler(this.kick + this.shotKick * 0.9 - throwSwing, this.shotYaw, this.shotRoll)
     );
     this.model.quaternion.copy(this.camera.quaternion).multiply(turnQ);
-    this.weaponGroup.position.set(0, 0.015 * aim, 0);
-    this.weaponGroup.quaternion.copy(kickQ);
-    // Only the weapon rotates during reload; the blocky arms remain stable.
-    this.weaponGroup.rotation.x += reloadProg > 0 && reloadProg < 1
-      ? Math.sin(reloadProg * Math.PI) * Math.PI * 1.35
-      : 0;
-    this.handGroup.rotation.set(0, 0, -this.walkLean * 0.45);
+const reloadWave = Math.sin(reloadProg * Math.PI);
+
+const weaponDrop = reloadWave * (p.throwable ? 0.24 : 0.12);
+const handDrop = reloadWave * (p.throwable ? 0.42 : 0.19);
+
+this.weaponGroup.position.set(
+  0,
+  0.015 * aim - weaponDrop * 0.45,
+  -weaponDrop * 0.3
+);
+
+this.weaponGroup.quaternion.copy(kickQ);
+
+this.weaponGroup.rotation.x += reloadWave * (
+  p.throwable ? 0.35 : 0.85
+);
+
+this.handGroup.position.set(
+  0,
+  -handDrop,
+  -handDrop * 0.35
+);
+
+this.handGroup.rotation.set(
+  -reloadWave * (p.throwable ? 0.52 : 0.35),
+  0,
+  -this.walkLean * 0.45
+);
     this.model.updateMatrixWorld(true);
   }
 
@@ -1618,6 +1783,29 @@ export class Weapon {
 
     this.swapT = Math.max(0, this.swapT - dt);
     this.throwT = Math.max(0, this.throwT - dt);
+
+    // Shotgun pump action.
+this.pumpT = Math.max(0, this.pumpT - dt);
+
+let pumpOffset = 0;
+
+if (this.pumpT > 0) {
+  const progress = 1 - this.pumpT / this.pumpDuration;
+
+  const stroke = progress < 0.35
+    ? progress / 0.35
+    : 1 - (progress - 0.35) / 0.65;
+
+  pumpOffset = 0.20 * Math.max(0, Math.min(1, stroke));
+}
+
+if (this.shotgunPump) {
+  this.shotgunPump.position.z = pumpOffset;
+}
+
+if (this.handGroup) {
+  this.handGroup.position.z = pumpOffset * 0.65;
+}
 
     // Armas automáticas continuam disparando enquanto o botão estiver pressionado.
     if (this.trigger && this.preset.auto) {
