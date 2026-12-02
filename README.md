@@ -84,6 +84,12 @@ Protótipo jogável. O que já foi corrigido na última limpeza:
 - o `index.html` da raiz havia sido trocado pelo servidor de sinalização, e o
   `npm run build` copiava esse arquivo para `www/` (o que quebrava o APK);
 - o modo Squad chamava `enemies.reset()`, que não existia — travava no início da rodada;
+- no CS, os aliados travavam o jogo com `enemies.list is not iterable`: o `allies.js`
+  recebia os argumentos na ordem errada (o `update` esperava o jogador e recebia o inimigo);
+- os aliados (Squad e CS) não tinham animação: agora as pernas balançam ao andar;
+- o aviso de caído do Squad (30 s esperando resgate, com barra de progresso) tinha sumido
+  junto com a cópia antiga do `main.js` — foi refeito, e enquanto está caído o jogador
+  não anda, não pula, não dá dash e não atira;
 - o dash atravessava paredes;
 - no PC, segurar o botão do mouse dava um tiro só nas armas automáticas.
 

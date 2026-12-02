@@ -173,6 +173,10 @@ let last = performance.now();
 const startButton = document.querySelector('#start');
 const message = document.querySelector('#message');
 const healthEl = document.querySelector('#health');
+const downedBox = document.querySelector('#downed');
+const downedTimeEl = document.querySelector('#downed-time');
+const downedFillEl = document.querySelector('#downed-fill');
+const downedSubEl = document.querySelector('#downed-sub');
 const scoreDisplay = document.querySelector('#score');
 startButton.style.display = 'none';
 
@@ -268,14 +272,19 @@ document.querySelector('#reload')?.addEventListener('pointerdown', e => {
   weapon.startReload();
 });
 
+// Caído no modo Squad: espera o resgate, sem andar, pular, dar dash ou atirar
+function incapacitated() {
+  return mode === 'squad' && squad.isPlayerIncapacitated();
+}
+
 document.querySelector('#dash')?.addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (started && !paused) player.dash();
+  if (started && !paused && !incapacitated()) player.dash();
 });
 
 document.querySelector('#jump').addEventListener('pointerdown', e => {
   e.preventDefault();
-  player.jump();
+  if (!incapacitated()) player.jump();
 });
 
 document.querySelector('#fire').addEventListener('pointerdown', e => {
@@ -284,6 +293,7 @@ document.querySelector('#fire').addEventListener('pointerdown', e => {
 });
 
 window.addEventListener('keydown', e => {
+  if (incapacitated()) return;
   if (e.code === 'Space' && !paused) player.jump();
   if (e.code === 'ShiftLeft' && !paused) player.dash();
 });
@@ -291,12 +301,13 @@ window.addEventListener('keydown', e => {
 // PC: segurar o botão esquerdo atira. Nas armas automáticas o disparo
 // continua sozinho enquanto o botão estiver pressionado (weapons.update).
 renderer.domElement.addEventListener('pointerdown', e => {
-  if (!started || paused || controls.isTouch) return;
+  if (!started || paused || controls.isTouch || incapacitated()) return;
   weapon.beginTrigger(e.pointerId);
   shoot();
 });
 
 function shoot() {
+  if (incapacitated()) return;
   weapon.fire();
 }
 
@@ -312,6 +323,25 @@ function showMsg(text) {
 const hpFill = document.querySelector('#hp-fill');
 const redScore = document.querySelector('#score-red');
 const timerEl = document.querySelector('#timer');
+
+// Painel de caído (modo Squad): contagem de 30 s e progresso do resgate
+function updateDownedHud() {
+  if (!downedBox) return;
+
+  const d = mode === 'squad' && started ? squad.getPlayerDown() : null;
+
+  if (!d || !d.downed) {
+    downedBox.classList.remove('on');
+    return;
+  }
+
+  downedBox.classList.add('on');
+  downedTimeEl.textContent = Math.max(0, Math.ceil(d.downT));
+  downedFillEl.style.width = `${Math.round(Math.max(0, Math.min(1, d.progress)) * 100)}%`;
+  downedSubEl.textContent = d.rescuer
+    ? 'ALGUÉM ESTÁ VINDO TE SOCORRER'
+    : 'AGUARDE UM COMPANHEIRO TE REANIMAR';
+}
 
 function updateHud() {
   const hp = Math.max(0, state.hp);
@@ -356,10 +386,16 @@ function loop(now) {
   camera.position.sub(camOffset);
   camOffset.set(0, 0, 0);
 
+  // Caído no Squad: a câmera desce e o jogador só olha em volta até ser reanimado
+  const down = incapacitated();
+  if (down) camera.position.y = 0.6;
+
   if (started && !paused) {
     controls.update(dt);
-    player.update(dt, world.colliders);
-    weapon.update(dt);
+    if (!down) {
+      player.update(dt, world.colliders);
+      weapon.update(dt);
+    }
     if (mode === 'sobrevivencia' || mode === 'squad' || mode === 'cs') enemies.update(dt, camera.position);
     if (mode === 'cs') {
       const ev = csMode.update(dt, player, enemies, weapon);
@@ -414,6 +450,7 @@ function loop(now) {
   camera.position.add(camOffset);
 
   updateHud();
+  updateDownedHud();
   renderer.render(scene, camera);
 }
 

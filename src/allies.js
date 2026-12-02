@@ -42,8 +42,22 @@ export class Allies {
 
   makeGroup() {
     const group = new this.THREE.Group();
+
+    // Pernas em dois pivôs separados: giram em volta do quadril ao andar
+    const legL = new this.THREE.Group();
+    legL.position.set(-0.17, 0.98, 0);
+    const legR = new this.THREE.Group();
+    legR.position.set(0.17, 0.98, 0);
+    group.add(legL, legR);
+
+    for (const leg of [legL, legR]) {
+      const part = new this.THREE.Mesh(this.box, this.legsMat);
+      part.position.set(0, -0.49, 0);
+      part.scale.set(0.28, 0.98, 0.3);
+      leg.add(part);
+    }
+
     const parts = [
-      [this.legsMat, 0, 0.5, 0, 0.6, 1, 0.3],
       [this.bodyMat, 0, 1.2, 0, 0.7, 0.9, 0.4],
       [this.skinMat, 0, 1.85, 0, 0.42, 0.42, 0.42]
     ];
@@ -53,7 +67,24 @@ export class Allies {
       part.scale.set(sx, sy, sz);
       group.add(part);
     }
+
+    group.userData.legs = [legL, legR];
     return group;
+  }
+
+  // Balança as pernas de acordo com a velocidade: parado não mexe, andando dá passos
+  animateWalk(a, dt, moved) {
+    const legs = a.group?.userData?.legs;
+    if (!legs) return;
+
+    const spd = dt > 0 ? moved / dt : 0;
+    const goal = a.down || a.dead ? 0 : Math.min(1, spd / 3);
+    a.walk = (a.walk || 0) + (goal - (a.walk || 0)) * Math.min(1, dt * 8);
+    a.phase = (a.phase || 0) + dt * 9 * a.walk;
+
+    const swing = Math.sin(a.phase) * 0.55 * a.walk;
+    legs[0].rotation.x = swing;
+    legs[1].rotation.x = -swing;
   }
 
   // Procura um lugar livre perto de (x, z), para não nascer dentro de uma parede
@@ -108,7 +139,9 @@ export class Allies {
     let foe = null;
     let bestD = maxD;
 
-    for (const e of enemies?.list || []) {
+    const list = Array.isArray(enemies) ? enemies : Array.isArray(enemies?.list) ? enemies.list : [];
+
+    for (const e of list) {
       if (!e || !e.alive || e.dead || e.hp <= 0) continue;
 
       const d = Math.hypot(e.x - a.x, e.z - a.z);
@@ -160,7 +193,8 @@ export class Allies {
   bestTarget(a, enemies) {
     let best = null;
     let bestD = SHOOT_RANGE;
-    for (const e of enemies.list) {
+    const list = Array.isArray(enemies) ? enemies : Array.isArray(enemies?.list) ? enemies.list : [];
+    for (const e of list) {
       if (!e.alive) continue;
       const d = Math.hypot(e.x - a.x, e.z - a.z);
       if (d < bestD && enemies.lineOfSight(a.x, a.z, e.x, e.z)) {
@@ -293,11 +327,18 @@ export class Allies {
     }
   }
 
-  update(dt, player, enemies) {
+  // Recebe (dt, enemies, posiçãoDoJogador) — é assim que o modo CS chama
+  update(dt, enemies, player) {
     this.updateDowned(dt);
 
     this.list.forEach((a) => {
-      if (a.dead || a.down) return;
+      if (a.dead || a.down) {
+        this.animateWalk(a, dt, 0);
+        return;
+      }
+
+      const ox = a.x;
+      const oz = a.z;
 
       a.t += dt;
       const { foe, dist: foeDist } = this.nearestFoe(a, enemies, FOE_RANGE);
@@ -367,6 +408,7 @@ export class Allies {
       a.yaw = lerpAngle(a.yaw, targetYaw, Math.min(1, dt * 8));
       a.group.position.set(a.x, 0, a.z);
       a.group.rotation.y = a.yaw;
+      this.animateWalk(a, dt, Math.hypot(a.x - ox, a.z - oz));
 
       // Quem está reanimando não atira
       if (downed) return;

@@ -214,8 +214,22 @@ export function createSquad(THREE, scene, world, state, camera) {
   const makeAlly = () => {
     const group = new THREE.Group();
     group.rotation.order = 'YXZ'; // a queda acontece no sentido em que ele olha
+
+    // Pernas separadas em dois pivôs, para balançar ao andar
+    const legL = new THREE.Group();
+    legL.position.set(-0.17, 0.98, 0);
+    const legR = new THREE.Group();
+    legR.position.set(0.17, 0.98, 0);
+    group.add(legL, legR);
+    for (const leg of [legL, legR]) {
+      const part = new THREE.Mesh(BOX, allyLegs);
+      part.position.set(0, -0.49, 0);
+      part.scale.set(0.28, 0.98, 0.3);
+      leg.add(part);
+    }
+    group.userData.legs = [legL, legR];
+
     const parts = [
-      [allyLegs, 0, 0.5, 0, 0.6, 1, 0.3],
       [allyBody, 0, 1.2, 0, 0.7, 0.9, 0.4],
       [allySkin, 0, 1.85, 0, 0.42, 0.42, 0.42]
     ];
@@ -230,6 +244,10 @@ export function createSquad(THREE, scene, world, state, camera) {
       group,
       x: OX,
       z: OZ,
+      lx: OX,
+      lz: OZ,
+      walk: 0,
+      phase: 0,
       cd: 0.5,
       hp: 100,
       dead: false,
@@ -327,11 +345,31 @@ export function createSquad(THREE, scene, world, state, camera) {
     a.timer = null;
   };
 
+  // Balança as pernas conforme a velocidade: parado não mexe, andando dá passos
+  const animateAlly = (a, dt) => {
+    const legs = a.group?.userData?.legs;
+    if (!legs) return;
+
+    const moved = Math.hypot(a.x - a.lx, a.z - a.lz);
+    a.lx = a.x;
+    a.lz = a.z;
+
+    const spd = dt > 0 ? moved / dt : 0;
+    const goal = a.downed || a.dead ? 0 : Math.min(1, spd / 3);
+    a.walk = (a.walk || 0) + (goal - (a.walk || 0)) * Math.min(1, dt * 8);
+    a.phase = (a.phase || 0) + dt * 9 * a.walk;
+
+    const swing = Math.sin(a.phase) * 0.55 * a.walk;
+    legs[0].rotation.x = swing;
+    legs[1].rotation.x = -swing;
+  };
+
   const updateDownedAlly = (a, dt) => {
     a.downT -= dt;
     a.fallT = Math.min(1, a.fallT + dt * 3);
     a.group.position.set(a.x, 0, a.z);
     a.group.rotation.x = a.fallT * (Math.PI / 2);
+    animateAlly(a, dt);
 
     if (a.timer) {
       a.timer.setPosition(a.x, 1.4, a.z);
@@ -457,6 +495,7 @@ export function createSquad(THREE, scene, world, state, camera) {
 
       a.group.position.set(a.x, 0, a.z);
       a.group.rotation.x = 0;
+      animateAlly(a, dt);
       if (busy) {
         // Anda olhando para onde vai; revivendo, olha para a parede de gelo
         if (!channeling) {
@@ -844,7 +883,8 @@ export function createSquad(THREE, scene, world, state, camera) {
     downed: playerUnit.downed,
     dead: playerUnit.dead,
     downT: playerUnit.downT,
-    progress: playerUnit.reviveProgress
+    progress: playerUnit.reviveProgress,
+    rescuer: !!playerUnit.reviver // já tem alguém indo te socorrer
   });
 
   // Caído ou esperando renascer: o jogo bloqueia movimento, tiro e pulo
