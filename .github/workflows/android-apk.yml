@@ -29,9 +29,18 @@ jobs:
 
       - name: Instalar dependências
         run: npm install
+        env:
+          # O Electron só é usado no build do Windows: evita baixar ~100 MB no build do APK
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
       - name: Preparar jogo
         run: npm run build
+
+      - name: Conferir que o jogo foi copiado
+        run: |
+          head -3 www/index.html
+          test -f www/src/main.js
+          echo "www/ pronta para o Capacitor"
 
       - name: Adicionar Android
         run: npx cap add android
