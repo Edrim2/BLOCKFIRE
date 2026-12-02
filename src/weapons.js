@@ -1708,8 +1708,7 @@ const dip = reloadWave * (p.throwable ? 0.24 : 0.10);
       new this.THREE.Euler(this.kick + this.shotKick * 0.9 - throwSwing, this.shotYaw, this.shotRoll)
     );
     this.model.quaternion.copy(this.camera.quaternion).multiply(turnQ);
-const reloadWave = Math.sin(reloadProg * Math.PI);
-
+    
 const weaponDrop = reloadWave * (p.throwable ? 0.24 : 0.12);
 const handDrop = reloadWave * (p.throwable ? 0.42 : 0.19);
 
