@@ -7,11 +7,10 @@ export class Player {
     this.radius = 0.45;
     this.stepHeight = 0.55;
 
-    // Agachar (CS): abaixa a câmera, anda mais devagar e melhora a mira
     this.crouch = 0;
     this.crouching = false;
+    this.aiming = false;
 
-    // O modo CS desliga dash e parkour por padrão
     this.allowDash = true;
     this.allowParkour = true;
     this.frozen = false;
@@ -27,6 +26,8 @@ export class Player {
 
     this.inputX = 0;
     this.inputZ = 0;
+    this.smoothInputX = 0;
+    this.smoothInputZ = 0;
 
     this.speed = 8;
     this.groundAcceleration = 35;
@@ -38,7 +39,6 @@ export class Player {
 
     this.jumpForce = 7;
     this.gravity = 20;
-
     this.onGround = true;
 
     this.jumpHeld = false;
@@ -46,14 +46,18 @@ export class Player {
     this.jumpBufferDuration = 0.12;
 
     this.isSliding = false;
-
     this.slideSpeed = 26;
     this.slideDuration = 0.85;
-
     this.slideElapsed = 0;
     this.slideInitialSpeed = 0;
-
     this.slideDirection = new THREE.Vector3();
+
+    this.slideCooldown = 0;
+    this.slideCooldownDuration = 1.15;
+    this.maxBhopSpeed = 12.5;
+
+    this.slideTilt = 0;
+    this.slideTiltTarget = 0;
   }
 
   jump() {
@@ -65,51 +69,45 @@ export class Player {
   }
 
   setJumpHeld(held) {
-    this.jumpHeld = held;
+    this.jumpHeld = !!held;
+  }
+
+  setAiming(on) {
+    this.aiming = !!on;
   }
 
   slide() {
-    if (!this.onGround || this.isSliding) return;
+    if (!this.allowDash || this.aiming) return;
+    if (!this.onGround || this.isSliding || this.slideCooldown > 0) return;
 
-    const horizontalSpeed = Math.sqrt(
-      this.velocity.x * this.velocity.x +
-      this.velocity.z * this.velocity.z
-    );
-
+    const horizontalSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     if (horizontalSpeed > 0.5) {
-      this.slideDirection.set(
-        this.velocity.x,
-        0,
-        this.velocity.z
-      ).normalize();
+      this.slideDirection.set(this.velocity.x, 0, this.velocity.z).normalize();
     } else {
       this.camera.getWorldDirection(this.direction);
       this.direction.y = 0;
-
-      if (this.direction.lengthSq() < 0.0001) {
-        this.direction.set(0, 0, -1);
-      }
-
+      if (this.direction.lengthSq() < 0.0001) this.direction.set(0, 0, -1);
       this.slideDirection.copy(this.direction).normalize();
     }
 
-    this.slideInitialSpeed = Math.max(
-      this.slideSpeed,
-      horizontalSpeed
-    );
-
+    this.slideInitialSpeed = Math.max(this.slideSpeed, horizontalSpeed);
     this.slideElapsed = 0;
     this.isSliding = true;
+    this.slideCooldown = this.slideCooldownDuration;
 
-    this.velocity.x =
-      this.slideDirection.x * this.slideInitialSpeed;
+    this.camera.getWorldDirection(this.direction);
+    this.direction.y = 0;
+    this.direction.normalize();
+    this.right.crossVectors(this.direction, this.up).normalize();
+    const lateral = this.slideDirection.dot(this.right);
+    this.slideTiltTarget = THREEClamp(-0.075 - lateral * 0.10, -0.18, 0.18);
 
-    this.velocity.z =
-      this.slideDirection.z * this.slideInitialSpeed;
+    this.velocity.x = this.slideDirection.x * this.slideInitialSpeed;
+    this.velocity.z = this.slideDirection.z * this.slideInitialSpeed;
   }
 
   dash() {
-    if (!this.allowDash) return;
+    if (!this.allowDash || this.aiming || this.slideCooldown > 0) return;
     this.slide();
   }
 
@@ -123,29 +121,26 @@ export class Player {
     const targetSpeed = air
       ? Math.min(wishSpeed, this.airWishSpeedCap)
       : wishSpeed;
-
     const addSpeed = targetSpeed - currentSpeed;
-
     if (addSpeed <= 0) return;
 
-    let accelerationSpeed =
-      acceleration * wishSpeed * dt;
-
-    accelerationSpeed = Math.min(
-      accelerationSpeed,
-      addSpeed
-    );
+    let accelerationSpeed = acceleration * wishSpeed * dt;
+    accelerationSpeed = Math.min(accelerationSpeed, addSpeed);
 
     this.velocity.x += wishDirection.x * accelerationSpeed;
     this.velocity.z += wishDirection.z * accelerationSpeed;
   }
 
-  applyFriction(dt) {
-    const speed = Math.sqrt(
-      this.velocity.x * this.velocity.x +
-      this.velocity.z * this.velocity.z
-    );
+  clampHorizontalSpeed(maxSpeed = this.maxBhopSpeed) {
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    if (speed <= maxSpeed || speed < 0.0001) return;
+    const scale = maxSpeed / speed;
+    this.velocity.x *= scale;
+    this.velocity.z *= scale;
+  }
 
+  applyFriction(dt) {
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
     if (speed < 0.001) {
       this.velocity.x = 0;
       this.velocity.z = 0;
@@ -154,7 +149,6 @@ export class Player {
 
     const control = Math.max(speed, this.stopSpeed);
     const drop = control * this.groundFriction * dt;
-
     const newSpeed = Math.max(speed - drop, 0);
     const scale = newSpeed / speed;
 
@@ -163,64 +157,32 @@ export class Player {
   }
 
   circleIntersectsBox(x, z, collider) {
-    const closestX = Math.max(
-      collider.minX,
-      Math.min(x, collider.maxX)
-    );
-
-    const closestZ = Math.max(
-      collider.minZ,
-      Math.min(z, collider.maxZ)
-    );
-
+    const closestX = Math.max(collider.minX, Math.min(x, collider.maxX));
+    const closestZ = Math.max(collider.minZ, Math.min(z, collider.maxZ));
     const dx = x - closestX;
     const dz = z - closestZ;
-
-    return (
-      dx * dx + dz * dz <
-      this.radius * this.radius
-    );
+    return dx * dx + dz * dz < this.radius * this.radius;
   }
 
   canOccupy(x, z, colliders) {
     for (const c of colliders) {
-      if (!this.circleIntersectsBox(x, z, c)) {
-        continue;
-      }
+      if (!this.circleIntersectsBox(x, z, c)) continue;
+      if (!Number.isFinite(c.top)) return false;
 
-      if (!Number.isFinite(c.top)) {
-        return false;
-      }
-
-      const allowedStep =
-        this.onGround && this.velocity.y <= 0
-          ? this.stepHeight
-          : 0.02;
-
-      if (c.top > this.feetY + allowedStep) {
-        return false;
-      }
+      const allowedStep = this.onGround && this.velocity.y <= 0
+        ? this.stepHeight
+        : 0.02;
+      if (c.top > this.feetY + allowedStep) return false;
     }
-
     return true;
   }
 
   moveHorizontal(dx, dz, colliders) {
     const startX = this.camera.position.x;
     const startZ = this.camera.position.z;
-
     const maxStep = Math.max(this.radius * 0.25, 0.05);
-
-    const distance = Math.max(
-      Math.abs(dx),
-      Math.abs(dz)
-    );
-
-    const steps = Math.max(
-      1,
-      Math.ceil(distance / maxStep)
-    );
-
+    const distance = Math.max(Math.abs(dx), Math.abs(dz));
+    const steps = Math.max(1, Math.ceil(distance / maxStep));
     const stepX = dx / steps;
     const stepZ = dz / steps;
 
@@ -230,7 +192,6 @@ export class Player {
     for (let i = 0; i < steps; i++) {
       const currentX = this.camera.position.x;
       const currentZ = this.camera.position.z;
-
       const nextX = currentX + stepX;
 
       if (this.canOccupy(nextX, currentZ, colliders)) {
@@ -240,14 +201,7 @@ export class Player {
       }
 
       const nextZ = this.camera.position.z + stepZ;
-
-      if (
-        this.canOccupy(
-          this.camera.position.x,
-          nextZ,
-          colliders
-        )
-      ) {
+      if (this.canOccupy(this.camera.position.x, nextZ, colliders)) {
         this.camera.position.z = nextZ;
       } else {
         blockedZ = true;
@@ -264,123 +218,72 @@ export class Player {
 
   findGroundY(maxHeight, colliders) {
     let groundY = 0;
-
     for (const c of colliders) {
-      if (!Number.isFinite(c.top)) continue;
-      if (c.top > maxHeight) continue;
-
-      if (
-        this.circleIntersectsBox(
-          this.camera.position.x,
-          this.camera.position.z,
-          c
-        )
-      ) {
+      if (!Number.isFinite(c.top) || c.top > maxHeight) continue;
+      if (this.circleIntersectsBox(this.camera.position.x, this.camera.position.z, c)) {
         groundY = Math.max(groundY, c.top);
       }
     }
-
     return groundY;
   }
 
   findLandingY(previousY, nextY, colliders) {
     let groundY = null;
-
-    if (previousY >= 0 && nextY <= 0) {
-      groundY = 0;
-    }
+    if (previousY >= 0 && nextY <= 0) groundY = 0;
 
     for (const c of colliders) {
       if (!Number.isFinite(c.top)) continue;
-
-      if (
-        !this.circleIntersectsBox(
-          this.camera.position.x,
-          this.camera.position.z,
-          c
-        )
-      ) {
-        continue;
-      }
-
-      if (
-        previousY >= c.top &&
-        nextY <= c.top
-      ) {
-        if (groundY === null || c.top > groundY) {
-          groundY = c.top;
-        }
+      if (!this.circleIntersectsBox(this.camera.position.x, this.camera.position.z, c)) continue;
+      if (previousY >= c.top && nextY <= c.top) {
+        if (groundY === null || c.top > groundY) groundY = c.top;
       }
     }
-
     return groundY;
   }
 
   update(dt, colliders = []) {
     dt = Math.min(Math.max(dt, 0), 0.05);
-
     if (dt <= 0) return;
 
-    // Congelado (compra do CS, morto ou menu): não anda nem cai
     if (this.frozen) {
       this.velocity.set(0, 0, 0);
       this.inputX = 0;
       this.inputZ = 0;
+      this.smoothInputX = 0;
+      this.smoothInputZ = 0;
       this.jumpBuffer = 0;
+      this.isSliding = false;
+      this.slideTiltTarget = 0;
+      this.slideTilt += (0 - this.slideTilt) * Math.min(1, dt * 12);
+      this.camera.rotation.z = this.slideTilt;
       return;
     }
 
+    this.slideCooldown = Math.max(0, this.slideCooldown - dt);
     const crouchTarget = this.crouching ? 1 : 0;
     this.crouch += (crouchTarget - this.crouch) * Math.min(1, dt * 12);
+    this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
 
-    this.jumpBuffer = Math.max(
-      0,
-      this.jumpBuffer - dt
-    );
-
-    if (
-      this.onGround &&
-      (this.jumpHeld || this.jumpBuffer > 0)
-    ) {
+    if (this.onGround && (this.jumpHeld || this.jumpBuffer > 0)) {
       this.velocity.y = this.jumpForce;
       this.onGround = false;
-
       this.jumpBuffer = 0;
       this.isSliding = false;
+      this.slideTiltTarget = 0;
     }
 
     this.camera.getWorldDirection(this.direction);
     this.direction.y = 0;
-
-    if (this.direction.lengthSq() < 0.0001) {
-      this.direction.set(0, 0, -1);
-    }
-
+    if (this.direction.lengthSq() < 0.0001) this.direction.set(0, 0, -1);
     this.direction.normalize();
-
-    this.right.crossVectors(
-      this.direction,
-      this.up
-    ).normalize();
+    this.right.crossVectors(this.direction, this.up).normalize();
 
     if (this.isSliding) {
       const previousElapsed = this.slideElapsed;
-
-      this.slideElapsed = Math.min(
-        this.slideElapsed + dt,
-        this.slideDuration
-      );
-
-      const startSpeed =
-        this.slideInitialSpeed *
-        (1 - previousElapsed / this.slideDuration);
-
-      const endSpeed =
-        this.slideInitialSpeed *
-        (1 - this.slideElapsed / this.slideDuration);
-
+      this.slideElapsed = Math.min(this.slideElapsed + dt, this.slideDuration);
+      const startSpeed = this.slideInitialSpeed * (1 - previousElapsed / this.slideDuration);
+      const endSpeed = this.slideInitialSpeed * (1 - this.slideElapsed / this.slideDuration);
       const averageSpeed = (startSpeed + endSpeed) * 0.5;
-
       const slideDistance = averageSpeed * dt;
 
       const result = this.moveHorizontal(
@@ -388,90 +291,54 @@ export class Player {
         this.slideDirection.z * slideDistance,
         colliders
       );
+      this.velocity.x = this.slideDirection.x * endSpeed;
+      this.velocity.z = this.slideDirection.z * endSpeed;
 
-      this.velocity.x =
-        this.slideDirection.x * endSpeed;
-
-      this.velocity.z =
-        this.slideDirection.z * endSpeed;
-
-      if (result.blockedX || result.blockedZ) {
-        this.slideElapsed = this.slideDuration;
-      }
-
+      if (result.blockedX || result.blockedZ) this.slideElapsed = this.slideDuration;
       if (this.slideElapsed >= this.slideDuration) {
         this.isSliding = false;
-
         this.velocity.x = 0;
         this.velocity.z = 0;
+        this.slideTiltTarget = 0;
       }
-    }
+    } else {
+      if (this.onGround) this.applyFriction(dt);
 
-    else {
-      if (this.onGround) {
-        this.applyFriction(dt);
-      }
+      const inputAlpha = 1 - Math.exp(-dt * 18);
+      this.smoothInputX += (this.inputX - this.smoothInputX) * inputAlpha;
+      this.smoothInputZ += (this.inputZ - this.smoothInputZ) * inputAlpha;
 
       this.movement.set(0, 0, 0);
-
-      this.movement.addScaledVector(
-        this.direction,
-        -this.inputZ
-      );
-
-      this.movement.addScaledVector(
-        this.right,
-        this.inputX
-      );
+      this.movement.addScaledVector(this.direction, -this.smoothInputZ);
+      this.movement.addScaledVector(this.right, this.smoothInputX);
 
       let wishSpeed = this.speed * (1 - 0.55 * this.crouch);
-
+      if (this.aiming) wishSpeed *= 0.68;
       const inputMagnitude = this.movement.length();
 
       if (inputMagnitude > 0.0001) {
         wishSpeed *= Math.min(inputMagnitude, 1);
-
         this.movement.normalize();
-
         if (this.onGround) {
-          this.accelerate(
-            this.movement,
-            wishSpeed,
-            this.groundAcceleration,
-            dt
-          );
+          this.accelerate(this.movement, wishSpeed, this.groundAcceleration, dt);
         } else {
-          this.accelerate(
-            this.movement,
-            wishSpeed,
-            this.airAcceleration,
-            dt,
-            true
-          );
+          this.accelerate(this.movement, wishSpeed, this.airAcceleration, dt, true);
         }
       }
+
+      this.clampHorizontalSpeed(this.maxBhopSpeed);
 
       const result = this.moveHorizontal(
         this.velocity.x * dt,
         this.velocity.z * dt,
         colliders
       );
-
-      if (result.blockedX) {
-        this.velocity.x = 0;
-      }
-
-      if (result.blockedZ) {
-        this.velocity.z = 0;
-      }
+      if (result.blockedX) this.velocity.x = 0;
+      if (result.blockedZ) this.velocity.z = 0;
     }
 
     if (this.onGround) {
-      const groundY = this.findGroundY(
-        this.feetY + this.stepHeight,
-        colliders
-      );
-
+      const groundY = this.findGroundY(this.feetY + this.stepHeight, colliders);
       if (this.feetY - groundY <= this.stepHeight) {
         this.feetY = groundY;
         this.velocity.y = 0;
@@ -482,19 +349,11 @@ export class Player {
 
     if (!this.onGround) {
       const previousY = this.feetY;
-
       this.velocity.y -= this.gravity * dt;
-
-      const nextY =
-        previousY + this.velocity.y * dt;
+      const nextY = previousY + this.velocity.y * dt;
 
       if (this.velocity.y <= 0) {
-        const landingY = this.findLandingY(
-          previousY,
-          nextY,
-          colliders
-        );
-
+        const landingY = this.findLandingY(previousY, nextY, colliders);
         if (landingY !== null) {
           this.feetY = landingY;
           this.velocity.y = 0;
@@ -507,7 +366,14 @@ export class Player {
       }
     }
 
-    this.camera.position.y =
-      this.feetY + this.height - 0.55 * this.crouch;
+    const tiltAlpha = 1 - Math.exp(-dt * 10);
+    this.slideTilt += (this.slideTiltTarget - this.slideTilt) * tiltAlpha;
+    this.camera.rotation.z = this.slideTilt;
+
+    this.camera.position.y = this.feetY + this.height - 0.55 * this.crouch;
   }
+}
+
+function THREEClamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
 }
