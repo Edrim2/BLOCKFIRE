@@ -489,6 +489,11 @@ export class Enemies {
     const handled = this.onDamagePlayer ? this.onDamagePlayer(amount) : false;
     if (!handled) this.state.hp = Math.max(0, this.state.hp - amount);
 
+    // Cobertura de gelo: inimigo deixou um bloco de gelo onde levou dano
+    if (this.iceWalls && Math.random() < 0.3) {
+      this.placeIceBlock(this.x, this.z);
+    }
+
     this.flashEl.style.opacity = '1';
     setTimeout(() => { this.flashEl.style.opacity = '0'; }, 120);
 

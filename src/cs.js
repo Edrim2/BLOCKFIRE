@@ -41,17 +41,22 @@ function surfaceTexture(THREE, base, amp, repeat, style) {
   c.width = size; c.height = size;
   const g = c.getContext('2d');
   const img = g.createImageData(size, size);
+  // Padrão ruído simples que fica mais organizado
   for (let i = 0; i < img.data.length; i += 4) {
-    const v = (Math.random() * 2 - 1) * amp;
+    // Ruído simplex-like distribuído em grade
+    const gx = (i / 4) % size;
+    const gy = Math.floor((i / 4) / size);
+    const baseNoise = ( (gx * 0.0317 + gy * 0.0179) % 1 );
+    const v = (baseNoise - 0.5) * 2 * amp;
     img.data[i] = Math.max(0, Math.min(255, base[0] + v));
     img.data[i + 1] = Math.max(0, Math.min(255, base[1] + v));
     img.data[i + 2] = Math.max(0, Math.min(255, base[2] + v));
     img.data[i + 3] = 255;
   }
-  g.putImageData(img, 0, 0);
+  // Desenhar sobreposições de padrão dependendo do estilo
   if (style === 'brick') {
-    g.strokeStyle = 'rgba(0,0,0,0.20)';
-    g.lineWidth = 2;
+    g.strokeStyle = 'rgba(0,0,0,0.15)';
+    g.lineWidth = 1.5;
     for (let y = 0; y < size; y += 16) {
       g.beginPath(); g.moveTo(0, y); g.lineTo(size, y); g.stroke();
       const off = (y / 16) % 2 ? 16 : 0;
@@ -59,20 +64,42 @@ function surfaceTexture(THREE, base, amp, repeat, style) {
         g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 16); g.stroke();
       }
     }
+    // Adicionar manchas de sujeira
+    for (let k = 0; k < 20; k++) {
+      const kx = (Math.random() * size) | 0;
+      const ky = (Math.random() * size) | 0;
+      g.fillStyle = 'rgba(0,0,0,0.08)';
+      g.beginPath();
+      g.arc(kx, ky, 1.5 + Math.random() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
   } else if (style === 'wood') {
-    g.strokeStyle = 'rgba(0,0,0,0.16)';
+    g.strokeStyle = 'rgba(0,0,0,0.12)';
     g.lineWidth = 1;
     for (let x = 0; x < size; x += 12) {
       g.beginPath(); g.moveTo(x, 0); g.lineTo(x, size); g.stroke();
     }
-  } else {
-    for (let k = 0; k < 40; k++) {
-      g.fillStyle = `rgba(0,0,0,${Math.random() * 0.06})`;
+    // Anéis de crescimento para dar textura de madeira
+    for (let k = 0; k < 8; k++) {
+      const radius = 10 + k * 14;
+      g.strokeStyle = 'rgba(0,0,0,0.05)';
+      g.lineWidth = 1;
       g.beginPath();
-      g.arc(Math.random() * size, Math.random() * size, 2 + Math.random() * 10, 0, Math.PI * 2);
-      g.fill();
+      g.arc(size/2, size/2, radius, 0, Math.PI * 2);
+      g.stroke();
+    }
+  } else {
+    // Padrão pedra/ concreto: blocos grosseiros
+    for (let k = 0; k < 25; k++) {
+      const kx = (Math.random() * size) | 0;
+      const ky = (Math.random() * size) | 0;
+      const cw = 8 + Math.random() * 12;
+      const ch = 8 + Math.random() * 12;
+      g.fillStyle = 'rgba(0,0,0,0.04)';
+      g.fillRect(kx, ky, cw, ch);
     }
   }
+  g.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;

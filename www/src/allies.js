@@ -355,6 +355,13 @@ export class Allies {
         if (o) goal = o;
       }
 
+      // No modo CS, garantir que o objetivo tem animação de perna
+      if (this.objectiveFor && a.role && a.group) {
+        // Força animação mínima para roles CS
+        if (!a.walk) a.walk = 0;
+        if (!a.phase) a.phase = 0;
+      }
+
       // Socorro: corre até o caído, cria a cobertura e reanima
       const downed = a.rescue && a.rescue.down && !a.rescue.dead ? a.rescue : null;
       if (downed) {
