@@ -199,44 +199,60 @@ function sniperSound() {
 
 // ---------- Armas ----------
 
+const RECOIL_AK = [
+  [0.010, 0.000], [0.012, 0.002], [0.014, 0.004], [0.016, 0.003],
+  [0.018, -0.002], [0.018, -0.006], [0.016, -0.009], [0.014, -0.007],
+  [0.012, 0.004], [0.010, 0.009], [0.009, 0.006], [0.008, -0.005]
+];
+const RECOIL_SMG = [
+  [0.008, 0.001], [0.009, 0.002], [0.010, 0.001], [0.011, -0.002],
+  [0.010, -0.003], [0.009, 0.002], [0.008, 0.004], [0.007, 0.001]
+];
+
 const PRESETS = [
   {
-    name: 'PISTOLA', damage: 40, auto: false, fireRate: 0.3,
-    pellets: 1, spread: 0, range: 60, mag: 12, reload: 1,
-    recoil: 0.10, pull: 0.03, barrel: 0.45, body: 0x2f3338,
+    name: 'PISTOLA', damage: 35, auto: false, fireRate: 0.24,
+    pellets: 1, spread: 0.004, range: 60, mag: 12, reload: 1.1, reserve: 4,
+    recoil: 0.09, pull: 0.03, barrel: 0.45, body: 0x2f3338,
+    pattern: [[0.010, 0.001], [0.012, -0.001], [0.014, 0.002]],
     sound: pistolSound
   },
   {
-    name: 'RIFLE', damage: 25, auto: true, fireRate: 0.1,
-    pellets: 1, spread: 0.012, range: 100, mag: 30, reload: 1.8,
+    name: 'RIFLE', damage: 36, auto: true, fireRate: 0.1,
+    pellets: 1, spread: 0.006, moveSpread: 0.05, range: 100, mag: 30, reload: 2.4, reserve: 3,
     recoil: 0.05, pull: 0.02, barrel: 0.8, body: 0x3d4a2f,
+    pattern: RECOIL_AK,
     sound: rifleSound
   },
   {
-    name: 'ESPINGARDA', damage: 22, auto: false, fireRate: 0.75,
-    pellets: 6, spread: 0.08, range: 30, mag: 6, reload: 1.6,
+    name: 'ESPINGARDA', damage: 22, auto: false, fireRate: 0.8,
+    pellets: 6, spread: 0.07, moveSpread: 0.03, range: 30, mag: 6, reload: 2.1, reserve: 4,
     recoil: 0.2, pull: 0.06, barrel: 0.65, body: 0x6b4a2e,
+    pattern: [[0.06, 0.005], [0.05, -0.005]],
     sound: shotgunSound
   },
   {
     name: 'GRANADA', damage: 80, radius: 6, throwable: true,
     auto: false, fireRate: 1, pellets: 1, spread: 0,
-    range: 20, mag: 3, reload: 3, recoil: 0, pull: 0,
+    range: 20, mag: 3, reload: 3, reserve: 0, recoil: 0, pull: 0,
     barrel: 0.2, body: 0x4f5b3a, fuse: 1.4, speed: 16,
     sound: grenadeThrowSound
   },
   {
-    name: 'SUBMETRALHADORA', damage: 16, auto: true,
-    fireRate: 0.07, pellets: 1, spread: 0.02,
-    range: 60, mag: 30, reload: 1.5, recoil: 0.04,
+    name: 'SUBMETRALHADORA', damage: 26, auto: true,
+    fireRate: 0.075, pellets: 1, spread: 0.009, moveSpread: 0.035,
+    range: 60, mag: 30, reload: 2.0, reserve: 4, recoil: 0.04,
     pull: 0.015, barrel: 0.5, body: 0x2a2f36,
+    pattern: RECOIL_SMG,
     sound: smgSound
   },
   {
-    name: 'SNIPER', damage: 100, auto: false,
-    fireRate: 1.4, pellets: 1, spread: 0,
-    range: 150, mag: 5, reload: 2.4, recoil: 0.18,
+    name: 'SNIPER', damage: 115, auto: false,
+    fireRate: 1.45, pellets: 1, spread: 0.02, moveSpread: 0.09,
+    range: 150, mag: 5, reload: 3.0, reserve: 2, recoil: 0.18,
     pull: 0.05, barrel: 1.1, body: 0x3b4a3a,
+    scope: true, scopeFov: 26,
+    pattern: [[0.075, 0]],
     sound: sniperSound
   }
 ];
@@ -281,9 +297,41 @@ export class Weapon {
     this.iceCd = 0;
     this.iceWalls = [];
 
+    this.presets = PRESETS;
     this.state = PRESETS.map(p => ({ ammo: p.mag, reloadT: 0 }));
     this.ammo = 0;
     this.reloadT = 0;
+
+    // Munição de reserva (além do pente), como no CS
+    this.reserveAmmo = PRESETS.map(p => (p.reserve || 0) * p.mag);
+    // Só o modo CS gasta a reserva; nos outros modos o pente se recompõe
+    this.limitReserve = false;
+
+    // Armas liberadas: null = todas (outros modos); no CS só as compradas
+    this.allowed = null;
+
+    // Recuo: padrão por arma, recuperado sozinho depois de soltar o gatilho
+    this.shotIndex = 0;
+    this.recoilPitch = 0;
+    this.recoilYaw = 0;
+    this.recoilHold = 0;
+    this.onRecoil = null;
+
+    // Mira de sniper
+    this.scoped = false;
+    this.baseFov = camera.fov;
+    this.scopeBtn = null;
+
+    // Trava usada pelo modo CS (congelado/compra/morto)
+    this.locked = false;
+    this.onShot = null;
+
+    // Agachado melhora a precisão
+    this.crouching = false;
+
+    // Avisos para o HUD/CS
+    this.onHitEnemy = null;
+    this.onUtility = null;
 
     this.particles = [];
     this.particleGeo = new THREE.BoxGeometry(0.1, 0.1, 0.02);
@@ -320,6 +368,14 @@ export class Weapon {
       const n = Number(e.key);
       if (n >= 1 && n <= PRESETS.length) this.select(n - 1);
       if (e.key === 'r' || e.key === 'R') this.startReload();
+    });
+
+    // Mira do sniper no PC: botão direito
+    window.addEventListener('mousedown', e => {
+      if (e.button === 2) this.toggleScope();
+    });
+    window.addEventListener('contextmenu', e => {
+      if (this.preset.scope) e.preventDefault();
     });
 
     const fireBtn = document.querySelector('#fire');
@@ -367,6 +423,24 @@ export class Weapon {
 
   // ---------- Interface ----------
 
+  setScope(on) {
+    if (!this.preset.scope) on = false;
+    if (this.scoped === on) return;
+
+    this.scoped = on;
+    this.camera.fov = on ? this.preset.scopeFov : this.baseFov;
+    this.camera.updateProjectionMatrix();
+    if (this.scopeBtn) {
+      this.scopeBtn.textContent = on ? 'SAIR DA MIRA' : 'MIRA';
+      this.scopeBtn.style.background = on ? '#ff9f1c' : '#0b1218cc';
+      this.scopeBtn.style.color = on ? '#1c1c1c' : '#fff';
+    }
+  }
+
+  toggleScope() {
+    this.setScope(!this.scoped);
+  }
+
   buildLabel() {
     let label = document.querySelector('#weapon');
 
@@ -389,13 +463,37 @@ export class Weapon {
     });
 
     this.label = label;
+
+    // Botão de mira para o sniper (celular)
+    if (!this.scopeBtn) {
+      const b = document.createElement('button');
+      b.textContent = 'MIRA';
+      b.style.cssText =
+        'position:fixed;top:76px;right:14px;padding:6px 10px;border:0;border-radius:6px;' +
+        'background:#0b1218cc;color:#fff;font:800 12px system-ui,Arial,sans-serif;' +
+        'z-index:6;pointer-events:auto;display:none;';
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.toggleScope();
+      });
+      document.body.appendChild(b);
+      this.scopeBtn = b;
+    }
   }
 
   updateLabel() {
     const p = this.preset;
+
+    if (this.scopeBtn) {
+      this.scopeBtn.style.display = p.scope ? 'block' : 'none';
+      if (!p.scope && this.scoped) this.setScope(false);
+    }
+    const reserve = this.reserveAmmo[this.index] || 0;
+    const showReserve = this.limitReserve && p.reserve !== 0;
     const ammoText = this.reloadT > 0
       ? 'RECARREGANDO'
-      : `${this.ammo}/${p.mag}`;
+      : (showReserve ? `${this.ammo}/${reserve}` : `${this.ammo}/${p.mag}`);
 
     const text = `${p.name} ${ammoText} (${this.index + 1})`;
 
@@ -489,7 +587,10 @@ export class Weapon {
 
   select(i) {
     if (!Number.isInteger(i) || i < 0 || i >= PRESETS.length) return;
+    if (this.allowed && !this.allowed.has(i)) return;
     if (this.index === i) return;
+
+    if (this.scoped) this.setScope(false);
 
     // Guarda a munição e recarga da arma anterior.
     if (this.preset) {
@@ -521,6 +622,7 @@ export class Weapon {
     const p = this.preset;
 
     if (this.reloadT > 0 || this.ammo === p.mag) return;
+    if (this.limitReserve && p.reserve !== 0 && (this.reserveAmmo[this.index] || 0) <= 0) return;
 
     this.reloadT = p.reload;
     reloadStartSound();
@@ -528,6 +630,7 @@ export class Weapon {
   }
 
   fire() {
+    if (this.locked) return false;
     if (this.cooldown > 0 || this.reloadT > 0) return false;
 
     const p = this.preset;
@@ -543,11 +646,26 @@ export class Weapon {
     this.kick = p.recoil;
     this.pull = p.pull;
 
+    // Recuo com padrão previsível (sobe e depois serpenteia)
+    if (p.pattern && p.pattern.length) {
+      const k = Math.min(this.shotIndex, p.pattern.length - 1);
+      const step = p.pattern[k];
+      const jitter = (Math.random() - 0.5) * 0.002;
+      const kickY = step[0] * (this.crouching ? 0.75 : 1);
+      const kickX = step[1] + jitter;
+      if (this.onRecoil) this.onRecoil(kickY, kickX);
+      this.recoilPitch += kickY;
+      this.recoilYaw += kickX;
+      this.recoilHold = 0.22;
+      this.shotIndex++;
+    }
+
     this.flash.visible = true;
     this.flash.rotation.z = Math.random() * Math.PI;
     this.flashT = 0.05;
 
     p.sound();
+    if (this.onShot) this.onShot();
 
     if (this.ammo === 0) this.startReload();
 
@@ -571,12 +689,18 @@ export class Weapon {
 
     let hitTarget = false;
 
+    // Precisão: parado é melhor; andando piora; agachado melhora; na mira é cirúrgico
+    const moveSpread = (p.moveSpread || 0) * this.moveAmt;
+    const crouchMul = this.crouching ? 0.55 : 1;
+    const scopeMul = this.scoped ? 0.15 : 1;
+    const spread = (p.spread + moveSpread) * crouchMul * scopeMul;
+
     for (let i = 0; i < p.pellets; i++) {
       const dir = baseDir.clone();
 
-      if (p.spread) {
-        dir.x += (Math.random() - 0.5) * 2 * p.spread;
-        dir.y += (Math.random() - 0.5) * 2 * p.spread;
+      if (spread) {
+        dir.x += (Math.random() - 0.5) * 2 * spread;
+        dir.y += (Math.random() - 0.5) * 2 * spread;
         dir.normalize();
       }
 
@@ -834,9 +958,10 @@ export class Weapon {
     }
 
     if (hit.object.userData.enemy) {
-      this.enemies.applyHit(hit.object, p.damage);
+      const killed = this.enemies.applyHit(hit.object, p.damage);
       this.spawnParticles(hit.point, 0xff4a3a, 8, 3, 0.4);
       hitSound();
+      if (this.onHitEnemy) this.onHitEnemy(hit.object.userData.head, killed);
       return false;
     }
 
@@ -966,7 +1091,7 @@ export class Weapon {
   // ---------- Atualização do modelo ----------
 
   updateModel() {
-    this.model.visible = true;
+    this.model.visible = !this.scoped;
     this.camera.updateMatrixWorld();
 
     const p = this.preset;
@@ -1032,13 +1157,36 @@ export class Weapon {
 
       if (this.reloadT <= 0) {
         this.reloadT = 0;
-        this.ammo = this.preset.mag;
+
+        // Puxa a munição da reserva (no CS o pente não se enche sozinho)
+        const mag = this.preset.mag;
+        const need = mag - this.ammo;
+        if (!this.limitReserve || this.preset.reserve === 0) {
+          this.ammo = mag;
+        } else {
+          const take = Math.min(need, this.reserveAmmo[this.index] || 0);
+          this.ammo += take;
+          this.reserveAmmo[this.index] = (this.reserveAmmo[this.index] || 0) - take;
+        }
         reloadEndSound();
       }
     }
 
     this.kick *= Math.max(0, 1 - dt * 14);
     this.pull *= Math.max(0, 1 - dt * 14);
+
+    // Soltou o gatilho: a mira volta sozinha (padrão previsível)
+    this.recoilHold = Math.max(0, this.recoilHold - dt);
+    if (this.recoilHold <= 0) {
+      const backP = Math.min(this.recoilPitch, dt * 0.55);
+      const backY = Math.min(Math.abs(this.recoilYaw), dt * 0.35) * Math.sign(this.recoilYaw || 1);
+      if (this.recoilPitch > 0.0001 || Math.abs(this.recoilYaw) > 0.0001) {
+        if (this.onRecoil) this.onRecoil(-backP, -backY);
+        this.recoilPitch = Math.max(0, this.recoilPitch - backP);
+        this.recoilYaw -= backY;
+      }
+      if (this.cooldown <= 0) this.shotIndex = 0;
+    }
 
     this.flashT -= dt;
 

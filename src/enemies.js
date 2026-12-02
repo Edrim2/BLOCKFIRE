@@ -24,7 +24,9 @@ export class Enemies {
     this.tracers = [];
     this.playerPos = { x: 0, y: 1.7, z: 8 };
     this.onPlayerDeath = null;
+    this.onDamagePlayer = null; // modo CS: aplica colete/capacete
     this.iceWalls = [];
+    this.allowIce = true; // o modo CS desliga as paredes de gelo
     this.allies = []; // aliados do squad: { x, z, hp }
     this.tuning = { hp: 1, aim: 1, cd: 1 }; // dificuldade dos inimigos
     this.downMode = false; // squad: caem em vez de morrer e esperam socorro
@@ -455,6 +457,7 @@ export class Enemies {
   }
 
   lineOfSight(x0, z0, x1, z1) {
+    if (this.smokeBlocks && this.smokeBlocks(x0, z0, x1, z1)) return false;
     return !this.colliders.some(c => this.segmentHitsBox(x0, z0, x1, z1, c));
   }
 
@@ -481,7 +484,10 @@ export class Enemies {
 
   damagePlayer(amount) {
     if (this.state.hp <= 0) return;
-    this.state.hp = Math.max(0, this.state.hp - amount);
+
+    // O modo CS calcula colete/capacete e devolve true quando já aplicou o dano
+    const handled = this.onDamagePlayer ? this.onDamagePlayer(amount) : false;
+    if (!handled) this.state.hp = Math.max(0, this.state.hp - amount);
 
     this.flashEl.style.opacity = '1';
     setTimeout(() => { this.flashEl.style.opacity = '0'; }, 120);
@@ -537,9 +543,24 @@ export class Enemies {
 
   updateEnemy(e, dt, playerPos) {
     if (e.rescueTarget && this.handleRescue(e, dt)) return;
+
     if (this.objectiveFor && e.state !== 'combat') {
       const o = this.objectiveFor(e);
-      if (o) {
+
+      // Indo para o objetivo, olha em volta: quem aparece na frente entra em
+      // combate em vez de continuar andando de costas para o inimigo.
+      e.blindT = Math.max(0, (e.blindT || 0) - dt);
+      const spotted = this.pickTarget(e, playerPos);
+      if (spotted && e.blindT <= 0) {
+        const sd = Math.hypot(spotted.x - e.x, spotted.z - e.z);
+        if (sd < SHOOT_RANGE && this.lineOfSight(e.x, e.z, spotted.x, spotted.z)) {
+          e.state = 'combat';
+          e.lastSeen = { x: spotted.x, z: spotted.z };
+          e.lostT = 0;
+        }
+      }
+
+      if (e.state !== 'combat' && o) {
         const dx = o.x - e.x;
         const dz = o.z - e.z;
         const dd = Math.hypot(dx, dz);
@@ -556,7 +577,10 @@ export class Enemies {
     const dx = pos.x - e.x;
     const dz = pos.z - e.z;
     const dist = Math.hypot(dx, dz);
-    const sees = dist < SHOOT_RANGE && this.lineOfSight(e.x, e.z, pos.x, pos.z);
+
+    // Flashbang: cego, não enxerga nem atira
+    e.blindT = Math.max(0, (e.blindT || 0) - dt);
+    const sees = e.blindT <= 0 && dist < SHOOT_RANGE && this.lineOfSight(e.x, e.z, pos.x, pos.z);
 
     if (sees) {
       e.state = 'combat';
@@ -669,7 +693,7 @@ export class Enemies {
     // Gelo: cria cobertura quando levou tiro, ou de longe às vezes
     e.iceCd = Math.max(0, (e.iceCd || 0) - dt);
     e.underFire = Math.max(0, (e.underFire || 0) - dt);
-    if (e.alive && e.iceCd <= 0 && dist > 4) {
+    if (e.alive && this.allowIce && e.iceCd <= 0 && dist > 4) {
       if (e.underFire > 0) {
         this.placeEnemyIce(e, pos.x, pos.z);
       } else if (sees && dist > 9 && Math.random() < dt * 0.4) {

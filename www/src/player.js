@@ -6,6 +6,15 @@ export class Player {
     this.height = 1.7;
     this.radius = 0.45;
     this.stepHeight = 0.55;
+
+    // Agachar (CS): abaixa a câmera, anda mais devagar e melhora a mira
+    this.crouch = 0;
+    this.crouching = false;
+
+    // O modo CS desliga dash e parkour por padrão
+    this.allowDash = true;
+    this.allowParkour = true;
+    this.frozen = false;
     this.feetY = 0;
 
     this.camera.position.set(0, this.height, 8);
@@ -49,6 +58,10 @@ export class Player {
 
   jump() {
     this.jumpBuffer = this.jumpBufferDuration;
+  }
+
+  setCrouch(on) {
+    this.crouching = !!on;
   }
 
   setJumpHeld(held) {
@@ -96,6 +109,7 @@ export class Player {
   }
 
   dash() {
+    if (!this.allowDash) return;
     this.slide();
   }
 
@@ -307,6 +321,18 @@ export class Player {
 
     if (dt <= 0) return;
 
+    // Congelado (compra do CS, morto ou menu): não anda nem cai
+    if (this.frozen) {
+      this.velocity.set(0, 0, 0);
+      this.inputX = 0;
+      this.inputZ = 0;
+      this.jumpBuffer = 0;
+      return;
+    }
+
+    const crouchTarget = this.crouching ? 1 : 0;
+    this.crouch += (crouchTarget - this.crouch) * Math.min(1, dt * 12);
+
     this.jumpBuffer = Math.max(
       0,
       this.jumpBuffer - dt
@@ -398,7 +424,7 @@ export class Player {
         this.inputX
       );
 
-      let wishSpeed = this.speed;
+      let wishSpeed = this.speed * (1 - 0.55 * this.crouch);
 
       const inputMagnitude = this.movement.length();
 
@@ -482,6 +508,6 @@ export class Player {
     }
 
     this.camera.position.y =
-      this.feetY + this.height;
+      this.feetY + this.height - 0.55 * this.crouch;
   }
 }

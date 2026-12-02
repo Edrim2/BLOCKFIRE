@@ -188,9 +188,36 @@ export class Controls {
       Math.min(Math.PI / 2 - 0.01, this.pitch)
     );
 
+    this.apply();
+  }
+
+  // Recuo da arma: sobe a mira e volta devagar (padrão previsível do CS)
+  recoil(pitchKick, yawKick = 0) {
+    this.pitch += pitchKick;
+    this.yaw += yawKick;
+
+    this.pitch = Math.max(
+      -Math.PI / 2 + 0.01,
+      Math.min(Math.PI / 2 - 0.01, this.pitch)
+    );
+
+    this.apply();
+  }
+
+  apply() {
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.y = this.yaw;
     this.camera.rotation.x = this.pitch;
+  }
+
+  // Volta a mira ao ponto anterior ao recuo (chamado quando o jogador para de atirar)
+  recover(pitchBack, yawBack) {
+    this.pitch = Math.max(
+      -Math.PI / 2 + 0.01,
+      Math.min(Math.PI / 2 - 0.01, this.pitch + pitchBack)
+    );
+    this.yaw += yawBack;
+    this.apply();
   }
 
   update() {

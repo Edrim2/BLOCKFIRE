@@ -6,6 +6,15 @@
 const STATS_KEY = 'blockfire-stats';
 const NAME_KEY = 'blockfire-name';
 
+// Ler o nome pode falhar em navegador com armazenamento bloqueado
+function readName() {
+  try {
+    return localStorage.getItem(NAME_KEY);
+  } catch (err) {
+    return null;
+  }
+}
+
 export function loadStats() {
   try {
     return { kills: 0, best: 0, games: 0, ...JSON.parse(localStorage.getItem(STATS_KEY) || '{}') };
@@ -168,7 +177,7 @@ export function createMenu({ onPlay, onSettings }) {
 
   const nameInput = root.querySelector('#bf-name');
   const initial = root.querySelector('#bf-initial');
-  const savedName = localStorage.getItem(NAME_KEY) || 'JOGADOR';
+  const savedName = readName() || 'JOGADOR';
   nameInput.value = savedName;
   initial.textContent = savedName.charAt(0).toUpperCase();
 
@@ -237,7 +246,7 @@ export function createMenu({ onPlay, onSettings }) {
 
   return {
     show() {
-      const savedName = localStorage.getItem(NAME_KEY);
+      const savedName = readName();
       if (savedName) {
         nameInput.value = savedName;
         initial.textContent = savedName.charAt(0).toUpperCase();

@@ -83,6 +83,7 @@ const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, en
 const squad = createSquad(THREE, scene, world, state, camera);
 const csMode = createCS(THREE, scene, world, state, camera, sun, renderer);
 const moneyEl = document.querySelector('#money');
+const dashBtn = document.querySelector('#dash');
 
 // Mundo físico: gravidade e chão. Escombros caem, batem e rolam.
 const physics = CANNON ? new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) }) : null;
@@ -166,6 +167,9 @@ weapon.onExplode = (x, z, radius, damage) => {
 
 applySettings(settings);
 
+// Recuo e hit marker: a arma avisa o modo CS/HUD
+weapon.onRecoil = (pitch, yaw) => controls.recoil(pitch, yaw);
+
 let started = false;
 let paused = false;
 let last = performance.now();
@@ -191,6 +195,11 @@ const settingsMenu = createSettings({
   settings,
   onChange: applySettings,
   onHudEdit: () => hudEditor.open(),
+  // "SAIR DA PARTIDA": salva e recarrega para voltar limpo ao menu
+  onExit: () => {
+    saveProgress();
+    location.reload();
+  },
   onOpen: () => {
     paused = true;
     document.exitPointerLock?.();
@@ -223,11 +232,17 @@ function startGame(chosen, diff) {
   if (mode !== 'squad') enemies.tuning = { hp: 1, aim: 1, cd: 1 };
   if (mode === 'squad') squad.enter(enemies, player, diff);
   if (mode === 'cs') {
+    player.setCrouch(false);
     csMode.enter(enemies, player, weapon);
     moneyEl.style.display = 'block';
+    if (dashBtn) dashBtn.textContent = 'AGACHAR';
   } else {
     csMode.exit();
     moneyEl.style.display = 'none';
+    player.setCrouch(false);
+    player.allowDash = true;
+    player.allowParkour = true;
+    if (dashBtn) dashBtn.textContent = 'DASH';
   }
   if (mode === 'sobrevivencia' && !enemiesSpawned) {
     enemies.spawnAll(world.spawns);
@@ -257,7 +272,7 @@ function updateTargets(dt) {
 }
 
 enemies.onPlayerDeath = () => {
-  if (mode === 'squad') return;
+  if (mode === 'squad' || mode === 'cs') return;
   started = false;
   recordGame(state.kills);
   saveProgress();
@@ -277,9 +292,11 @@ function incapacitated() {
   return mode === 'squad' && squad.isPlayerIncapacitated();
 }
 
-document.querySelector('#dash')?.addEventListener('pointerdown', e => {
+dashBtn?.addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (started && !paused && !incapacitated()) player.dash();
+  if (!started || paused || incapacitated()) return;
+  if (mode === 'cs') player.setCrouch(!player.crouching);
+  else player.dash();
 });
 
 document.querySelector('#jump').addEventListener('pointerdown', e => {
@@ -295,7 +312,10 @@ document.querySelector('#fire').addEventListener('pointerdown', e => {
 window.addEventListener('keydown', e => {
   if (incapacitated()) return;
   if (e.code === 'Space' && !paused) player.jump();
-  if (e.code === 'ShiftLeft' && !paused) player.dash();
+  if (e.code === 'ShiftLeft' && !paused && mode !== 'cs') player.dash();
+  if (e.code === 'KeyC' && !paused && mode === 'cs') {
+    player.setCrouch(!player.crouching);
+  }
 });
 
 // PC: segurar o botão esquerdo atira. Nas armas automáticas o disparo
@@ -394,9 +414,15 @@ function loop(now) {
     controls.update(dt);
     if (!down) {
       player.update(dt, world.colliders);
+      weapon.crouching = player.crouching > 0.5;
       weapon.update(dt);
     }
-    if (mode === 'sobrevivencia' || mode === 'squad' || mode === 'cs') enemies.update(dt, camera.position);
+    if (mode === 'cs') {
+      // Bots só se movem/atirar com a rodada ao vivo (congelados na compra)
+      if (csMode.getPhase().phase === 'live') enemies.update(dt, camera.position);
+    } else if (mode === 'sobrevivencia' || mode === 'squad') {
+      enemies.update(dt, camera.position);
+    }
     if (mode === 'cs') {
       const ev = csMode.update(dt, player, enemies, weapon);
       if (ev === 'live') showMsg('RODADA INICIADA');
