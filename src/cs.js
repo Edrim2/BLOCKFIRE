@@ -677,7 +677,9 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       undo = () => { armor = before; };
     } else if (item.kind === 'helmet') {
       helmet = true;
-      undo = () => { helmet = false; };
+      const oldHp = state.hp;
+      state.hp = Math.min(125, state.hp + 25);
+      undo = () => { helmet = false; state.hp = oldHp; };
     } else if (item.kind === 'kit') {
       kit = true;
       undo = () => { kit = false; };
@@ -917,7 +919,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     }
     lastRoundPlayerDead = false;
     spectating = false;
-    state.hp = 100;
+    state.hp = helmet ? 125 : 100;
 
     if (weaponRef) {
       applyWeaponSet();
@@ -1002,7 +1004,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     phase = 'warmup'; phaseT = TIMES.warmup;
     playerRef.frozen = true;
     weaponRef.locked = true;
-    state.hp = 100;
+    state.hp = helmet ? 125 : 100;
     lastRoundPlayerDead = false;
     applyWeaponSet();
     syncUtilityAmmo();

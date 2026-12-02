@@ -332,6 +332,7 @@ export class Weapon {
 
     this.bobT = 0;
     this.moveAmt = 0;
+    this.footstepT = 0;
     this.swapT = 0;
     this.throwT = 0;
     this.lastCam = null;
@@ -706,7 +707,7 @@ export class Weapon {
     if (!this.gunMats.has(color)) {
       this.gunMats.set(
         color,
-        new this.THREE.MeshLambertMaterial({ color, depthTest: false })
+        new this.THREE.MeshLambertMaterial({ color, depthTest: false, side: this.THREE.DoubleSide })
       );
     }
     return this.gunMats.get(color);
@@ -719,6 +720,31 @@ export class Weapon {
     m.renderOrder = 999;
     (parent || this.weaponGroup || this.model).add(m);
     return m;
+  }
+
+
+  createGrenadeMesh(type) {
+    const T = this.THREE;
+    const group = new T.Group();
+    const mat = (color, metalness=0) => new T.MeshStandardMaterial({ color, roughness: 0.72, metalness, side: T.DoubleSide });
+    const add = (geo, material, x=0, y=0, z=0) => { const m = new T.Mesh(geo, material); m.position.set(x,y,z); group.add(m); return m; };
+    if (type === 'molotov') {
+      add(new T.CylinderGeometry(0.085,0.12,0.32,8), mat(0x754020), 0, -0.04, 0);
+      add(new T.CylinderGeometry(0.035,0.05,0.12,7), mat(0x28201a), 0, 0.18, 0);
+      add(new T.BoxGeometry(0.09,0.15,0.09), mat(0xd59a45), 0, 0.30, 0);
+    } else if (type === 'flash') {
+      add(new T.CylinderGeometry(0.105,0.105,0.29,12), mat(0xe8edf0,0.15));
+      add(new T.CylinderGeometry(0.108,0.108,0.055,12), mat(0x333a40), 0, 0.12, 0);
+      add(new T.CylinderGeometry(0.108,0.108,0.045,12), mat(0x333a40), 0, -0.12, 0);
+    } else if (type === 'smoke') {
+      add(new T.CylinderGeometry(0.12,0.12,0.32,12), mat(0x65717a));
+      for (let y of [-0.09,0.09]) add(new T.TorusGeometry(0.12,0.018,5,16), mat(0xb4bcc2), 0, y, 0).rotation.x=Math.PI/2;
+    } else {
+      add(new T.SphereGeometry(0.14,12,10), mat(0x53633a));
+      add(new T.CylinderGeometry(0.07,0.07,0.12,8), mat(0x30372a), 0, 0.13, 0);
+      add(new T.BoxGeometry(0.13,0.035,0.035), mat(0xc4b47d), 0, 0.20, 0);
+    }
+    return group;
   }
 
   buildModel(p) {
@@ -740,39 +766,15 @@ export class Weapon {
     const dark = 0x15191e;
     const rubber = 0x202328;
     const skin = 0xd9a77e;
-    const sleeve = 0x35495c;
     const trim = 0x8c969d;
     const body = p.body || 0x30363c;
 
     if (p.throwable) {
-      // The grenade is visibly held, rather than looking like a miniature cube gun.
-      if (p.incendiary) {
-        const bottle = new this.THREE.Group();
-        const glass = new this.THREE.Mesh(
-          new this.THREE.CylinderGeometry(0.07, 0.105, 0.27, 8),
-          new this.THREE.MeshLambertMaterial({ color: 0x6c3c24, depthTest: false })
-        );
-        const neck = new this.THREE.Mesh(
-          new this.THREE.CylinderGeometry(0.03, 0.05, 0.12, 7),
-          new this.THREE.MeshLambertMaterial({ color: 0x26201b, depthTest: false })
-        );
-        neck.position.y = 0.19;
-        const rag = new this.THREE.Mesh(
-          new this.THREE.BoxGeometry(0.07, 0.13, 0.07),
-          new this.THREE.MeshLambertMaterial({ color: 0xc98a3c, depthTest: false })
-        );
-        rag.position.y = 0.3;
-        bottle.add(glass, neck, rag);
-        bottle.position.set(0.19, -0.17, -0.29);
-        bottle.renderOrder = 999;
-        this.weaponGroup.add(bottle);
-      } else {
-        part(0x4f5b3a, 0.19, -0.18, -0.29, 0.18, 0.23, 0.18);
-        part(0x3d472e, 0.19, -0.055, -0.29, 0.13, 0.035, 0.13);
-        part(0xc7b18b, 0.19, -0.025, -0.29, 0.07, 0.04, 0.07);
-      }
-      part(skin, 0.12, -0.24, -0.16, 0.18, 0.13, 0.18, this.handGroup);
-      part(sleeve, 0.17, -0.34, 0.16, 0.2, 0.2, 0.42, this.handGroup);
+      const heldGrenade = this.createGrenadeMesh(p.utilityType || 'he');
+      heldGrenade.position.set(0.19, -0.17, -0.29);
+      heldGrenade.scale.setScalar(0.9);
+      this.weaponGroup.add(heldGrenade);
+      part(skin, 0.16, -0.25, -0.12, 0.25, 0.19, 0.34, this.handGroup);
       this.muzzle.position.set(0.19, -0.18, -0.4);
       this.flash = new this.THREE.Group();
       this.flash.visible = false;
@@ -781,7 +783,6 @@ export class Weapon {
       return;
     }
 
-    // Distinct silhouettes and signature details for every weapon type.
     switch (p.name) {
       case 'PISTOLA': {
         part(body, 0, 0, -0.25, 0.14, 0.13, 0.43);
@@ -851,10 +852,10 @@ export class Weapon {
     }
 
     // Rectangular forearms and palms make the hands visibly grip the weapon.
-    part(sleeve, 0.205, -0.275, 0.17, 0.19, 0.2, 0.48, this.handGroup).rotation.y = -0.22;
-    part(skin, 0.125, -0.17, -0.055, 0.19, 0.13, 0.2, this.handGroup).rotation.y = -0.15;
-    part(sleeve, -0.215, -0.29, -0.12, 0.19, 0.2, 0.49, this.handGroup).rotation.y = 0.25;
-    part(skin, -0.115, -0.145, -0.43, 0.2, 0.13, 0.2, this.handGroup).rotation.y = 0.12;
+    part(skin, 0.205, -0.255, 0.13, 0.25, 0.24, 0.53, this.handGroup).rotation.y = -0.18;
+    part(skin, 0.125, -0.145, -0.10, 0.25, 0.19, 0.27, this.handGroup).rotation.y = -0.12;
+    part(skin, -0.215, -0.265, -0.12, 0.25, 0.24, 0.53, this.handGroup).rotation.y = 0.18;
+    part(skin, -0.115, -0.145, -0.43, 0.25, 0.19, 0.27, this.handGroup).rotation.y = 0.12;
 
     this.flash = new this.THREE.Group();
     const a = new this.THREE.Mesh(this.gunBox, this.flashMat);
@@ -1034,42 +1035,12 @@ export class Weapon {
       dir.clone().multiplyScalar(0.6)
     );
 
-    const vel = dir.multiplyScalar(p.speed).add(
-      new THREE.Vector3(0, 4, 0)
+    const vel = dir.multiplyScalar(Math.max(20, (p.speed || 16) * 1.35)).add(
+      new THREE.Vector3(0, 5.2, 0)
     );
 
-    let mesh;
-    if (p.incendiary) {
-      const bottle = new THREE.Group();
-      const glass = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.085, 0.12, 0.3, 8),
-        new THREE.MeshLambertMaterial({ color: 0x6c3c24 })
-      );
-      const neck = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.035, 0.055, 0.12, 7),
-        new THREE.MeshLambertMaterial({ color: 0x2a211c })
-      );
-      neck.position.y = 0.19;
-      const rag = new THREE.Mesh(
-        new THREE.BoxGeometry(0.075, 0.13, 0.075),
-        new THREE.MeshLambertMaterial({ color: 0xc98a3c })
-      );
-      rag.position.y = 0.29;
-      bottle.add(glass, neck, rag);
-      mesh = bottle;
-    } else if (p.utilityType === 'flash') {
-      mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.13, 10, 8),
-        new THREE.MeshLambertMaterial({ color: 0xe7ebef })
-      );
-    } else if (p.utilityType === 'smoke') {
-      mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.15, 10, 8),
-        new THREE.MeshLambertMaterial({ color: 0x68737b })
-      );
-    } else {
-      mesh = new THREE.Mesh(this.grenadeGeo, this.grenadeMat);
-    }
+    const mesh = this.createGrenadeMesh(p.utilityType || 'he');
+    mesh.scale.setScalar(1.12);
     mesh.position.copy(start);
     this.scene.add(mesh);
 
@@ -1130,10 +1101,11 @@ export class Weapon {
     const shell = new THREE.Mesh(
       new THREE.SphereGeometry(radius, 28, 18),
       new THREE.MeshBasicMaterial({
-        color: 0xff8b32,
-        wireframe: true,
+        color: 0xff7a28,
+        wireframe: false,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.82,
+        side: THREE.DoubleSide,
         depthWrite: false
       })
     );
@@ -1570,12 +1542,12 @@ export class Weapon {
       : 0;
     const dip = Math.sin(reloadProg * Math.PI) * 0.09;
     const swapDip = (this.swapT / 0.25) * 0.22;
-    const bobX = Math.sin(this.bobT * 0.5) * 0.018 * this.moveAmt;
-    const bobY = (0.5 - Math.cos(this.bobT)) * 0.018 * this.moveAmt;
+    const bobX = Math.sin(this.bobT * 0.5) * 0.009 * this.moveAmt;
+    const bobY = (0.5 - Math.cos(this.bobT)) * 0.010 * this.moveAmt;
     const aim = this.aimBlend;
 
     const base = new this.THREE.Vector3(
-      this.THREE.MathUtils.lerp(0.28, 0.045, aim) + bobX + this.swayX,
+      this.THREE.MathUtils.lerp(0.28, 0.0, aim) + bobX + this.swayX,
       this.THREE.MathUtils.lerp(-0.27, -0.205, aim) - bobY - dip - swapDip + this.swayY,
       this.THREE.MathUtils.lerp(-0.5, -0.68, aim) + this.pull + this.shotKick
     );
@@ -1592,10 +1564,11 @@ export class Weapon {
       new this.THREE.Euler(this.kick + this.shotKick * 0.9 - throwSwing, this.shotYaw, this.shotRoll)
     );
     this.model.quaternion.copy(this.camera.quaternion).multiply(turnQ);
-    this.weaponGroup.position.set(-0.025 * aim, 0.015 * aim, 0);
+    this.weaponGroup.position.set(0, 0.015 * aim, 0);
     this.weaponGroup.quaternion.copy(kickQ);
-    this.weaponGroup.rotation.z = reloadProg > 0 && reloadProg < 1
-      ? reloadProg * Math.PI * 2
+    // Only the weapon rotates during reload; the blocky arms remain stable.
+    this.weaponGroup.rotation.x += reloadProg > 0 && reloadProg < 1
+      ? Math.sin(reloadProg * Math.PI) * Math.PI * 1.35
       : 0;
     this.handGroup.rotation.set(0, 0, -this.walkLean * 0.45);
     this.model.updateMatrixWorld(true);
@@ -1613,9 +1586,19 @@ export class Weapon {
       const smooth = 1 - Math.exp(-dt * 7.5);
       this.moveAmt += (target - this.moveAmt) * smooth;
       this.inputMagnitude = Math.min(1, speed / Math.max(this.preset.moveSpeed || 8, 1));
-      this.bobT += dt * 8.2 * this.moveAmt;
+      this.bobT += dt * 6.4 * this.moveAmt;
+      if (this.moveAmt > 0.22) {
+        this.footstepT -= dt;
+        if (this.footstepT <= 0) {
+          const t = now();
+          burst(t, 0.055, 'lowpass', 180 + Math.random()*90, 0.8, 0.10, 0.004);
+          click(t + 0.012, 650 + Math.random()*180, 0.035);
+          this.footstepT = this.aiming ? 0.62 : 0.43;
+        }
+      } else this.footstepT = Math.min(this.footstepT, 0.08);
     }
 
+    // Camera-turn lag: the weapon gently trails the camera instead of snapping with it.
     const yawDelta = Math.atan2(
       Math.sin(this.camera.rotation.y - this.lastCamYaw),
       Math.cos(this.camera.rotation.y - this.lastCamYaw)
@@ -1719,7 +1702,7 @@ export class Weapon {
       const e = this.explosions[i];
       e.life -= dt;
       const alpha = Math.max(0, e.life / e.max);
-      e.shell.material.opacity = 0.9 * alpha;
+      e.shell.material.opacity = 0.82 * alpha;
       e.fill.material.opacity = 0.09 * alpha;
       e.ring.material.opacity = 0.9 * alpha;
       if (e.life <= 0) {
@@ -1738,14 +1721,28 @@ export class Weapon {
     for (let i = this.grenades.length - 1; i >= 0; i--) {
       const g = this.grenades[i];
 
-      g.vel.y -= 18 * dt;
-      g.mesh.position.addScaledVector(g.vel, dt);
-
+      g.vel.y -= 20 * dt;
+      const previous = g.mesh.position.clone();
+      const next = previous.clone().addScaledVector(g.vel, dt);
+      const walls = this.enemies?.colliders || [];
+      let hitX = false, hitZ = false;
+      for (const wall of walls) {
+        if (next.y > (wall.top || 3.5) || next.y < 0.12) continue;
+        const insideX = next.x >= wall.minX - 0.13 && next.x <= wall.maxX + 0.13;
+        const insideZ = next.z >= wall.minZ - 0.13 && next.z <= wall.maxZ + 0.13;
+        if (insideX && insideZ) {
+          const fromX = previous.x < wall.minX - 0.13 || previous.x > wall.maxX + 0.13;
+          const fromZ = previous.z < wall.minZ - 0.13 || previous.z > wall.maxZ + 0.13;
+          if (fromX || Math.abs(g.vel.x) > Math.abs(g.vel.z)) hitX = true; else hitZ = true;
+        }
+      }
+      if (hitX) { g.vel.x *= -0.58; next.x = previous.x; }
+      if (hitZ) { g.vel.z *= -0.58; next.z = previous.z; }
+      g.mesh.position.copy(next);
       if (g.mesh.position.y < 0.15) {
         g.mesh.position.y = 0.15;
-        g.vel.y *= -0.3;
-        g.vel.x *= 0.5;
-        g.vel.z *= 0.5;
+        if (Math.abs(g.vel.y) > 1.2) g.vel.y *= -0.48; else g.vel.y = 0;
+        g.vel.x *= 0.82; g.vel.z *= 0.82;
       }
 
       g.mesh.rotation.x += dt * 8;
@@ -1774,6 +1771,7 @@ export class Weapon {
       }
     }
 
+    // Molotov fire keeps burning and deals damage in small time-based ticks.
     for (let i = this.fireZones.length - 1; i >= 0; i--) {
       const f = this.fireZones[i];
       f.life -= dt;
