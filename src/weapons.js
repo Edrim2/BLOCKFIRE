@@ -120,27 +120,32 @@ const click = (t, freq, gain) =>
 
 function pistolSound() {
   const t = now();
-  burst(t, 0.05, 'highpass', 2500, 0.7, 0.9, 0.0008);
-  burst(t, 0.12, 'bandpass', 900, 0.8, 0.6, 0.002);
-  sweep(t, 0.18, 160, 55, 0.7);
-  click(t + 0.07, 3500, 0.25);
+  const pitch = 0.94 + Math.random() * 0.12;
+  burst(t, 0.05, 'highpass', 2500 * pitch, 0.7, 0.9, 0.0008);
+  burst(t, 0.12, 'bandpass', 900 * pitch, 0.8, 0.6, 0.002);
+  sweep(t, 0.18, 160 * pitch, 55, 0.7);
+  click(t + 0.07, 3500 * pitch, 0.25);
 }
 
 function rifleSound() {
   const t = now();
-  burst(t, 0.035, 'highpass', 3200, 0.6, 1, 0.0005);
-  burst(t, 0.1, 'bandpass', 1400, 1, 0.6);
-  sweep(t, 0.14, 230, 70, 0.6);
+  const pitch = 0.93 + Math.random() * 0.14;
+  burst(t, 0.035, 'highpass', 3200 * pitch, 0.6, 1, 0.0005);
+  burst(t, 0.1, 'bandpass', 1400 * pitch, 1, 0.6);
+  sweep(t, 0.14, 230 * pitch, 70, 0.6);
   burst(t + 0.01, 0.4, 'lowpass', 500, 0.5, 0.18);
+  click(t + 0.065, 2900 * pitch, 0.16);
 }
 
 function shotgunSound() {
   const t = now();
-  burst(t, 0.06, 'lowpass', 2000, 0.7, 1, 0.001);
-  sweep(t, 0.6, 95, 30, 1);
+  const pitch = 0.92 + Math.random() * 0.16;
+  burst(t, 0.06, 'lowpass', 2000 * pitch, 0.7, 1, 0.001);
+  sweep(t, 0.6, 95 * pitch, 30, 1);
   burst(t, 0.5, 'lowpass', 400, 0.6, 0.45, 0.005);
-  click(t + 0.42, 2800, 0.5);
-  burst(t + 0.45, 0.08, 'bandpass', 1200, 2, 0.3);
+  click(t + 0.42, 2800 * pitch, 0.5);
+  burst(t + 0.45, 0.08, 'bandpass', 1200 * pitch, 2, 0.3);
+  sweep(t + 0.035, 0.11, 520, 190, 0.12, 'triangle');
 }
 
 function emptySound() {
@@ -184,17 +189,20 @@ function grenadeBlastSound() {
 
 function smgSound() {
   const t = now();
-  burst(t, 0.03, 'highpass', 2800, 0.6, 0.7, 0.0005);
-  burst(t, 0.07, 'bandpass', 1200, 1, 0.4);
-  sweep(t, 0.1, 200, 90, 0.4);
+  const pitch = 0.94 + Math.random() * 0.12;
+  burst(t, 0.03, 'highpass', 2800 * pitch, 0.6, 0.7, 0.0005);
+  burst(t, 0.07, 'bandpass', 1200 * pitch, 1, 0.4);
+  sweep(t, 0.1, 200 * pitch, 90, 0.4);
 }
 
 function sniperSound() {
   const t = now();
-  burst(t, 0.03, 'highpass', 3500, 0.6, 1.2, 0.0005);
-  sweep(t, 0.9, 120, 30, 1);
+  const pitch = 0.95 + Math.random() * 0.1;
+  burst(t, 0.03, 'highpass', 3500 * pitch, 0.6, 1.2, 0.0005);
+  sweep(t, 0.9, 120 * pitch, 30, 1);
   burst(t, 0.9, 'lowpass', 600, 0.5, 0.3);
-  click(t + 0.55, 2500, 0.35);
+  click(t + 0.55, 2500 * pitch, 0.35);
+  sweep(t + 0.025, 0.16, 260, 80, 0.22, 'triangle');
 }
 
 // ---------- Armas ----------
@@ -232,7 +240,7 @@ const PRESETS = [
     sound: shotgunSound
   },
   {
-    name: 'GRANADA', damage: 80, radius: 6, throwable: true,
+    name: 'GRANADA HE', utilityType: 'he', damage: 80, radius: 6, throwable: true,
     auto: false, fireRate: 1, pellets: 1, spread: 0,
     range: 20, mag: 3, reload: 3, reserve: 0, recoil: 0, pull: 0,
     barrel: 0.2, body: 0x4f5b3a, fuse: 1.4, speed: 16,
@@ -254,6 +262,23 @@ const PRESETS = [
     scope: true, scopeFov: 26,
     pattern: [[0.075, 0]],
     sound: sniperSound
+  },
+  {
+    name: 'MOLOTOV', utilityType: 'molotov', damage: 18, radius: 4.5, throwable: true, incendiary: true,
+    auto: false, fireRate: 1.0, pellets: 1, spread: 0,
+    range: 20, mag: 1, reload: 0, reserve: 0, recoil: 0, pull: 0,
+    barrel: 0.2, body: 0x713c24, fuse: 1.05, speed: 13,
+    sound: grenadeThrowSound
+  },
+  {
+    name: 'FLASHBANG', utilityType: 'flash', damage: 0, radius: 18, throwable: true,
+    auto: false, fireRate: 1.0, pellets: 1, spread: 0, range: 20, mag: 1, reload: 0, reserve: 0,
+    recoil: 0, pull: 0, barrel: 0.2, body: 0xd9dce0, fuse: 1.15, speed: 16, sound: grenadeThrowSound
+  },
+  {
+    name: 'SMOKE', utilityType: 'smoke', damage: 0, radius: 4.5, throwable: true,
+    auto: false, fireRate: 1.0, pellets: 1, spread: 0, range: 20, mag: 1, reload: 0, reserve: 0,
+    recoil: 0, pull: 0, barrel: 0.2, body: 0x737b83, fuse: 1.1, speed: 15, sound: grenadeThrowSound
   }
 ];
 
@@ -277,6 +302,19 @@ export class Weapon {
     this.kick = 0;
     this.pull = 0;
     this.flashT = 0;
+    this.flashLight = null;
+    this.shotKick = 0;
+    this.shotYaw = 0;
+    this.shotRoll = 0;
+    this.swayX = 0;
+    this.swayY = 0;
+    this.walkLean = 0;
+    this.lastCamYaw = camera.rotation.y;
+    this.lastCamPitch = camera.rotation.x;
+    this.aiming = false;
+    this.aimBlend = 0;
+    this.explosions = [];
+    this.fireZones = [];
 
     // Cada dedo ou botão possui um identificador independente.
     this.trigger = false;
@@ -287,6 +325,10 @@ export class Weapon {
     this.grenadeGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
     this.grenadeMat = new THREE.MeshLambertMaterial({ color: 0x4f5b3a });
     this.onExplode = null;
+    this.onFireDamage = null;
+    this.onUtilityShot = null;
+    this.onUtilityExplode = null;
+    this.onSelect = null;
 
     this.bobT = 0;
     this.moveAmt = 0;
@@ -321,6 +363,9 @@ export class Weapon {
     this.scoped = false;
     this.baseFov = camera.fov;
     this.scopeBtn = null;
+    this.aimPointers = new Set();
+    this.onAim = null;
+    this.damageIndicators = [];
 
     // Trava usada pelo modo CS (congelado/compra/morto)
     this.locked = false;
@@ -352,6 +397,7 @@ export class Weapon {
     scene.add(this.model);
 
     this.buildLabel();
+    this.ensureHotbarSlots();
 
     // Troca de arma sem interferir no botão de disparo.
     document.querySelectorAll('.slot').forEach((el, i) => {
@@ -371,16 +417,23 @@ export class Weapon {
     });
 
     // Mira do sniper no PC: botão direito
-    window.addEventListener('mousedown', e => {
-      if (e.button === 2) this.toggleScope();
+    window.addEventListener('pointerdown', e => {
+      if (e.button !== 2 || e.target?.closest?.('button')) return;
+      e.preventDefault();
+      this.beginAim(e.pointerId);
     });
-    window.addEventListener('contextmenu', e => {
-      if (this.preset.scope) e.preventDefault();
+    window.addEventListener('pointerup', e => this.endAim(e.pointerId));
+    window.addEventListener('pointercancel', e => this.endAim(e.pointerId));
+    window.addEventListener('contextmenu', e => e.preventDefault());
+    window.addEventListener('blur', () => {
+      this.aimPointers.clear();
+      this.setAiming(false);
     });
 
     const fireBtn = document.querySelector('#fire');
 
     fireBtn?.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
       e.preventDefault();
       this.beginTrigger(e.pointerId);
     });
@@ -423,25 +476,113 @@ export class Weapon {
 
   // ---------- Interface ----------
 
-  setScope(on) {
-    if (!this.preset.scope) on = false;
-    if (this.scoped === on) return;
+  ensureHotbarSlots() {
+    const existing = [...document.querySelectorAll('.slot')];
+    if (!existing.length) return;
+    const parent = existing[0].parentElement;
+    for (let i = existing.length; i < PRESETS.length; i++) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'slot';
+      el.dataset.weaponIndex = String(i);
+      el.innerHTML = `${i + 1}<small>${PRESETS[i]?.name || 'ARMA'}</small>`;
+      el.dataset.slot = String(i);
+      el.dataset.weaponIndex = String(i);
+      el.style.cssText =
+        'pointer-events:auto;min-width:38px;min-height:34px;padding:5px 8px;' +
+        'border:1px solid #ffffff55;border-radius:6px;background:#101820cc;' +
+        'color:#fff;font:800 12px system-ui,sans-serif;';
+      parent.appendChild(el);
+    }
+  }
 
+  setAllowedWeapons(indices, autoEquip = true) {
+    this.allowed = indices == null ? null : new Set(indices);
+    this.refreshHotbar();
+    if (this.allowed && this.allowed.size === 0) {
+      this.model.visible = false;
+      return false;
+    }
+    if (autoEquip && this.allowed && !this.allowed.has(this.index)) {
+      this.select(this.allowed.values().next().value);
+    }
+    return true;
+  }
+
+  refreshHotbar() {
+    document.querySelectorAll('.slot').forEach((el, i) => {
+      const available = this.allowed === null ? i < 6 : this.allowed.has(i);
+      el.style.display = available ? '' : 'none';
+      el.setAttribute('aria-hidden', available ? 'false' : 'true');
+      el.classList.toggle('on', i === this.index && available);
+      if (PRESETS[i]) el.title = PRESETS[i].name;
+    });
+    if (this.model) {
+      this.model.visible = this.allowed === null || this.allowed.size > 0;
+    }
+  }
+
+  setAiming(on) {
+    on = !!on && !this.preset?.throwable;
+    if (this.aiming === on) return;
+
+    this.aiming = on;
     this.scoped = on;
-    this.camera.fov = on ? this.preset.scopeFov : this.baseFov;
+    const p = this.preset;
+    const targetFov = on
+      ? (p.scope ? p.scopeFov : this.baseFov * 0.9)
+      : this.baseFov;
+    this.camera.fov = targetFov;
     this.camera.updateProjectionMatrix();
+
     if (this.scopeBtn) {
       this.scopeBtn.textContent = on ? 'SAIR DA MIRA' : 'MIRA';
       this.scopeBtn.style.background = on ? '#ff9f1c' : '#0b1218cc';
       this.scopeBtn.style.color = on ? '#1c1c1c' : '#fff';
     }
+    if (this.scopeOverlay) {
+      this.scopeOverlay.style.display = on && !!p.scope ? 'block' : 'none';
+    }
+    const crosshair = document.querySelector('#crosshair');
+    if (crosshair) crosshair.style.display = on && !!p.scope ? 'none' : '';
+    if (this.onAim) this.onAim(on);
+  }
+
+  // Backwards-compatible name used by the previous sniper-only UI.
+  setScope(on) {
+    this.setAiming(on);
   }
 
   toggleScope() {
-    this.setScope(!this.scoped);
+    if (this.aimPointers.size) return;
+    this.setAiming(!this.aiming);
+  }
+
+  beginAim(pointerId) {
+    if (pointerId == null) return;
+    this.aimPointers.add(pointerId);
+    this.setAiming(true);
+  }
+
+  endAim(pointerId) {
+    if (pointerId == null) return;
+    this.aimPointers.delete(pointerId);
+    if (!this.aimPointers.size) this.setAiming(false);
   }
 
   buildLabel() {
+    if (!document.querySelector('#blockfire-weapon-fx-style')) {
+      const style = document.createElement('style');
+      style.id = 'blockfire-weapon-fx-style';
+      style.textContent = `
+        @keyframes blockfire-damage-float {
+          0% { opacity: 0; translate: 0 8px; scale: .8; }
+          18% { opacity: 1; }
+          100% { opacity: 0; translate: 0 -48px; scale: 1.08; }
+        }
+      `;
+      document.head.appendChild(style);
+    }
     let label = document.querySelector('#weapon');
 
     if (!label) {
@@ -455,39 +596,88 @@ export class Weapon {
 
     label.style.pointerEvents = 'auto';
     label.style.cursor = 'pointer';
-
     label.addEventListener('pointerdown', e => {
       e.preventDefault();
       e.stopPropagation();
       this.select((this.index + 1) % PRESETS.length);
     });
-
     this.label = label;
 
-    // Botão de mira para o sniper (celular)
+    // Hold-to-aim works on touch; desktop aiming is held with right mouse.
     if (!this.scopeBtn) {
       const b = document.createElement('button');
       b.textContent = 'MIRA';
       b.style.cssText =
-        'position:fixed;top:76px;right:14px;padding:6px 10px;border:0;border-radius:6px;' +
+        'position:fixed;top:76px;right:14px;padding:7px 11px;border:0;border-radius:6px;' +
         'background:#0b1218cc;color:#fff;font:800 12px system-ui,Arial,sans-serif;' +
-        'z-index:6;pointer-events:auto;display:none;';
+        'z-index:6;pointer-events:auto;display:block;touch-action:none;';
       b.addEventListener('pointerdown', e => {
         e.preventDefault();
         e.stopPropagation();
-        this.toggleScope();
+        b.setPointerCapture?.(e.pointerId);
+        this.beginAim(e.pointerId);
       });
+      const release = e => this.endAim(e.pointerId);
+      b.addEventListener('pointerup', release);
+      b.addEventListener('pointercancel', release);
       document.body.appendChild(b);
       this.scopeBtn = b;
+    }
+
+    // Sniper-only scope reticle. Other guns retain the normal crosshair.
+    this.scopeOverlay = document.querySelector('#sniper-scope');
+    if (!this.scopeOverlay) {
+      const scope = document.createElement('div');
+      scope.id = 'sniper-scope';
+      scope.style.cssText =
+        'position:fixed;inset:0;display:none;z-index:8;pointer-events:none;' +
+        'background:radial-gradient(circle,transparent 0 34%,rgba(0,0,0,.82) 35% 100%);';
+      const reticle = document.createElement('div');
+      reticle.style.cssText =
+        'position:absolute;left:50%;top:50%;width:min(78vw,78vh);height:min(78vw,78vh);' +
+        'transform:translate(-50%,-50%);border:2px solid rgba(20,20,20,.95);' +
+        'border-radius:50%;box-shadow:0 0 0 1px #ffffff88,inset 0 0 0 1px #ffffff66;';
+      const v = document.createElement('div');
+      v.style.cssText = 'position:absolute;left:50%;top:0;bottom:0;width:1px;background:#222;';
+      const h = document.createElement('div');
+      h.style.cssText = 'position:absolute;top:50%;left:0;right:0;height:1px;background:#222;';
+      const dot = document.createElement('div');
+      dot.style.cssText = 'position:absolute;left:50%;top:50%;width:5px;height:5px;border:1px solid #111;border-radius:50%;transform:translate(-50%,-50%);';
+      reticle.append(v, h, dot);
+      scope.appendChild(reticle);
+      document.body.appendChild(scope);
+      this.scopeOverlay = scope;
+    }
+
+    // Hit numbers float at the point struck and are independent of the HUD.
+    if (!document.querySelector('#damage-indicators')) {
+      const layer = document.createElement('div');
+      layer.id = 'damage-indicators';
+      layer.style.cssText = 'position:fixed;inset:0;z-index:12;pointer-events:none;overflow:hidden;';
+      document.body.appendChild(layer);
     }
   }
 
   updateLabel() {
     const p = this.preset;
+    this.refreshHotbar();
+    if (this.allowed && this.allowed.size === 0) {
+      this.label.textContent = 'SEM ARMA EQUIPADA';
+      if (this.scopeBtn) this.scopeBtn.style.display = 'none';
+      if (this.scopeOverlay) this.scopeOverlay.style.display = 'none';
+      const ammoEl = document.querySelector('#ammo');
+      if (ammoEl) ammoEl.textContent = '—';
+      return;
+    }
 
     if (this.scopeBtn) {
-      this.scopeBtn.style.display = p.scope ? 'block' : 'none';
-      if (!p.scope && this.scoped) this.setScope(false);
+      this.scopeBtn.style.display = 'block';
+      this.scopeBtn.textContent = this.aiming ? 'SAIR DA MIRA' : 'MIRA';
+    }
+    if (this.aiming && this.scoped && !p.scope) {
+      // Retain ordinary ADS when changing weapons; the FOV is recalculated below.
+      this.camera.fov = this.baseFov * 0.9;
+      this.camera.updateProjectionMatrix();
     }
     const reserve = this.reserveAmmo[this.index] || 0;
     const showReserve = this.limitReserve && p.reserve !== 0;
@@ -522,77 +712,180 @@ export class Weapon {
     return this.gunMats.get(color);
   }
 
-  gunPart(color, x, y, z, sx, sy, sz) {
+  gunPart(color, x, y, z, sx, sy, sz, parent = null) {
     const m = new this.THREE.Mesh(this.gunBox, this.gunMat(color));
     m.position.set(x, y, z);
     m.scale.set(sx, sy, sz);
     m.renderOrder = 999;
-    this.model.add(m);
+    (parent || this.weaponGroup || this.model).add(m);
     return m;
   }
 
   buildModel(p) {
+    this.flashLight = null;
     while (this.model.children.length) {
-      this.model.remove(this.model.children[0]);
+      const child = this.model.children[0];
+      this.model.remove(child);
     }
 
+    this.weaponGroup = new this.THREE.Group();
+    this.handGroup = new this.THREE.Group();
+    this.model.add(this.weaponGroup, this.handGroup);
+    this.muzzle = new this.THREE.Object3D();
+    this.weaponGroup.add(this.muzzle);
+
+    const part = (color, x, y, z, sx, sy, sz, parent = this.weaponGroup) =>
+      this.gunPart(color, x, y, z, sx, sy, sz, parent);
+    const metal = 0x242a31;
+    const dark = 0x15191e;
+    const rubber = 0x202328;
+    const skin = 0xd9a77e;
+    const sleeve = 0x35495c;
+    const trim = 0x8c969d;
+    const body = p.body || 0x30363c;
+
     if (p.throwable) {
-      this.gunPart(0xd9a77e, 0.2, -0.25, -0.3, 0.14, 0.14, 0.14);
-      this.gunPart(0x4f5b3a, 0.2, -0.2, -0.36, 0.2, 0.2, 0.2);
-
-      this.muzzle = new this.THREE.Object3D();
-      this.muzzle.position.set(0, 0.02, -0.4);
-      this.model.add(this.muzzle);
-
+      // The grenade is visibly held, rather than looking like a miniature cube gun.
+      if (p.incendiary) {
+        const bottle = new this.THREE.Group();
+        const glass = new this.THREE.Mesh(
+          new this.THREE.CylinderGeometry(0.07, 0.105, 0.27, 8),
+          new this.THREE.MeshLambertMaterial({ color: 0x6c3c24, depthTest: false })
+        );
+        const neck = new this.THREE.Mesh(
+          new this.THREE.CylinderGeometry(0.03, 0.05, 0.12, 7),
+          new this.THREE.MeshLambertMaterial({ color: 0x26201b, depthTest: false })
+        );
+        neck.position.y = 0.19;
+        const rag = new this.THREE.Mesh(
+          new this.THREE.BoxGeometry(0.07, 0.13, 0.07),
+          new this.THREE.MeshLambertMaterial({ color: 0xc98a3c, depthTest: false })
+        );
+        rag.position.y = 0.3;
+        bottle.add(glass, neck, rag);
+        bottle.position.set(0.19, -0.17, -0.29);
+        bottle.renderOrder = 999;
+        this.weaponGroup.add(bottle);
+      } else {
+        part(0x4f5b3a, 0.19, -0.18, -0.29, 0.18, 0.23, 0.18);
+        part(0x3d472e, 0.19, -0.055, -0.29, 0.13, 0.035, 0.13);
+        part(0xc7b18b, 0.19, -0.025, -0.29, 0.07, 0.04, 0.07);
+      }
+      part(skin, 0.12, -0.24, -0.16, 0.18, 0.13, 0.18, this.handGroup);
+      part(sleeve, 0.17, -0.34, 0.16, 0.2, 0.2, 0.42, this.handGroup);
+      this.muzzle.position.set(0.19, -0.18, -0.4);
       this.flash = new this.THREE.Group();
       this.flash.visible = false;
       this.muzzle.add(this.flash);
+      this.flashT = 0;
       return;
     }
 
-    const sleeve = 0x3d4a5a;
-    const skin = 0xd9a77e;
-    const grip = 0x1b1d20;
+    // Distinct silhouettes and signature details for every weapon type.
+    switch (p.name) {
+      case 'PISTOLA': {
+        part(body, 0, 0, -0.25, 0.14, 0.13, 0.43);
+        part(0x3a4148, 0, 0.075, -0.27, 0.125, 0.055, 0.42);
+        part(dark, 0, 0.025, -0.49, 0.052, 0.05, 0.12);
+        part(rubber, 0, -0.14, -0.06, 0.105, 0.24, 0.15).rotation.x = 0.18;
+        part(dark, 0, -0.08, -0.17, 0.055, 0.11, 0.06);
+        part(trim, 0, 0.105, -0.24, 0.035, 0.025, 0.07);
+        part(0x111418, 0, 0.105, -0.46, 0.035, 0.035, 0.05);
+        this.muzzle.position.set(0, 0.015, -0.57);
+        break;
+      }
+      case 'RIFLE': {
+        part(0x3d4a2f, 0, 0, -0.26, 0.16, 0.16, 0.48);
+        part(0x303b2a, 0, -0.015, 0.12, 0.14, 0.13, 0.3);
+        part(0x1b211a, 0, -0.02, 0.29, 0.17, 0.16, 0.16);
+        part(0x30383e, 0, 0, -0.72, 0.075, 0.075, 0.8);
+        part(0x424b40, 0, -0.01, -0.45, 0.16, 0.13, 0.38);
+        part(0x171b1f, 0, -0.18, -0.23, 0.12, 0.25, 0.19);
+        part(0x20272c, 0, 0.13, -0.36, 0.045, 0.08, 0.09);
+        part(0x20272c, 0, 0.13, -0.74, 0.055, 0.08, 0.08);
+        part(0x9aa1a5, 0.085, 0.005, -0.4, 0.018, 0.018, 0.12);
+        this.muzzle.position.set(0, 0.005, -1.14);
+        break;
+      }
+      case 'ESPINGARDA': {
+        part(0x65452e, 0, -0.015, 0.1, 0.15, 0.16, 0.38);
+        part(0x6b4a2e, 0, 0.005, -0.24, 0.16, 0.15, 0.45);
+        part(0x20252a, 0, 0.015, -0.77, 0.07, 0.07, 0.93);
+        part(0x252a2e, 0, -0.105, -0.72, 0.06, 0.06, 0.82);
+        part(0x8a633d, 0, -0.095, -0.46, 0.16, 0.12, 0.27);
+        part(0x1a1e22, 0, -0.13, -0.25, 0.12, 0.1, 0.15);
+        part(trim, 0, 0.105, -0.4, 0.035, 0.025, 0.07);
+        this.muzzle.position.set(0, 0.02, -1.25);
+        break;
+      }
+      case 'SUBMETRALHADORA': {
+        part(0x2a2f36, 0, 0, -0.25, 0.15, 0.15, 0.43);
+        part(0x1b2025, 0, 0.015, -0.51, 0.065, 0.065, 0.48);
+        part(0x303941, 0, -0.16, -0.24, 0.1, 0.22, 0.14);
+        part(0x151a1f, 0.095, -0.005, -0.23, 0.075, 0.23, 0.12);
+        part(0x20262b, 0, 0.01, 0.12, 0.12, 0.12, 0.28);
+        part(0x272d33, 0, 0.115, -0.35, 0.12, 0.075, 0.22);
+        part(trim, 0, 0.12, -0.58, 0.03, 0.03, 0.07);
+        this.muzzle.position.set(0, 0.01, -0.82);
+        break;
+      }
+      case 'SNIPER': {
+        part(0x3b4a3a, 0, -0.005, -0.22, 0.17, 0.16, 0.47);
+        part(0x252b2e, 0, 0.01, -0.91, 0.065, 0.065, 1.18);
+        part(0x3f4a3d, 0, -0.03, -0.48, 0.15, 0.13, 0.52);
+        part(0x22272b, 0, 0.145, -0.36, 0.115, 0.115, 0.43);
+        part(0x15191d, 0, 0.145, -0.36, 0.075, 0.075, 0.48);
+        part(0x1d2226, 0, 0.145, -0.59, 0.16, 0.035, 0.045);
+        part(0x1d2226, 0, 0.145, -0.13, 0.16, 0.035, 0.045);
+        part(0x252b2d, 0, -0.17, -0.14, 0.11, 0.27, 0.18);
+        part(0xb3b7b1, 0, 0.105, -0.95, 0.03, 0.03, 0.1);
+        part(0x171b20, 0, 0.035, -1.55, 0.055, 0.055, 0.16);
+        this.muzzle.position.set(0, 0.01, -1.66);
+        break;
+      }
+      default: {
+        part(body, 0, 0, -0.25, 0.14, 0.14, 0.5);
+        part(dark, 0, 0, -0.7, 0.06, 0.06, p.barrel || 0.6);
+        this.muzzle.position.set(0, 0.01, -0.9);
+      }
+    }
 
-    this.gunPart(p.body, 0, 0, -0.2, 0.12, 0.14, 0.5);
-    this.gunPart(0x1f2226, 0, 0.02, -0.45 - p.barrel / 2, 0.06, 0.06, p.barrel);
-    this.gunPart(grip, 0, -0.14, 0.02, 0.08, 0.16, 0.1);
-    this.gunPart(0xdddddd, 0, 0.1, -0.35, 0.03, 0.03, 0.05);
-
-    this.gunPart(sleeve, 0.2, -0.26, 0.22, 0.13, 0.13, 0.45).rotation.y = -0.25;
-    this.gunPart(skin, 0.05, -0.17, 0.02, 0.09, 0.09, 0.1);
-    this.gunPart(sleeve, -0.22, -0.3, -0.12, 0.13, 0.13, 0.45).rotation.y = 0.3;
-    this.gunPart(skin, -0.1, -0.12, -0.42 - p.barrel * 0.3, 0.1, 0.1, 0.12);
-
-    this.muzzle = new this.THREE.Object3D();
-    this.muzzle.position.set(0, 0.02, -(0.45 + p.barrel));
-    this.model.add(this.muzzle);
+    // Rectangular forearms and palms make the hands visibly grip the weapon.
+    part(sleeve, 0.205, -0.275, 0.17, 0.19, 0.2, 0.48, this.handGroup).rotation.y = -0.22;
+    part(skin, 0.125, -0.17, -0.055, 0.19, 0.13, 0.2, this.handGroup).rotation.y = -0.15;
+    part(sleeve, -0.215, -0.29, -0.12, 0.19, 0.2, 0.49, this.handGroup).rotation.y = 0.25;
+    part(skin, -0.115, -0.145, -0.43, 0.2, 0.13, 0.2, this.handGroup).rotation.y = 0.12;
 
     this.flash = new this.THREE.Group();
-
     const a = new this.THREE.Mesh(this.gunBox, this.flashMat);
-    a.scale.set(0.5, 0.08, 0.08);
-
+    a.scale.set(0.52, 0.08, 0.08);
     const b = new this.THREE.Mesh(this.gunBox, this.flashMat);
-    b.scale.set(0.08, 0.5, 0.08);
-
+    b.scale.set(0.08, 0.52, 0.08);
     const c = new this.THREE.Mesh(this.gunBox, this.flashMat);
-    c.scale.set(0.22, 0.22, 0.08);
-
-    this.flash.add(a, b, c);
-    this.flash.position.set(0, 0, -0.06);
+    c.scale.set(0.25, 0.25, 0.12);
+    const flare = new this.THREE.Mesh(
+      new this.THREE.SphereGeometry(0.09, 7, 5),
+      new this.THREE.MeshBasicMaterial({ color: 0xffa33b, transparent: true, opacity: 0.95, depthTest: false })
+    );
+    this.flash.add(a, b, c, flare);
+    this.flash.position.set(0, 0, -0.07);
     this.flash.visible = false;
     this.muzzle.add(this.flash);
+    this.flashLight = new this.THREE.PointLight(0xffb45a, 0, 3.5);
+    this.muzzle.add(this.flashLight);
   }
 
   select(i) {
     if (!Number.isInteger(i) || i < 0 || i >= PRESETS.length) return;
+    if (this.allowed === null && i >= 6) return;
     if (this.allowed && !this.allowed.has(i)) return;
     if (this.index === i) return;
 
     if (this.scoped) this.setScope(false);
+    this.aimPointers.clear();
 
     // Guarda a munição e recarga da arma anterior.
+    const previousIndex = this.index;
     if (this.preset) {
       this.state[this.index] = {
         ammo: this.ammo,
@@ -607,6 +900,7 @@ export class Weapon {
     this.reloadT = this.state[i].reloadT;
 
     this.buildModel(this.preset);
+    if (this.onSelect) this.onSelect(i, previousIndex);
 
     this.swapT = 0.25;
     this.cooldown = 0;
@@ -621,7 +915,7 @@ export class Weapon {
   startReload() {
     const p = this.preset;
 
-    if (this.reloadT > 0 || this.ammo === p.mag) return;
+    if ((p.utilityType && this.limitReserve) || this.reloadT > 0 || this.ammo === p.mag) return;
     if (this.limitReserve && p.reserve !== 0 && (this.reserveAmmo[this.index] || 0) <= 0) return;
 
     this.reloadT = p.reload;
@@ -631,6 +925,7 @@ export class Weapon {
 
   fire() {
     if (this.locked) return false;
+    if (this.allowed && !this.allowed.has(this.index)) return false;
     if (this.cooldown > 0 || this.reloadT > 0) return false;
 
     const p = this.preset;
@@ -643,36 +938,50 @@ export class Weapon {
 
     this.ammo--;
     this.cooldown = p.fireRate;
-    this.kick = p.recoil;
+    const aimRecoil = this.aiming ? 0.48 : 1;
+    this.kick = p.recoil * aimRecoil;
     this.pull = p.pull;
+    this.shotKick = Math.min(0.24, this.shotKick + 0.045 + p.recoil * 0.38);
+    this.shotYaw = (Math.random() - 0.5) * (this.aiming ? 0.035 : 0.10);
+    this.shotRoll = (Math.random() - 0.5) * (this.aiming ? 0.025 : 0.075);
 
-    // Recuo com padrão previsível (sobe e depois serpenteia)
+    // A recoil pattern supplies weapon character; random horizontal variation prevents identical shots.
     if (p.pattern && p.pattern.length) {
       const k = Math.min(this.shotIndex, p.pattern.length - 1);
       const step = p.pattern[k];
-      const jitter = (Math.random() - 0.5) * 0.002;
-      const kickY = step[0] * (this.crouching ? 0.75 : 1);
-      const kickX = step[1] + jitter;
+      const crouchMul = this.crouching ? 0.78 : 1;
+      const kickY = (step[0] + p.recoil * 0.35) * crouchMul * aimRecoil;
+      const kickX = step[1] * aimRecoil + (Math.random() - 0.5) * (this.aiming ? 0.006 : 0.018);
       if (this.onRecoil) this.onRecoil(kickY, kickX);
       this.recoilPitch += kickY;
       this.recoilYaw += kickX;
-      this.recoilHold = 0.22;
+      this.recoilHold = 0.2;
       this.shotIndex++;
+    } else if (this.onRecoil) {
+      const kickY = p.recoil * (this.aiming ? 0.45 : 1);
+      const kickX = (Math.random() - 0.5) * (this.aiming ? 0.012 : 0.04);
+      this.onRecoil(kickY, kickX);
+      this.recoilPitch += kickY;
+      this.recoilYaw += kickX;
+      this.recoilHold = 0.2;
     }
 
     this.flash.visible = true;
     this.flash.rotation.z = Math.random() * Math.PI;
-    this.flashT = 0.05;
+    this.flash.scale.setScalar(0.8 + Math.random() * 0.55);
+    if (this.flashLight) this.flashLight.intensity = 2.8 + Math.random() * 2.2;
+    this.flashT = 0.055;
 
     p.sound();
     if (this.onShot) this.onShot();
 
-    if (this.ammo === 0) this.startReload();
+    if (this.ammo === 0 && !(p.utilityType && this.limitReserve)) this.startReload();
 
     this.updateLabel();
 
     if (p.throwable) {
       this.throwGrenade();
+      if (p.utilityType && this.limitReserve && this.onUtilityShot) this.onUtilityShot(p.utilityType);
       return false;
     }
 
@@ -691,9 +1000,9 @@ export class Weapon {
 
     // Precisão: parado é melhor; andando piora; agachado melhora; na mira é cirúrgico
     const moveSpread = (p.moveSpread || 0) * this.moveAmt;
-    const crouchMul = this.crouching ? 0.55 : 1;
-    const scopeMul = this.scoped ? 0.15 : 1;
-    const spread = (p.spread + moveSpread) * crouchMul * scopeMul;
+    const crouchMul = this.crouching ? 0.62 : 1;
+    const aimMul = this.aiming ? (p.scope ? 0.12 : 0.38) : 1;
+    const spread = (p.spread + moveSpread) * crouchMul * aimMul;
 
     for (let i = 0; i < p.pellets; i++) {
       const dir = baseDir.clone();
@@ -729,7 +1038,38 @@ export class Weapon {
       new THREE.Vector3(0, 4, 0)
     );
 
-    const mesh = new THREE.Mesh(this.grenadeGeo, this.grenadeMat);
+    let mesh;
+    if (p.incendiary) {
+      const bottle = new THREE.Group();
+      const glass = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.085, 0.12, 0.3, 8),
+        new THREE.MeshLambertMaterial({ color: 0x6c3c24 })
+      );
+      const neck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.055, 0.12, 7),
+        new THREE.MeshLambertMaterial({ color: 0x2a211c })
+      );
+      neck.position.y = 0.19;
+      const rag = new THREE.Mesh(
+        new THREE.BoxGeometry(0.075, 0.13, 0.075),
+        new THREE.MeshLambertMaterial({ color: 0xc98a3c })
+      );
+      rag.position.y = 0.29;
+      bottle.add(glass, neck, rag);
+      mesh = bottle;
+    } else if (p.utilityType === 'flash') {
+      mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 10, 8),
+        new THREE.MeshLambertMaterial({ color: 0xe7ebef })
+      );
+    } else if (p.utilityType === 'smoke') {
+      mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.15, 10, 8),
+        new THREE.MeshLambertMaterial({ color: 0x68737b })
+      );
+    } else {
+      mesh = new THREE.Mesh(this.grenadeGeo, this.grenadeMat);
+    }
     mesh.position.copy(start);
     this.scene.add(mesh);
 
@@ -737,18 +1077,119 @@ export class Weapon {
       mesh,
       vel,
       fuse: p.fuse,
-      radius: p.radius,
-      damage: p.damage
+      radius: p.radius || 4,
+      damage: p.damage,
+      incendiary: !!p.incendiary,
+      utilityType: p.utilityType || null
     });
   }
 
-  explodeAt(pos, radius, damage) {
+  explodeAt(pos, radius, damage, incendiary = false) {
     grenadeBlastSound();
-    this.spawnParticles(pos, 0xff8a2a, 30, 8, 0.6);
-    this.spawnParticles(pos, 0x9a9a9a, 16, 5, 1);
+    if (incendiary) {
+      this.spawnFireZone(pos, radius, damage);
+      return;
+    }
 
-    if (this.onExplode) {
-      this.onExplode(pos.x, pos.z, radius, damage);
+    this.spawnExplosionVisual(pos, radius);
+    this.spawnParticles(pos, 0xff8a2a, 36, 9, 0.65);
+    this.spawnSmoke(pos, Math.max(22, Math.round(radius * 4)), radius);
+    if (this.onExplode) this.onExplode(pos.x, pos.z, radius, damage);
+  }
+
+  spawnFireZone(pos, radius, damagePerSecond) {
+    const THREE = this.THREE;
+    const group = new THREE.Group();
+    group.position.set(pos.x, 0.035, pos.z);
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(radius, 32),
+      new THREE.MeshBasicMaterial({ color: 0xff5a16, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false })
+    );
+    disc.rotation.x = -Math.PI / 2;
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, 0.06, 6, 48),
+      new THREE.MeshBasicMaterial({ color: 0xffa13b, transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    rim.rotation.x = Math.PI / 2;
+    group.add(disc, rim);
+    this.scene.add(group);
+    this.fireZones.push({
+      group, disc, rim, x: pos.x, z: pos.z, radius,
+      damagePerSecond, life: 4.8, max: 4.8, tick: 0
+    });
+    this.spawnParticles(new THREE.Vector3(pos.x, 0.25, pos.z), 0xff6a1f, 28, 5.5, 0.6);
+    this.spawnSmoke(new THREE.Vector3(pos.x, 0.35, pos.z), 16, radius * 0.6);
+  }
+
+  spawnExplosionVisual(pos, radius) {
+    const THREE = this.THREE;
+    const group = new THREE.Group();
+    group.position.copy(pos);
+
+    // The wire sphere is the exact configured blast radius (world units).
+    const shell = new THREE.Mesh(
+      new THREE.SphereGeometry(radius, 28, 18),
+      new THREE.MeshBasicMaterial({
+        color: 0xff8b32,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false
+      })
+    );
+    const fill = new THREE.Mesh(
+      new THREE.SphereGeometry(radius, 24, 16),
+      new THREE.MeshBasicMaterial({
+        color: 0xff6726,
+        transparent: true,
+        opacity: 0.09,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, Math.max(0.045, radius * 0.009), 8, 64),
+      new THREE.MeshBasicMaterial({ color: 0xffc06a, transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    ring.rotation.x = Math.PI / 2;
+    group.add(fill, shell, ring);
+    group.renderOrder = 997;
+    this.scene.add(group);
+    this.explosions.push({ group, shell, fill, ring, life: 0.75, max: 0.75, radius });
+  }
+
+  spawnSmoke(point, count, radius) {
+    const THREE = this.THREE;
+    for (let i = 0; i < count; i++) {
+      const r = 0.18 + Math.random() * 0.38;
+      const smokeMat = new THREE.MeshBasicMaterial({
+        color: 0x777b80, transparent: true, opacity: 0.48, depthWrite: false
+      });
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 5), smokeMat);
+      mesh.position.copy(point);
+      mesh.position.x += (Math.random() - 0.5) * radius * 0.55;
+      mesh.position.z += (Math.random() - 0.5) * radius * 0.55;
+      mesh.position.y += (Math.random() - 0.5) * radius * 0.18;
+      this.scene.add(mesh);
+      const vel = new THREE.Vector3(
+        (Math.random() - 0.5) * 2.8,
+        1.2 + Math.random() * 3.4,
+        (Math.random() - 0.5) * 2.8
+      );
+      this.particles.push({
+        mesh, vel, life: 1.15 + Math.random() * 0.75,
+        max: 1.9, gravity: -0.8, grow: 1.8, spin: (Math.random() - 0.5) * 1.5,
+        smoke: true
+      });
+    }
+    while (this.particles.length > 150) {
+      const old = this.particles.shift();
+      this.scene.remove(old.mesh);
+      // Regular impact particles share cached geometry/material; only smoke owns these.
+      if (old.smoke) {
+        old.mesh.geometry?.dispose?.();
+        old.mesh.material?.dispose?.();
+      }
     }
   }
 
@@ -920,6 +1361,32 @@ export class Weapon {
     return best;
   }
 
+  showDamageIndicator(point, amount, killed = false) {
+    const layer = document.querySelector('#damage-indicators');
+    if (!layer || !point) return;
+    const projected = point.clone().project(this.camera);
+    const x = (projected.x * 0.5 + 0.5) * innerWidth;
+    const y = (-projected.y * 0.5 + 0.5) * innerHeight;
+    const el = document.createElement('div');
+    el.textContent = killed ? 'KILL!' : `-${Math.round(amount)}`;
+    el.style.cssText =
+      `position:absolute;left:${x}px;top:${y}px;transform:translate(-50%,-50%);` +
+      `font:900 ${killed ? 25 : 17}px system-ui,sans-serif;color:${killed ? '#ff3030' : '#fff2e8'};` +
+      `text-shadow:0 2px 4px #000,0 0 8px #8c1111;white-space:nowrap;` +
+      `animation:blockfire-damage-float .72s ease-out forwards;`;
+    layer.appendChild(el);
+    this.damageIndicators.push(el);
+    while (this.damageIndicators.length > 18) {
+      const old = this.damageIndicators.shift();
+      old.remove();
+    }
+    setTimeout(() => {
+      el.remove();
+      const i = this.damageIndicators.indexOf(el);
+      if (i >= 0) this.damageIndicators.splice(i, 1);
+    }, 800);
+  }
+
   shootRay(origin, dir, muzzle, p) {
     this.raycaster.set(origin, dir);
     this.raycaster.far = p.range;
@@ -958,8 +1425,10 @@ export class Weapon {
     }
 
     if (hit.object.userData.enemy) {
+      const actualDamage = p.damage * (hit.object.userData.head ? 2.5 : 1);
       const killed = this.enemies.applyHit(hit.object, p.damage);
       this.spawnParticles(hit.point, 0xff4a3a, 8, 3, 0.4);
+      this.showDamageIndicator(hit.point, actualDamage, killed);
       hitSound();
       if (this.onHitEnemy) this.onHitEnemy(hit.object.userData.head, killed);
       return false;
@@ -976,6 +1445,7 @@ export class Weapon {
 
     hit.object.visible = false;
     this.hits++;
+    this.showDamageIndicator(hit.point, p.damage, false);
 
     this.spawnParticles(hit.point, 0xffdd00, 8, 3, 0.4);
     hitSound();
@@ -1091,39 +1561,43 @@ export class Weapon {
   // ---------- Atualização do modelo ----------
 
   updateModel() {
-    this.model.visible = !this.scoped;
+    this.model.visible = this.allowed === null || (this.allowed.size > 0 && this.allowed.has(this.index));
     this.camera.updateMatrixWorld();
 
     const p = this.preset;
-
     const reloadProg = this.reloadT > 0
       ? 1 - this.reloadT / p.reload
       : 0;
-
-    const dip = Math.sin(reloadProg * Math.PI) * 0.18;
-    const swapDip = (this.swapT / 0.25) * 0.25;
-
-    const bobX = Math.sin(this.bobT) * 0.012 * this.moveAmt;
-    const bobY = Math.abs(Math.cos(this.bobT)) * 0.012 * this.moveAmt;
+    const dip = Math.sin(reloadProg * Math.PI) * 0.09;
+    const swapDip = (this.swapT / 0.25) * 0.22;
+    const bobX = Math.sin(this.bobT * 0.5) * 0.018 * this.moveAmt;
+    const bobY = (0.5 - Math.cos(this.bobT)) * 0.018 * this.moveAmt;
+    const aim = this.aimBlend;
 
     const base = new this.THREE.Vector3(
-      0.28 + bobX,
-      -0.26 - bobY - dip - swapDip,
-      -0.5 + this.pull
+      this.THREE.MathUtils.lerp(0.28, 0.045, aim) + bobX + this.swayX,
+      this.THREE.MathUtils.lerp(-0.27, -0.205, aim) - bobY - dip - swapDip + this.swayY,
+      this.THREE.MathUtils.lerp(-0.5, -0.68, aim) + this.pull + this.shotKick
     );
-
     base.applyMatrix4(this.camera.matrixWorld);
     this.model.position.copy(base);
 
     const throwSwing = this.throwT > 0
       ? Math.sin((this.throwT / 0.3) * Math.PI) * 0.6
       : 0;
-
-    const kickQ = new this.THREE.Quaternion().setFromEuler(
-      new this.THREE.Euler(this.kick - throwSwing, 0, 0)
+    const turnQ = new this.THREE.Quaternion().setFromEuler(
+      new this.THREE.Euler(this.swayY * 1.1, this.swayX * 1.15, -this.walkLean + this.swayX * 0.35)
     );
-
-    this.model.quaternion.copy(this.camera.quaternion).multiply(kickQ);
+    const kickQ = new this.THREE.Quaternion().setFromEuler(
+      new this.THREE.Euler(this.kick + this.shotKick * 0.9 - throwSwing, this.shotYaw, this.shotRoll)
+    );
+    this.model.quaternion.copy(this.camera.quaternion).multiply(turnQ);
+    this.weaponGroup.position.set(-0.025 * aim, 0.015 * aim, 0);
+    this.weaponGroup.quaternion.copy(kickQ);
+    this.weaponGroup.rotation.z = reloadProg > 0 && reloadProg < 1
+      ? reloadProg * Math.PI * 2
+      : 0;
+    this.handGroup.rotation.set(0, 0, -this.walkLean * 0.45);
     this.model.updateMatrixWorld(true);
   }
 
@@ -1135,12 +1609,27 @@ export class Weapon {
     if (this.lastCam) {
       const speed = this.camera.position.distanceTo(this.lastCam) /
         Math.max(dt, 1e-4);
-
-      const target = speed > 1.5 ? 1 : 0;
-
-      this.moveAmt += (target - this.moveAmt) * Math.min(1, dt * 8);
-      this.bobT += dt * 9 * this.moveAmt;
+      const target = speed > 1.35 ? 1 : 0;
+      const smooth = 1 - Math.exp(-dt * 7.5);
+      this.moveAmt += (target - this.moveAmt) * smooth;
+      this.inputMagnitude = Math.min(1, speed / Math.max(this.preset.moveSpeed || 8, 1));
+      this.bobT += dt * 8.2 * this.moveAmt;
     }
+
+    const yawDelta = Math.atan2(
+      Math.sin(this.camera.rotation.y - this.lastCamYaw),
+      Math.cos(this.camera.rotation.y - this.lastCamYaw)
+    );
+    const pitchDelta = this.camera.rotation.x - this.lastCamPitch;
+    const swayTargetX = this.THREE.MathUtils.clamp(-yawDelta * 2.6, -0.11, 0.11);
+    const swayTargetY = this.THREE.MathUtils.clamp(-pitchDelta * 1.9, -0.08, 0.08);
+    const turnSmooth = 1 - Math.exp(-dt * 9);
+    this.swayX += (swayTargetX - this.swayX) * turnSmooth;
+    this.swayY += (swayTargetY - this.swayY) * turnSmooth;
+    this.walkLean += ((this.inputMagnitude || 0) * 0.035 - this.walkLean) * turnSmooth;
+    this.lastCamYaw = this.camera.rotation.y;
+    this.lastCamPitch = this.camera.rotation.x;
+    this.aimBlend += ((this.aiming ? 1 : 0) - this.aimBlend) * (1 - Math.exp(-dt * 12));
 
     this.lastCam = this.camera.position.clone();
 
@@ -1172,8 +1661,11 @@ export class Weapon {
       }
     }
 
-    this.kick *= Math.max(0, 1 - dt * 14);
-    this.pull *= Math.max(0, 1 - dt * 14);
+    this.kick *= Math.exp(-dt * 13);
+    this.pull *= Math.exp(-dt * 12);
+    this.shotKick *= Math.exp(-dt * 17);
+    this.shotYaw *= Math.exp(-dt * 15);
+    this.shotRoll *= Math.exp(-dt * 16);
 
     // Soltou o gatilho: a mira volta sozinha (padrão previsível)
     this.recoilHold = Math.max(0, this.recoilHold - dt);
@@ -1192,6 +1684,9 @@ export class Weapon {
 
     if (this.flashT <= 0) {
       this.flash.visible = false;
+      if (this.flashLight) this.flashLight.intensity = 0;
+    } else if (this.flashLight) {
+      this.flashLight.intensity *= Math.exp(-dt * 45);
     }
 
     this.updateModel();
@@ -1220,6 +1715,23 @@ export class Weapon {
       }
     }
 
+    for (let i = this.explosions.length - 1; i >= 0; i--) {
+      const e = this.explosions[i];
+      e.life -= dt;
+      const alpha = Math.max(0, e.life / e.max);
+      e.shell.material.opacity = 0.9 * alpha;
+      e.fill.material.opacity = 0.09 * alpha;
+      e.ring.material.opacity = 0.9 * alpha;
+      if (e.life <= 0) {
+        this.scene.remove(e.group);
+        e.group.traverse(obj => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) obj.material.dispose();
+        });
+        this.explosions.splice(i, 1);
+      }
+    }
+
     this.updateIce(dt);
 
     // Granadas.
@@ -1240,9 +1752,55 @@ export class Weapon {
       g.fuse -= dt;
 
       if (g.fuse <= 0) {
-        this.explodeAt(g.mesh.position, g.radius, g.damage);
+        if (g.utilityType === 'flash' || g.utilityType === 'smoke') {
+          grenadeBlastSound();
+          if (g.utilityType === 'flash') {
+            this.spawnParticles(g.mesh.position, 0xffffff, 24, 6, 0.45);
+          } else {
+            this.spawnSmoke(g.mesh.position, 34, g.radius);
+          }
+          if (this.onUtilityExplode) {
+            this.onUtilityExplode(g.utilityType, g.mesh.position.clone(), g.radius);
+          }
+        } else {
+          this.explodeAt(g.mesh.position, g.radius, g.damage, g.incendiary);
+        }
         this.scene.remove(g.mesh);
+        g.mesh.traverse?.(obj => {
+          if (obj.geometry && obj.geometry !== this.grenadeGeo) obj.geometry.dispose();
+          if (obj.material && obj.material !== this.grenadeMat) obj.material.dispose();
+        });
         this.grenades.splice(i, 1);
+      }
+    }
+
+    for (let i = this.fireZones.length - 1; i >= 0; i--) {
+      const f = this.fireZones[i];
+      f.life -= dt;
+      f.tick += dt;
+      const pulse = 0.2 + Math.abs(Math.sin((4.8 - f.life) * 7)) * 0.16;
+      f.disc.material.opacity = pulse;
+      f.rim.material.opacity = Math.max(0, f.life / f.max);
+      if (f.tick >= 0.4) {
+        const elapsed = f.tick;
+        f.tick = 0;
+        if (this.onFireDamage) {
+          this.onFireDamage(f.x, f.z, f.radius, f.damagePerSecond * elapsed);
+        }
+        const flamePoint = new this.THREE.Vector3(
+          f.x + (Math.random() - 0.5) * f.radius,
+          0.25,
+          f.z + (Math.random() - 0.5) * f.radius
+        );
+        this.spawnParticles(flamePoint, 0xff7424, 3, 2.5, 0.32);
+      }
+      if (f.life <= 0) {
+        this.scene.remove(f.group);
+        f.group.traverse(obj => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) obj.material.dispose();
+        });
+        this.fireZones.splice(i, 1);
       }
     }
 
@@ -1251,11 +1809,22 @@ export class Weapon {
       const s = this.particles[i];
 
       s.life -= dt;
-      s.vel.y -= 14 * dt;
+      s.vel.y -= (s.gravity ?? 14) * dt;
       s.mesh.position.addScaledVector(s.vel, dt);
+      if (s.smoke) {
+        const age = 1 - Math.max(0, s.life) / s.max;
+        const scale = 1 + age * (s.grow || 1.4);
+        s.mesh.scale.setScalar(scale);
+        s.mesh.rotation.y += (s.spin || 0) * dt;
+        if (s.mesh.material) s.mesh.material.opacity = 0.48 * Math.max(0, s.life / s.max);
+      }
 
       if (s.life <= 0 || s.mesh.position.y < 0) {
         this.scene.remove(s.mesh);
+        if (s.smoke) {
+          s.mesh.geometry?.dispose?.();
+          s.mesh.material?.dispose?.();
+        }
         this.particles.splice(i, 1);
       }
     }

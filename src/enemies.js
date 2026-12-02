@@ -114,6 +114,11 @@ export class Enemies {
       lastSeen: null,
       lostT: 0,
       deathT: 0,
+      moveVX: 0,
+      moveVZ: 0,
+      burstLeft: 0,
+      burstPause: 0,
+      patrolT: 0,
       strafe: Math.random() < 0.5 ? 1 : -1,
       role: ['agressivo', 'cauteloso', 'flanqueador'][Math.floor(Math.random() * 3)],
       muzzle: null,
@@ -212,6 +217,10 @@ export class Enemies {
     e.lostT = 0;
     e.deathT = 0;
     e.cooldown = 1;
+    e.moveVX = 0;
+    e.moveVZ = 0;
+    e.burstLeft = 0;
+    e.burstPause = 0;
     e.group.rotation.x = 0;
 
     for (const h of e.hitboxes) {
@@ -259,16 +268,36 @@ export class Enemies {
 
   // Alvo do inimigo: o mais perto entre o jogador e os aliados vivos, com linha de visão
   pickTarget(e, playerPos) {
-    let best = { x: playerPos.x, y: playerPos.y, z: playerPos.z, ally: null };
-    let bestD = Math.hypot(playerPos.x - e.x, playerPos.z - e.z);
+    const candidates = [{
+      x: playerPos.x, y: playerPos.y, z: playerPos.z,
+      ally: null, player: true
+    }];
     for (const a of this.allies) {
-      if (a.hp <= 0) continue;
-      const d = Math.hypot(a.x - e.x, a.z - e.z);
-      if (d < SHOOT_RANGE && d < bestD && this.lineOfSight(e.x, e.z, a.x, a.z)) {
-        best = { x: a.x, y: 1.3, z: a.z, ally: a };
-        bestD = d;
+      if (!a || a.hp <= 0 || a.dead || a.down) continue;
+      candidates.push({ x: a.x, y: 1.3, z: a.z, ally: a, player: false });
+    }
+
+    let best = null;
+    let bestScore = Infinity;
+    for (const candidate of candidates) {
+      const d = Math.hypot(candidate.x - e.x, candidate.z - e.z);
+      if (d > SHOOT_RANGE + 3) continue;
+      if (!this.lineOfSight(e.x, e.z, candidate.x, candidate.z)) continue;
+      // Prefer the nearest visible opponent, with a short focus bonus for the last target.
+      const sameTarget = e.targetRef && (
+        (candidate.player && e.targetRef.player) ||
+        (candidate.ally && candidate.ally === e.targetRef.ally)
+      );
+      const score = d - (sameTarget ? 2.5 : 0) - (candidate.player ? 0 : 0.25);
+      if (score < bestScore) {
+        bestScore = score;
+        best = candidate;
       }
     }
+
+    // Preserve the player as a fallback so an occluded enemy can investigate the last known area.
+    if (!best) best = candidates[0];
+    e.targetRef = best;
     return best;
   }
 
@@ -388,7 +417,7 @@ export class Enemies {
     e.yaw = Math.atan2(-dx, -dz);
 
     if (dd > 2.2) {
-      this.moveEnemy(e, (dx / dd) * 2.6 * dt, (dz / dd) * 2.6 * dt);
+      this.moveEnemy(e, (dx / dd) * 2.6 * dt, (dz / dd) * 2.6 * dt, dt);
     } else {
       e.reviveT = (e.reviveT || 0) + dt;
       if (!d.coverDone) {
@@ -461,23 +490,46 @@ export class Enemies {
     return !this.colliders.some(c => this.segmentHitsBox(x0, z0, x1, z1, c));
   }
 
-  // Movimento com colisão, separando X e Z como o jogador
-  moveEnemy(e, dx, dz) {
+  // Movimento com aceleração e passos pequenos para não atravessar paredes.
+  moveEnemy(e, dx, dz, dt = 0) {
+    if (dt > 0) {
+      const alpha = 1 - Math.exp(-dt * 10);
+      const targetVX = dx / dt;
+      const targetVZ = dz / dt;
+      e.moveVX = (e.moveVX || 0) + (targetVX - (e.moveVX || 0)) * alpha;
+      e.moveVZ = (e.moveVZ || 0) + (targetVZ - (e.moveVZ || 0)) * alpha;
+      dx = e.moveVX * dt;
+      dz = e.moveVZ * dt;
+    }
+
     const r = 0.4;
     const blocked = (x, z) => this.colliders.some(c =>
       x + r > c.minX && x - r < c.maxX &&
-      z + r > c.minZ && z - r < c.maxZ
+      z + r > c.minZ && z - r < c.maxZ && (c.top ?? 99) > 0.6
     );
-    if (!blocked(e.x + dx, e.z)) e.x += dx;
-    if (!blocked(e.x, e.z + dz)) e.z += dz;
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.22));
+    const sx = dx / steps;
+    const sz = dz / steps;
+    for (let i = 0; i < steps; i++) {
+      const nextX = e.x + sx;
+      const nextZ = e.z + sz;
+      if (!blocked(nextX, e.z)) e.x = nextX;
+      if (!blocked(e.x, nextZ)) e.z = nextZ;
+      // If both axes are blocked, small lateral probes let the bot slide around a corner.
+      if (blocked(e.x + sx, e.z) && blocked(e.x, e.z + sz)) {
+        const side = e.strafe || 1;
+        if (!blocked(e.x + (-sz * side), e.z + (sx * side))) {
+          e.x += -sz * side;
+          e.z += sx * side;
+        }
+      }
+    }
 
-    // Cada modo tem seu próprio mapa: sem arena, vale o limite da cidade.
     const a = this.arena;
     const minX = a ? a.cx - a.half : -95;
     const maxX = a ? a.cx + a.half : 95;
     const minZ = a ? a.cz - a.half : -95;
     const maxZ = a ? a.cz + a.half : 95;
-
     e.x = Math.max(minX, Math.min(maxX, e.x));
     e.z = Math.max(minZ, Math.min(maxZ, e.z));
   }
@@ -524,192 +576,189 @@ export class Enemies {
     this.tracers.push({ group, core, glow, life: 0.16, max: 0.16 });
   }
 
-  // Tiro do inimigo: só acontece com linha de visão livre
+  // Enemy fire uses a controlled burst, with aim error affected by distance and movement.
   shoot(e, pos, dist, tgt) {
-    e.recoil = 0.3;
+    e.recoil = Math.min(0.55, (e.recoil || 0) + 0.32);
     e.group.updateMatrixWorld(true);
     const from = e.muzzle.getWorldPosition(new this.THREE.Vector3());
-
-    const jitter = 0.8;
+    const moving = (e.walkAmt || 0) > 0.35;
+    const aimScale = Math.max(0.45, this.tuning.aim || 1);
+    const error = (0.12 + dist * 0.012 + (moving ? 0.2 : 0.04)) / aimScale;
     const to = new this.THREE.Vector3(
-      pos.x + (Math.random() - 0.5) * jitter,
-      1.3 + (Math.random() - 0.5) * jitter,
-      pos.z + (Math.random() - 0.5) * jitter
+      pos.x + (Math.random() - 0.5) * error * 2,
+      (pos.y ?? 1.3) + (Math.random() - 0.5) * error,
+      pos.z + (Math.random() - 0.5) * error * 2
     );
     this.tracer(from, to);
 
-    const chance = Math.min(0.95, Math.max(0.2, Math.min(0.7, 0.75 - dist / 80)) * this.tuning.aim);
-    if (tgt && tgt.ally) {
-      if (Math.random() < 0.6) tgt.ally.hp -= 8;
-    } else if (Math.random() < chance) {
-      this.damagePlayer(8);
+    const chance = Math.max(0.08, Math.min(0.9,
+      (0.82 - dist * 0.011 - (moving ? 0.17 : 0)) * aimScale
+    ));
+    if (Math.random() < chance) {
+      if (tgt && tgt.ally) {
+        tgt.ally.hp = Math.max(0, tgt.ally.hp - 8);
+      } else {
+        this.damagePlayer(8);
+      }
     }
   }
 
   updateEnemy(e, dt, playerPos) {
     if (e.rescueTarget && this.handleRescue(e, dt)) return;
 
-    if (this.objectiveFor && e.state !== 'combat') {
-      const o = this.objectiveFor(e);
-
-      // Indo para o objetivo, olha em volta: quem aparece na frente entra em
-      // combate em vez de continuar andando de costas para o inimigo.
-      e.blindT = Math.max(0, (e.blindT || 0) - dt);
-      const spotted = this.pickTarget(e, playerPos);
-      if (spotted && e.blindT <= 0) {
-        const sd = Math.hypot(spotted.x - e.x, spotted.z - e.z);
-        if (sd < SHOOT_RANGE && this.lineOfSight(e.x, e.z, spotted.x, spotted.z)) {
-          e.state = 'combat';
-          e.lastSeen = { x: spotted.x, z: spotted.z };
-          e.lostT = 0;
-        }
-      }
-
-      if (e.state !== 'combat' && o) {
-        const dx = o.x - e.x;
-        const dz = o.z - e.z;
-        const dd = Math.hypot(dx, dz);
-        if (dd > 1.5) this.moveEnemy(e, (dx / dd) * 2.2 * dt, (dz / dd) * 2.2 * dt);
-        e.yaw = Math.atan2(-dx, -dz);
-        e.group.position.set(e.x, 0, e.z);
-        e.group.rotation.y = e.yaw;
-        e.group.updateMatrixWorld(true);
-        return;
-      }
-    }
-    const tgt = this.pickTarget(e, playerPos);
-    const pos = tgt;
-    const dx = pos.x - e.x;
-    const dz = pos.z - e.z;
-    const dist = Math.hypot(dx, dz);
-
-    // Flashbang: cego, não enxerga nem atira
     e.blindT = Math.max(0, (e.blindT || 0) - dt);
-    const sees = e.blindT <= 0 && dist < SHOOT_RANGE && this.lineOfSight(e.x, e.z, pos.x, pos.z);
+    const target = this.pickTarget(e, playerPos);
+    const targetDist = Math.hypot(target.x - e.x, target.z - e.z);
+    const sees = e.blindT <= 0 && targetDist < SHOOT_RANGE &&
+      this.lineOfSight(e.x, e.z, target.x, target.z);
 
     if (sees) {
       e.state = 'combat';
-      e.lastSeen = { x: pos.x, z: pos.z };
+      e.lastSeen = { x: target.x, y: target.y, z: target.z, ally: target.ally || null };
       e.lostT = 0;
     } else if (e.state === 'combat') {
       e.lostT += dt;
-      if (e.lostT > 3) e.state = 'idle';
-    }
-
-    let moving = 0;
-
-    // Separação: não fica empilhado com outros inimigos
-    let sepX = 0;
-    let sepZ = 0;
-    for (const o of this.list) {
-      if (o === e || !o.alive) continue;
-      const ox = e.x - o.x;
-      const oz = e.z - o.z;
-      const od = Math.hypot(ox, oz);
-      if (od > 0 && od < 2.5) {
-        sepX += (ox / od) * (2.5 - od);
-        sepZ += (oz / od) * (2.5 - od);
+      if (e.lostT > 3.2) {
+        e.state = 'idle';
+        e.lastSeen = null;
+        e.burstLeft = 0;
       }
     }
 
-    // Fuga: perto de morrer, o cauteloso e o agressivo se afastam
-    const hpFrac = e.hp / (MAX_HP * this.tuning.hp);
-    const fleeing = hpFrac < 0.3 && e.state === 'combat' && e.role !== 'flanqueador';
+    // Separation prevents CTs from stacking in one doorway.
+    let sepX = 0;
+    let sepZ = 0;
+    for (const other of this.list) {
+      if (other === e || !other.alive || other.dead) continue;
+      const ox = e.x - other.x;
+      const oz = e.z - other.z;
+      const d = Math.hypot(ox, oz);
+      if (d > 0 && d < 2.7) {
+        const force = (2.7 - d) / 2.7;
+        sepX += (ox / d) * force;
+        sepZ += (oz / d) * force;
+      }
+    }
+
+    const hpFrac = e.hp / Math.max(1, MAX_HP * this.tuning.hp);
+    const fleeing = hpFrac < 0.26 && e.state === 'combat' && e.role !== 'flanqueador';
+    let desiredX = 0;
+    let desiredZ = 0;
+    let desiredSpeed = 0;
+    let faceX = target.x;
+    let faceZ = target.z;
 
     if (e.state === 'combat' && e.lastSeen) {
       const tx = e.lastSeen.x - e.x;
       const tz = e.lastSeen.z - e.z;
-      const td = Math.hypot(tx, tz) || 1;
-
-      // Olha para o alvo: a frente do modelo é -Z
-      e.yaw = Math.atan2(-tx, -tz);
-
-      if (Math.random() < 0.01) e.strafe *= -1;
-
-      // Cada papel prefere uma distância diferente do alvo
-      const pref = e.role === 'cauteloso' ? 16 : e.role === 'flanqueador' ? 11 : 8;
-
-      let mx = 0;
-      let mz = 0;
-      let speed = 2.2;
+      const d = Math.hypot(tx, tz) || 1;
+      const pref = e.role === 'cauteloso' ? 16 : e.role === 'flanqueador' ? 10 : 8;
       if (fleeing) {
-        mx = -tx / td;
-        mz = -tz / td;
-        speed = 3;
-      } else if (td > pref + 2) {
-        mx = tx / td;
-        mz = tz / td;
-        speed = 2.5;
-      } else if (td < pref - 2) {
-        mx = -tx / td;
-        mz = -tz / td;
-        speed = 2;
+        desiredX = -tx / d;
+        desiredZ = -tz / d;
+        desiredSpeed = 3.1;
+      } else if (d > pref + 2.2) {
+        desiredX = tx / d;
+        desiredZ = tz / d;
+        desiredSpeed = e.role === 'agressivo' ? 3.0 : 2.5;
+      } else if (d < pref - 2.2) {
+        desiredX = -tx / d;
+        desiredZ = -tz / d;
+        desiredSpeed = 2.1;
       } else {
-        // Flanqueador lateraliza com mais força
-        const k = e.role === 'flanqueador' ? 1.4 : 1.0;
-        mx = (-tz / td) * e.strafe * k;
-        mz = (tx / td) * e.strafe * k;
-        speed = 1.8;
+        if (Math.random() < dt * 0.7) e.strafe *= -1;
+        const flank = e.role === 'flanqueador' ? 1.45 : 1;
+        desiredX = (-tz / d) * e.strafe * flank;
+        desiredZ = (tx / d) * e.strafe * flank;
+        desiredSpeed = e.role === 'flanqueador' ? 2.6 : 1.85;
       }
-
-      mx += sepX * 0.4;
-      mz += sepZ * 0.4;
-      const ml = Math.hypot(mx, mz) || 1;
-      this.moveEnemy(e, (mx / ml) * speed * dt, (mz / ml) * speed * dt);
-      moving = 1;
+      if (e.role === 'flanqueador') {
+        // Gradually orbit instead of repeatedly walking straight into cover.
+        desiredX += (tx / d) * 0.18;
+        desiredZ += (tz / d) * 0.18;
+      }
     } else {
-      // Patrulha: anda devagar pela área onde nasceu, escolhendo um ponto novo de tempos em tempos
-      e.patrolT = (e.patrolT || 0) - dt;
-      if (e.patrolT <= 0) {
-        const ang = Math.random() * Math.PI * 2;
-        const r = 2 + Math.random() * 5;
-        e.patrolX = e.homeX + Math.cos(ang) * r;
-        e.patrolZ = e.homeZ + Math.sin(ang) * r;
-        e.patrolT = 3 + Math.random() * 4;
+      let goal = null;
+      if (this.objectiveFor) goal = this.objectiveFor(e);
+      if (!goal) {
+        e.patrolT = (e.patrolT || 0) - dt;
+        if (e.patrolT <= 0) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = 2 + Math.random() * 5.5;
+          e.patrolX = e.homeX + Math.cos(ang) * r;
+          e.patrolZ = e.homeZ + Math.sin(ang) * r;
+          e.patrolT = 2.5 + Math.random() * 3.5;
+        }
+        goal = { x: e.patrolX ?? e.homeX, z: e.patrolZ ?? e.homeZ };
       }
-      const px = (e.patrolX ?? e.homeX) - e.x;
-      const pz = (e.patrolZ ?? e.homeZ) - e.z;
-      const pd = Math.hypot(px, pz);
-      if (pd > 0.6) {
-        const mx = px / pd + sepX * 0.4;
-        const mz = pz / pd + sepZ * 0.4;
-        const ml = Math.hypot(mx, mz) || 1;
-        this.moveEnemy(e, (mx / ml) * 1.2 * dt, (mz / ml) * 1.2 * dt);
-        e.yaw = Math.atan2(-px, -pz);
-        moving = 1;
+      const gx = goal.x - e.x;
+      const gz = goal.z - e.z;
+      const gd = Math.hypot(gx, gz);
+      faceX = goal.x;
+      faceZ = goal.z;
+      if (gd > 1.0) {
+        desiredX = gx / gd;
+        desiredZ = gz / gd;
+        desiredSpeed = this.objectiveFor ? 2.6 : 1.25;
       }
     }
 
-    // Animação: pernas balançam ao andar, braço sobe com o recuo do tiro
-    e.walkAmt = (e.walkAmt || 0) + (moving - (e.walkAmt || 0)) * Math.min(1, dt * 8);
-    e.walkT = (e.walkT || 0) + dt * (4 + 3 * e.walkAmt);
-    const swing = Math.sin(e.walkT) * 0.7 * e.walkAmt;
+    desiredX += sepX * 0.58;
+    desiredZ += sepZ * 0.58;
+    const desiredLength = Math.hypot(desiredX, desiredZ);
+    if (desiredLength > 1) {
+      desiredX /= desiredLength;
+      desiredZ /= desiredLength;
+    }
+    this.moveEnemy(e, desiredX * desiredSpeed * dt, desiredZ * desiredSpeed * dt, dt);
+
+    // Smooth world-space facing; this is independent of the player's camera.
+    if (e.state === 'combat' && e.lastSeen) {
+      faceX = e.lastSeen.x;
+      faceZ = e.lastSeen.z;
+    }
+    const facingYaw = Math.atan2(-(faceX - e.x), -(faceZ - e.z));
+    let yawDelta = facingYaw - e.yaw;
+    while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+    while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+    e.yaw += yawDelta * (1 - Math.exp(-dt * 10));
+
+    const movingSpeed = Math.hypot(e.moveVX || 0, e.moveVZ || 0);
+    const moving = movingSpeed > 0.45 ? 1 : 0;
+    e.walkAmt = (e.walkAmt || 0) + (moving - (e.walkAmt || 0)) * (1 - Math.exp(-dt * 8));
+    e.walkT = (e.walkT || 0) + dt * (4 + 3.5 * e.walkAmt);
+    const swing = Math.sin(e.walkT) * 0.62 * e.walkAmt;
     if (e.legL) {
       e.legL.rotation.x = swing;
       e.legR.rotation.x = -swing;
     }
-    e.recoil = Math.max(0, (e.recoil || 0) - dt * 1.5);
+    e.recoil = Math.max(0, (e.recoil || 0) - dt * 1.8);
     if (e.arm) e.arm.rotation.x = -e.recoil;
-
     e.group.position.set(e.x, 0, e.z);
     e.group.rotation.y = e.yaw;
     e.group.updateMatrixWorld(true);
 
-    // Gelo: cria cobertura quando levou tiro, ou de longe às vezes
+    // Cover actions have a cooldown and are suppressed while blind or retreating.
     e.iceCd = Math.max(0, (e.iceCd || 0) - dt);
     e.underFire = Math.max(0, (e.underFire || 0) - dt);
-    if (e.alive && this.allowIce && e.iceCd <= 0 && dist > 4) {
-      if (e.underFire > 0) {
-        this.placeEnemyIce(e, pos.x, pos.z);
-      } else if (sees && dist > 9 && Math.random() < dt * 0.4) {
-        this.placeEnemyIce(e, pos.x, pos.z);
+    if (e.alive && this.allowIce && e.iceCd <= 0 && sees && targetDist > 6 && !fleeing) {
+      if (e.underFire > 0 || (targetDist > 12 && Math.random() < dt * 0.22)) {
+        this.placeEnemyIce(e, target.x, target.z);
       }
     }
 
-    e.cooldown -= dt;
-    if (sees && e.cooldown <= 0) {
-      this.shoot(e, pos, dist, tgt);
-      e.cooldown = (1.1 + Math.random() * 0.7) * this.tuning.cd;
+    e.cooldown = Math.max(0, (e.cooldown || 0) - dt);
+    e.burstPause = Math.max(0, (e.burstPause || 0) - dt);
+    if (sees && e.cooldown <= 0 && e.burstPause <= 0) {
+      if (!e.burstLeft) e.burstLeft = 2 + Math.floor(Math.random() * 3);
+      this.shoot(e, target, targetDist, target);
+      e.burstLeft--;
+      if (e.burstLeft > 0) {
+        e.cooldown = (0.22 + Math.random() * 0.12) * this.tuning.cd;
+      } else {
+        e.burstPause = (0.72 + Math.random() * 0.75) * this.tuning.cd;
+        e.cooldown = e.burstPause;
+      }
     }
   }
 
