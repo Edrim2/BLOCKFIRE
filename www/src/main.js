@@ -234,7 +234,9 @@ const nexora = createNexoraAssistant({
   },
   onClose: () => {
     paused = false;
-    if (started && !controls.isTouch) controls.activate();
+    // No toque, `activate` só religa a câmera; no desktop, também retoma o
+    // pointer lock. Sem isso, fechar a NEXORA no celular deixaria a mira morta.
+    if (started) controls.activate();
   }
 });
 
