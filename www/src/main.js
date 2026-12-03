@@ -90,13 +90,17 @@ weapon.onAim = aiming => {
   }
 };
 
+//weapon.onRecoil = (pitch, yaw) => {
+  //const limit = Math.PI / 2 - 0.01;
+  //controls.pitch = Math.max(-limit, Math.min(limit, controls.pitch - pitch));
+  //controls.yaw += yaw;
+  //camera.rotation.order = 'YXZ';
+  //camera.rotation.x = controls.pitch;
+  //camera.rotation.y = controls.yaw;
+//};
+
 weapon.onRecoil = (pitch, yaw) => {
-  const limit = Math.PI / 2 - 0.01;
-  controls.pitch = Math.max(-limit, Math.min(limit, controls.pitch - pitch));
-  controls.yaw += yaw;
-  camera.rotation.order = 'YXZ';
-  camera.rotation.x = controls.pitch;
-  camera.rotation.y = controls.yaw;
+  controls.recoil(pitch, yaw);
 };
 
 weapon.onFireDamage = (x, z, radius, damage) => {
@@ -191,7 +195,7 @@ weapon.onExplode = (x, z, radius, damage) => {
 applySettings(settings);
 
 // Recuo e hit marker: a arma avisa o modo CS/HUD
-weapon.onRecoil = (pitch, yaw) => controls.recoil(pitch, yaw);
+// weapon.onRecoil = (pitch, yaw) => controls.recoil(pitch, yaw);
 
 let started = false;
 let paused = false;
@@ -349,11 +353,13 @@ window.addEventListener('keydown', e => {
 
 // PC: segurar o botão esquerdo atira. Nas armas automáticas o disparo
 // continua sozinho enquanto o botão estiver pressionado (weapons.update).
-renderer.domElement.addEventListener('pointerdown', e => {
+window.addEventListener('pointerdown', e => {
   if (e.button !== 0 || !started || paused || controls.isTouch) return;
+  if (e.target?.closest?.('button, #weapon')) return;
+
   weapon.beginTrigger(e.pointerId);
   shoot();
- });
+});
 
 window.addEventListener('blur', () => weapon.clearTriggers());
 
@@ -424,6 +430,7 @@ function updateHud() {
 let lastHp = 100;
 let shake = 0;
 let bobPhase = 0;
+let bobBlend = 0;
 const camOffset = new THREE.Vector3();
 const lastBase = camera.position.clone();
 
@@ -492,9 +499,13 @@ function loop(now) {
   // Balanço da cabeça ao andar; tremor em explosão ou quando leva dano
   const speed = dt > 0 ? camera.position.distanceTo(lastBase) / dt : 0;
   lastBase.copy(camera.position);
-  const moving = started && !paused && speed > 1.5 ? 1 : 0;
-  bobPhase += dt * 10 * moving;
-  camOffset.y = Math.sin(bobPhase) * 0.04 * moving;
+const moving = started && !paused && speed > 1.5 ? 1 : 0;
+
+const bobSmooth = 1 - Math.exp(-dt * 8);
+bobBlend += (moving - bobBlend) * bobSmooth;
+
+bobPhase += dt * 10 * bobBlend;
+camOffset.y = Math.sin(bobPhase) * 0.04 * bobBlend;
 
   if (state.hp < lastHp) shake = Math.max(shake, 0.15);
   lastHp = state.hp;

@@ -43,7 +43,7 @@ export class Allies {
     this.packMat = new THREE.MeshLambertMaterial({ color: 0x315f91 });
     this.gunMat = new THREE.MeshLambertMaterial({ color: 0x20262d });
     this.accentMat = new THREE.MeshLambertMaterial({ color: 0x66b8ff });
-    this.tracerMat = new THREE.MeshBasicMaterial({ color: 0x6cc4ff });
+    this.tracerMat = new THREE.MeshBasicMaterial({ color: 0xaacfe2, transparent: true, opacity: 0.48, depthTest: true, depthWrite: false });
   }
 
   makeGroup() {
@@ -295,21 +295,31 @@ export class Allies {
     mesh.scale.set(sx, H, sz);
     this.scene.add(mesh);
 
-    const collider = { minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2 };
+    const collider = {
+      minX: cx - sx / 2, maxX: cx + sx / 2,
+      minY: 0, maxY: H, bottom: 0, top: H,
+      minZ: cz - sz / 2, maxZ: cz + sz / 2
+    };
+    const cover = { mesh, material, collider, life: 8, hp: 140, maxHp: 140 };
+    collider.iceWall = cover;
     this.colliders.push(collider);
-    this.covers.push({ mesh, material, collider, life: 8 });
+    this.covers.push(cover);
   }
 
   tracer(x1, y1, z1, x2, y2, z2) {
     const THREE = this.THREE;
     const a = new THREE.Vector3(x1, y1, z1);
     const b = new THREE.Vector3(x2, y2, z2);
-    const len = a.distanceTo(b);
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, len, 4), this.tracerMat);
-    mesh.position.copy(a).add(b).multiplyScalar(0.5);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    const fullLength = a.distanceTo(b);
+    if (fullLength < 0.01) return;
+    const dir = b.clone().sub(a).normalize();
+    const len = Math.min(1.9, fullLength);
+    const start = b.clone().addScaledVector(dir, -len);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, len, 5), this.tracerMat);
+    mesh.position.copy(start).add(b).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     this.scene.add(mesh);
-    this.shots.push({ mesh, life: 0.1 });
+    this.shots.push({ mesh, life: 0.075 });
   }
 
   // Prepara a rodada: cria os aliados (só na primeira vez) e os coloca com vida cheia

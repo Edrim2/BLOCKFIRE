@@ -66,9 +66,12 @@ export function createSquad(THREE, scene, world, state, camera) {
     colliders.push({
       minX: OX + x - sx / 2,
       maxX: OX + x + sx / 2,
+      minY: 0,
+      maxY: h,
+      bottom: 0,
+      top: h,
       minZ: OZ + z - sz / 2,
-      maxZ: OZ + z + sz / 2,
-      top: h
+      maxZ: OZ + z + sz / 2
     });
   };
 

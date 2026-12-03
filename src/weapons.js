@@ -347,8 +347,13 @@ export class Weapon {
     this.moveAmt = 0;
     this.footstepT = 0;
     this.swapT = 0;
+    this.swapDuration = 0.36;
+    this.swapOldModel = null;
+    this.equipLockT = 0;
     this.throwT = 0;
     this.lastCam = null;
+    this.airborne = false;
+    this.sliding = false;
 
     this.pumpDuration = 0.34;
 this.pumpT = 0;
@@ -388,6 +393,7 @@ this.shotgunReloading = false;
     this.baseFov = camera.fov;
     this.scopeBtn = null;
     this.aimPointers = new Set();
+    this.mouseAimHeld = false;
     this.onAim = null;
     this.damageIndicators = [];
 
@@ -442,14 +448,21 @@ this.shotgunReloading = false;
 
     // Mira do sniper no PC: botão direito
   window.addEventListener('pointerdown', e => {
-  if (e.button !== 2 || e.target?.closest?.('button')) return;
-
+  if (e.pointerType === 'mouse' || e.button !== 2 || e.target?.closest?.('button')) return;
   e.preventDefault();
   this.beginAim(e.pointerId);
 });
 
+// Mouse buttons are handled independently so holding RMB and pressing LMB works.
+window.addEventListener('mousedown', e => {
+  if (e.button !== 2 || e.target?.closest?.('button')) return;
+  e.preventDefault();
+  this.mouseAimHeld = true;
+  this.beginAim('mouse-right');
+});
+
 window.addEventListener('pointerup', e => {
-  if (e.pointerType === 'mouse' && e.button !== 2) return;
+  if (e.pointerType === 'mouse') return;
   this.endAim(e.pointerId);
 });
 
@@ -457,10 +470,18 @@ window.addEventListener('pointercancel', e => {
   this.endAim(e.pointerId);
 });
 
+window.addEventListener('mouseup', e => {
+  if (e.button !== 2) return;
+  this.mouseAimHeld = false;
+  this.aimPointers.clear();
+  this.setAiming(false);
+});
+
 window.addEventListener('contextmenu', e => e.preventDefault());
 
 window.addEventListener('blur', () => {
   this.aimPointers.clear();
+  this.mouseAimHeld = false;
   this.setAiming(false);
 });
 
@@ -581,6 +602,7 @@ window.addEventListener('pointercancel', e => {
     const crosshair = document.querySelector('#crosshair');
     if (crosshair) crosshair.style.display = on && !!p.scope ? 'none' : '';
     if (this.onAim) this.onAim(on);
+    this.updateCrosshair();
   }
 
   // Backwards-compatible name used by the previous sniper-only UI.
@@ -637,6 +659,29 @@ window.addEventListener('pointercancel', e => {
       this.select((this.index + 1) % PRESETS.length);
     });
     this.label = label;
+
+    const crosshair = document.querySelector('#crosshair');
+    if (crosshair) {
+      crosshair.replaceChildren();
+      crosshair.style.cssText =
+        'position:fixed;left:50%;top:50%;width:0;height:0;transform:translate(-50%,-50%);' +
+        'z-index:9;pointer-events:none;--bf-ch-gap:4px;--bf-ch-length:7px;';
+      const pieces = [
+        'left:-1px;top:calc(-1 * var(--bf-ch-gap) - var(--bf-ch-length));width:2px;height:var(--bf-ch-length);',
+        'left:-1px;top:var(--bf-ch-gap);width:2px;height:var(--bf-ch-length);',
+        'left:calc(-1 * var(--bf-ch-gap) - var(--bf-ch-length));top:-1px;width:var(--bf-ch-length);height:2px;',
+        'left:var(--bf-ch-gap);top:-1px;width:var(--bf-ch-length);height:2px;'
+      ];
+      for (const css of pieces) {
+        const line = document.createElement('span');
+        line.style.cssText = 'position:absolute;background:#fff;border-radius:1px;box-shadow:0 1px 2px #000b;' + css;
+        crosshair.appendChild(line);
+      }
+      const dot = document.createElement('span');
+      dot.style.cssText = 'position:absolute;left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #000b;';
+      crosshair.appendChild(dot);
+    }
+    this.updateCrosshair();
 
     // Hold-to-aim works on touch; desktop aiming is held with right mouse.
     if (!this.scopeBtn) {
@@ -746,6 +791,9 @@ gunMat(color) {
         side: this.THREE.DoubleSide,
         depthTest: true,
         depthWrite: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
         transparent: false
       })
     );
@@ -758,7 +806,8 @@ gunMat(color) {
     const m = new this.THREE.Mesh(this.gunBox, this.gunMat(color));
     m.position.set(x, y, z);
     m.scale.set(sx, sy, sz);
-    m.renderOrder = 999;
+    m.castShadow = true;
+    m.receiveShadow = true;
     (parent || this.weaponGroup || this.model).add(m);
     return m;
   }
@@ -875,8 +924,8 @@ const tube = (
 
   mesh.rotation.x = Math.PI / 2;
   mesh.position.set(x, y, z);
-  mesh.renderOrder = 999;
   mesh.castShadow = true;
+  mesh.receiveShadow = true;
 
   parent.add(mesh);
   return mesh;
@@ -1434,6 +1483,14 @@ part(
 
     // Guarda a munição e recarga da arma anterior.
     const previousIndex = this.index;
+    if (this.preset && this.model.children.length) {
+      if (this.swapOldModel) this.scene.remove(this.swapOldModel);
+      this.swapOldModel = new this.THREE.Group();
+      for (const child of this.model.children) {
+        this.swapOldModel.add(child.clone(true));
+      }
+      this.scene.add(this.swapOldModel);
+    }
    if (this.preset) {
   this.state[this.index] = {
     ammo: this.ammo,
@@ -1454,7 +1511,8 @@ part(
     this.buildModel(this.preset);
     if (this.onSelect) this.onSelect(i, previousIndex);
 
-    this.swapT = 0.25;
+    this.swapT = this.preset && previousIndex !== undefined ? this.swapDuration : 0;
+    this.equipLockT = this.swapT;
     this.cooldown = 0;
 
     // Não limpa os dedos pressionados.
@@ -1507,8 +1565,35 @@ startReload() {
   this.updateLabel();
 }
 
+  currentSpread(p = this.preset) {
+    if (!p) return 0;
+    const movingSpread = (p.moveSpread || 0) * this.moveAmt;
+    const standingStillBonus = this.moveAmt < 0.06 ? 0.88 : 1;
+    const crouchBonus = this.crouching ? 0.62 : 1;
+    const aimBonus = this.aiming ? 0.60 : 1;
+    return (p.spread + movingSpread) * standingStillBonus * crouchBonus * aimBonus;
+  }
+
+  updateCrosshair() {
+    const crosshair = document.querySelector('#crosshair');
+    if (!crosshair || !this.preset) return;
+    const scoped = !!this.preset.scope && this.aiming;
+    crosshair.style.display = scoped ? 'none' : 'block';
+    if (scoped) return;
+
+    const spread = this.currentSpread();
+    const recoil = Math.min(11, this.recoilPitch * 12 + Math.abs(this.recoilYaw) * 9);
+    const gap = 4 + Math.min(18, spread * 230) + recoil + (this.trigger ? 1.5 : 0);
+    const length = Math.max(4, 7 - Math.min(2.2, (gap - 4) * 0.055));
+    crosshair.style.setProperty('--bf-ch-gap', `${gap.toFixed(1)}px`);
+    crosshair.style.setProperty('--bf-ch-length', `${length.toFixed(1)}px`);
+    const color = this.aiming ? '#d8f0ff' : '#ffffff';
+    for (const child of crosshair.children) child.style.background = color;
+    crosshair.style.opacity = this.equipLockT > 0 ? '0.78' : '1';
+  }
+
   fire() {
-    if (this.locked) return false;
+    if (this.locked || this.equipLockT > 0) return false;
     if (this.allowed && !this.allowed.has(this.index)) return false;
   if (this.cooldown > 0) return false;
 
@@ -1535,28 +1620,27 @@ if (this.reloadT > 0) {
 
     this.ammo--;
     this.cooldown = p.fireRate;
-    const aimRecoil = this.aiming ? 0.48 : 1;
-    this.kick = p.recoil * aimRecoil;
+    this.kick = p.recoil;
     this.pull = p.pull;
     this.shotKick = Math.min(0.24, this.shotKick + 0.045 + p.recoil * 0.38);
-    this.shotYaw = (Math.random() - 0.5) * (this.aiming ? 0.035 : 0.10);
-    this.shotRoll = (Math.random() - 0.5) * (this.aiming ? 0.025 : 0.075);
+    this.shotYaw = (Math.random() - 0.5) * 0.10;
+    this.shotRoll = (Math.random() - 0.5) * 0.075;
 
     // A recoil pattern supplies weapon character; random horizontal variation prevents identical shots.
     if (p.pattern && p.pattern.length) {
       const k = Math.min(this.shotIndex, p.pattern.length - 1);
       const step = p.pattern[k];
       const crouchMul = this.crouching ? 0.78 : 1;
-      const kickY = (step[0] + p.recoil * 0.35) * crouchMul * aimRecoil;
-      const kickX = step[1] * aimRecoil + (Math.random() - 0.5) * (this.aiming ? 0.006 : 0.018);
+      const kickY = (step[0] + p.recoil * 0.35) * crouchMul;
+      const kickX = step[1] + (Math.random() - 0.5) * 0.018;
       if (this.onRecoil) this.onRecoil(kickY, kickX);
       this.recoilPitch += kickY;
       this.recoilYaw += kickX;
       this.recoilHold = 0.2;
       this.shotIndex++;
     } else if (this.onRecoil) {
-      const kickY = p.recoil * (this.aiming ? 0.45 : 1);
-      const kickX = (Math.random() - 0.5) * (this.aiming ? 0.012 : 0.04);
+      const kickY = p.recoil;
+      const kickX = (Math.random() - 0.5) * 0.04;
       this.onRecoil(kickY, kickX);
       this.recoilPitch += kickY;
       this.recoilYaw += kickX;
@@ -1586,6 +1670,10 @@ this.camera.updateMatrixWorld(true);
     this.raycaster.setFromCamera(this.center, this.camera);
 
     const baseDir = this.raycaster.ray.direction.clone();
+    const cameraRight = new this.THREE.Vector3()
+      .setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+    const cameraUp = new this.THREE.Vector3()
+      .setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
     const origin = this.camera.position.clone();
 
     this.model.updateMatrixWorld(true);
@@ -1597,17 +1685,16 @@ this.camera.updateMatrixWorld(true);
     let hitTarget = false;
 
     // Precisão: parado é melhor; andando piora; agachado melhora; na mira é cirúrgico
-    const moveSpread = (p.moveSpread || 0) * this.moveAmt;
-    const crouchMul = this.crouching ? 0.62 : 1;
-    const aimMul = this.aiming ? (p.scope ? 0.12 : 0.38) : 1;
-    const spread = (p.spread + moveSpread) * crouchMul * aimMul;
+    const spread = this.currentSpread(p);
 
     for (let i = 0; i < p.pellets; i++) {
       const dir = baseDir.clone();
 
       if (spread) {
-        dir.x += (Math.random() - 0.5) * 2 * spread;
-        dir.y += (Math.random() - 0.5) * 2 * spread;
+        const spreadX = (Math.random() - 0.5) * 2 * spread;
+        const spreadY = (Math.random() - 0.5) * 2 * spread;
+        dir.addScaledVector(cameraRight, spreadX);
+        dir.addScaledVector(cameraUp, spreadY);
         dir.normalize();
       }
 
@@ -1819,19 +1906,21 @@ placeIceWall() {
   const collider = {
     minX: cx - sx / 2,
     maxX: cx + sx / 2,
+    minY: 0,
+    maxY: H,
+    bottom: 0,
+    top: H,
     minZ: cz - sz / 2,
     maxZ: cz + sz / 2
   };
 
-  if (this.enemies) {
-    this.enemies.colliders.push(collider);
-  }
-
-  this.iceWalls.push({
+  const wall = {
     mesh,
     material,
     collider,
     life: 6,
+    hp: 220,
+    maxHp: 220,
 
     buildT: 0,
     buildDuration: 0.42,
@@ -1842,7 +1931,11 @@ placeIceWall() {
     cz,
     sx,
     sz
-  });
+  };
+  collider.iceWall = wall;
+
+  if (this.enemies) this.enemies.colliders.push(collider);
+  this.iceWalls.push(wall);
 }
 
 updateIce(dt) {
@@ -1924,48 +2017,62 @@ updateIce(dt) {
 
   // ---------- Colisões ----------
 
+  rayColliderDistance(o, d, c, range) {
+    const minY = Number.isFinite(c.bottom) ? c.bottom :
+      Number.isFinite(c.minY) ? c.minY : 0;
+    const maxY = Number.isFinite(c.top) ? c.top :
+      Number.isFinite(c.maxY) ? c.maxY : Infinity;
+    const axes = [
+      [o.x, d.x, c.minX, c.maxX],
+      [o.y, d.y, minY, maxY],
+      [o.z, d.z, c.minZ, c.maxZ]
+    ];
+    let near = 0;
+    let far = range;
+
+    for (const [origin, direction, min, max] of axes) {
+      if (Math.abs(direction) < 1e-9) {
+        if (origin < min || origin > max) return null;
+        continue;
+      }
+      let a = (min - origin) / direction;
+      let b = (max - origin) / direction;
+      if (a > b) [a, b] = [b, a];
+      near = Math.max(near, a);
+      far = Math.min(far, b);
+      if (near > far) return null;
+    }
+
+    if (far < 0 || near > range) return null;
+    return Math.max(0, near);
+  }
+
   wallDistance(o, d, range) {
     const cols = this.enemies ? this.enemies.colliders : [];
-    let best = range;
+    let best = { distance: range, collider: null };
 
     for (const c of cols) {
       if (c.glass) continue;
-
-      let t0 = 0;
-      let t1 = range;
-
-      if (Math.abs(d.x) < 1e-9) {
-        if (o.x < c.minX || o.x > c.maxX) continue;
-      } else {
-        let a = (c.minX - o.x) / d.x;
-        let b = (c.maxX - o.x) / d.x;
-
-        if (a > b) [a, b] = [b, a];
-
-        t0 = Math.max(t0, a);
-        t1 = Math.min(t1, b);
-
-        if (t0 > t1) continue;
+      const distance = this.rayColliderDistance(o, d, c, best.distance);
+      if (distance !== null && distance < best.distance) {
+        best = { distance, collider: c };
       }
-
-      if (Math.abs(d.z) < 1e-9) {
-        if (o.z < c.minZ || o.z > c.maxZ) continue;
-      } else {
-        let a = (c.minZ - o.z) / d.z;
-        let b = (c.maxZ - o.z) / d.z;
-
-        if (a > b) [a, b] = [b, a];
-
-        t0 = Math.max(t0, a);
-        t1 = Math.min(t1, b);
-
-        if (t0 > t1) continue;
-      }
-
-      if (t0 < best) best = t0;
     }
-
     return best;
+  }
+
+  damageIceWall(collider, damage, point) {
+    const wall = collider?.iceWall;
+    if (!wall || !Number.isFinite(wall.hp) || wall.hp <= 0) return false;
+    wall.hp = Math.max(0, wall.hp - Math.max(0, damage));
+    this.spawnParticles(point, 0xdff7ff, 5, 2.0, 0.3);
+    if (wall.hp <= 0) {
+      wall.life = 0;
+      const idx = this.enemies?.colliders?.indexOf(collider) ?? -1;
+      if (idx >= 0) this.enemies.colliders.splice(idx, 1);
+      this.spawnParticles(point, 0xc7f1ff, 15, 4.0, 0.52);
+    }
+    return true;
   }
 
   showDamageIndicator(point, amount, killed = false) {
@@ -1998,7 +2105,8 @@ updateIce(dt) {
     this.raycaster.set(origin, dir);
     this.raycaster.far = p.range;
 
-    const wallT = this.wallDistance(origin, dir, p.range);
+    const wallHit = this.wallDistance(origin, dir, p.range);
+    const wallT = wallHit.distance;
 
     const visibleTargets = this.targets.filter(t => t.visible);
     const visibleGlass = this.windows
@@ -2026,7 +2134,9 @@ updateIce(dt) {
 
     if (!hit) {
       if (wallT < p.range) {
-        this.spawnParticles(end, 0xd9d9d9, 4, 1.5, 0.25);
+        if (!this.damageIceWall(wallHit.collider, p.damage, end)) {
+          this.spawnParticles(end, 0xd9d9d9, 4, 1.5, 0.25);
+        }
       }
       return false;
     }
@@ -2062,17 +2172,16 @@ updateIce(dt) {
 
   // ---------- Rastros ----------
 
-  drawBeam(from, to, radius, color = 0xffdd00) {
+  drawBeam(from, to, radius, color = 0xb87955) {
     const THREE = this.THREE;
-    const len = from.distanceTo(to);
-
-    if (len < 0.01) return;
+    const fullLength = from.distanceTo(to);
+    if (fullLength < 0.01) return;
 
     const dir = to.clone().sub(from).normalize();
-
+    const len = Math.min(2.4, fullLength);
+    const tracerStart = to.clone().addScaledVector(dir, -len);
     const group = new THREE.Group();
-
-    group.position.copy(from).add(to).multiplyScalar(0.5);
+    group.position.copy(tracerStart).add(to).multiplyScalar(0.5);
 
     group.quaternion.setFromUnitVectors(
       new THREE.Vector3(0, 1, 0),
@@ -2082,10 +2191,11 @@ updateIce(dt) {
     const core = new THREE.Mesh(
       new THREE.CylinderGeometry(radius * 0.5, radius * 0.5, len, 6),
       new THREE.MeshBasicMaterial({
-        color: BEAM_CORE,
+        color: 0xffe0c7,
         transparent: true,
-        opacity: 1,
-        depthTest: false
+        opacity: 0.78,
+        depthTest: true,
+        depthWrite: false
       })
     );
 
@@ -2094,8 +2204,8 @@ updateIce(dt) {
       new THREE.MeshBasicMaterial({
         color,
         transparent: true,
-        opacity: 0.45,
-        depthTest: false,
+        opacity: 0.20,
+        depthTest: true,
         depthWrite: false
       })
     );
@@ -2109,8 +2219,8 @@ updateIce(dt) {
       group,
       core,
       glow,
-      life: 0.22,
-      max: 0.22
+      life: 0.095,
+      max: 0.095
     });
   }
 
@@ -2217,8 +2327,10 @@ updateModel() {
 
   const aim = this.aimBlend;
 
-  const bobX = Math.sin(this.bobT * 0.5) * 0.009 * this.moveAmt;
-  const bobY = (0.5 - Math.cos(this.bobT)) * 0.010 * this.moveAmt;
+  const bobX = Math.sin(this.bobT * 0.5) * 0.022 * this.moveAmt;
+  const bobY = (0.5 - Math.cos(this.bobT)) * 0.026 * this.moveAmt;
+  const jumpLift = this.airborne ? 0.075 : 0;
+  const slideRoll = this.sliding ? -0.06 : 0;
 
   const dip =
     removeMag * 0.05 -
@@ -2229,14 +2341,20 @@ updateModel() {
 
   const base = new T.Vector3(
     T.MathUtils.lerp(0.28, 0.0, aim) + bobX + this.swayX,
-    T.MathUtils.lerp(-0.27, -0.205, aim) -
-      bobY - dip - swapDip + this.swayY,
+    T.MathUtils.lerp(-0.27, -0.205, aim) +
+      jumpLift - bobY - dip + this.swayY,
     T.MathUtils.lerp(-0.5, -0.68, aim) +
       this.pull + this.shotKick
   );
 
   base.applyMatrix4(this.camera.matrixWorld);
-  this.model.position.copy(base);
+  const swapProgress = this.swapT > 0
+    ? T.MathUtils.clamp(1 - this.swapT / this.swapDuration, 0, 1)
+    : 1;
+  const newRaise = smoothstep(0.42, 1, swapProgress);
+  const newOffset = new T.Vector3(0, -(1 - newRaise) * 0.34, (1 - newRaise) * 0.06)
+    .applyQuaternion(this.camera.quaternion);
+  this.model.position.copy(base).add(newOffset);
 
   const throwSwing = this.throwT > 0
     ? Math.sin((this.throwT / 0.22) * Math.PI) * 0.6
@@ -2246,7 +2364,7 @@ updateModel() {
     new T.Euler(
       this.swayY * 1.1,
       this.swayX * 1.15,
-      -this.walkLean + this.swayX * 0.35
+      -this.walkLean + this.swayX * 0.35 + slideRoll
     )
   );
 
@@ -2259,11 +2377,23 @@ updateModel() {
   );
 
   this.model.quaternion.copy(this.camera.quaternion).multiply(turnQ);
+  const allowed = this.allowed === null || (this.allowed.size > 0 && this.allowed.has(this.index));
+  const hideSniper = this.preset?.scope && this.aiming;
+  this.model.visible = allowed && !hideSniper && (this.swapT <= 0 || swapProgress > 0.42);
+
+  if (this.swapOldModel && this.swapT > 0) {
+    const oldLower = smoothstep(0, 0.58, swapProgress);
+    const oldOffset = new T.Vector3(0, -oldLower * 0.31, oldLower * 0.045)
+      .applyQuaternion(this.camera.quaternion);
+    this.swapOldModel.position.copy(base).add(oldOffset);
+    this.swapOldModel.quaternion.copy(this.camera.quaternion).multiply(turnQ);
+    this.swapOldModel.visible = allowed && !hideSniper && swapProgress < 0.62;
+  }
 
   this.weaponGroup.position.set(
     0,
     0.015 * aim - removeMag * 0.055 + insertMag * 0.025,
-    -removeMag * 0.025 + insertMag * 0.015
+    (p.name === 'ESPINGARDA' ? 0.12 : 0) - removeMag * 0.025 + insertMag * 0.015
   );
 
   this.weaponGroup.quaternion.copy(kickQ);
@@ -2288,7 +2418,8 @@ updateModel() {
   const pumpOffset = pumpAmount * 0.20;
 
   if (this.shotgunPump) {
-    this.shotgunPump.position.z = pumpOffset;
+    // Move the fore-end slightly toward the receiver so the support hand closes around it.
+    this.shotgunPump.position.z = 0.12 + pumpOffset;
   }
 
   this.handGroup.position.set(
@@ -2324,6 +2455,12 @@ updateModel() {
 
   update(dt) {
     this.cooldown = Math.max(0, this.cooldown - dt);
+    this.equipLockT = Math.max(0, this.equipLockT - dt);
+    this.swapT = Math.max(0, this.swapT - dt);
+    if (this.swapT <= 0 && this.swapOldModel) {
+      this.scene.remove(this.swapOldModel);
+      this.swapOldModel = null;
+    }
 
     if (this.lastCam) {
       const speed = this.camera.position.distanceTo(this.lastCam) /
@@ -2362,7 +2499,6 @@ updateModel() {
 
     this.lastCam = this.camera.position.clone();
 
-    this.swapT = Math.max(0, this.swapT - dt);
     this.throwT = Math.max(0, this.throwT - dt);
 
     // Shotgun 
@@ -2475,6 +2611,7 @@ this.recoilYaw -= backY;
     }
 
     this.updateModel();
+    this.updateCrosshair();
     this.updateLabel();
 
     // Efeitos dos rastros.
@@ -2486,7 +2623,7 @@ this.recoilYaw -= backY;
       const k = Math.max(0, e.life / e.max);
 
       e.core.material.opacity = k;
-      e.glow.material.opacity = 0.45 * k;
+      e.glow.material.opacity = 0.20 * k;
 
       if (e.life <= 0) {
         this.scene.remove(e.group);

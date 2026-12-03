@@ -147,6 +147,10 @@ export function placeCoverWall(ctx, target, who, dirX, dirZ, avoid = []) {
     const collider = {
       minX: cx - sx / 2,
       maxX: cx + sx / 2,
+      minY: 0,
+      maxY: REVIVE.wallHeight,
+      bottom: 0,
+      top: REVIVE.wallHeight,
       minZ: cz - sz / 2,
       maxZ: cz + sz / 2
     };
@@ -169,7 +173,8 @@ export function placeCoverWall(ctx, target, who, dirX, dirZ, avoid = []) {
     ctx.scene.add(mesh);
     ctx.colliders.push(collider);
 
-    const wall = { mesh, material, collider, life: REVIVE.wallLife };
+    const wall = { mesh, material, collider, life: REVIVE.wallLife, hp: 140, maxHp: 140 };
+    collider.iceWall = wall;
     ctx.walls.push(wall);
     return wall;
   }

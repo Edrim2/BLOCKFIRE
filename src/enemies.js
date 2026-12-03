@@ -32,6 +32,8 @@ export class Enemies {
     this.downMode = false; // squad: caem em vez de morrer e esperam socorro
     this.objectiveFor = null; // modo CS: objetivo quando não estão em combate
     this.arena = null; // { cx, cz, half } quando o modo tem mapa próprio (squad/CS)
+    this.groupAlerts = new Map();
+    this.alertSequence = 0;
 
     this.box = new THREE.BoxGeometry(1, 1, 1);
     this.mats = new Map();
@@ -121,6 +123,9 @@ export class Enemies {
       patrolT: 0,
       strafe: Math.random() < 0.5 ? 1 : -1,
       role: ['agressivo', 'cauteloso', 'flanqueador'][Math.floor(Math.random() * 3)],
+      groupId: `${Math.round(x / 40)}:${Math.round(z / 40)}`, 
+      flankDir: Math.random() < 0.5 ? -1 : 1,
+      alertStamp: -1,
       muzzle: null,
       hitboxes: []
     };
@@ -196,6 +201,7 @@ export class Enemies {
 
     this.tracers.length = 0;
     this.allies.length = 0;
+    this.groupAlerts.clear();
   }
 
   // Recebe a lista de pontos de nascimento vinda do mapa
@@ -332,9 +338,15 @@ export class Enemies {
     mesh.scale.set(sx, H, sz);
     this.scene.add(mesh);
 
-    const collider = { minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2 };
+    const collider = {
+      minX: cx - sx / 2, maxX: cx + sx / 2,
+      minY: 0, maxY: H, bottom: 0, top: H,
+      minZ: cz - sz / 2, maxZ: cz + sz / 2
+    };
+    const wall = { mesh, material, collider, life: 6, hp: 160, maxHp: 160 };
+    collider.iceWall = wall;
     this.colliders.push(collider);
-    this.iceWalls.push({ mesh, material, collider, life: 6 });
+    this.iceWalls.push(wall);
 
     e.iceCd = 10;
     return true;
@@ -507,7 +519,27 @@ export class Enemies {
       x + r > c.minX && x - r < c.maxX &&
       z + r > c.minZ && z - r < c.maxZ && (c.top ?? 99) > 0.6
     );
-    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.22));
+    const requestedDistance = Math.hypot(dx, dz);
+    if (requestedDistance > 0.002 && blocked(e.x + dx, e.z + dz)) {
+      const goal = e.navGoal || { x: e.x + dx, z: e.z + dz };
+      const baseAngle = Math.atan2(goal.z - e.z, goal.x - e.x);
+      const offsets = [0.42, -0.42, 0.78, -0.78, 1.15, -1.15, 1.57, -1.57, 2.05, -2.05];
+      let best = null;
+      for (const offset of offsets) {
+        const angle = baseAngle + offset;
+        const probe = Math.max(0.72, requestedDistance * 3.2);
+        const px = e.x + Math.cos(angle) * probe;
+        const pz = e.z + Math.sin(angle) * probe;
+        if (blocked(px, pz)) continue;
+        const score = Math.hypot(goal.x - px, goal.z - pz) + Math.abs(offset) * 0.28;
+        if (!best || score < best.score) best = { angle, score };
+      }
+      if (best) {
+        dx = Math.cos(best.angle) * requestedDistance;
+        dz = Math.sin(best.angle) * requestedDistance;
+      }
+    }
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.18));
     const sx = dx / steps;
     const sz = dz / steps;
     for (let i = 0; i < steps; i++) {
@@ -560,25 +592,27 @@ damagePlayer(amount) {
   // Rastro com núcleo e halo, que some aos poucos
   tracer(from, to) {
     const THREE = this.THREE;
-    const len = from.distanceTo(to);
+    const fullLength = from.distanceTo(to);
+    if (fullLength < 0.01) return;
     const dir = to.clone().sub(from).normalize();
+    const len = Math.min(2.35, fullLength);
+    const start = to.clone().addScaledVector(dir, -len);
     const group = new THREE.Group();
-    group.position.copy(from).add(to).multiplyScalar(0.5);
+    group.position.copy(start).add(to).multiplyScalar(0.5);
     group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
 
     const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.025, 0.025, len, 4),
-      new THREE.MeshBasicMaterial({ color: 0xffd2c8, transparent: true, opacity: 1, depthTest: false })
+      new THREE.CylinderGeometry(0.014, 0.014, len, 5),
+      new THREE.MeshBasicMaterial({ color: 0xffd7c9, transparent: true, opacity: 0.62, depthTest: true, depthWrite: false })
     );
     const glow = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.07, 0.07, len, 6),
-      new THREE.MeshBasicMaterial({ color: 0xff5544, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false })
+      new THREE.CylinderGeometry(0.042, 0.042, len, 6),
+      new THREE.MeshBasicMaterial({ color: 0xa85a50, transparent: true, opacity: 0.16, depthTest: true, depthWrite: false })
     );
 
     group.add(glow, core);
-    group.renderOrder = 997;
     this.scene.add(group);
-    this.tracers.push({ group, core, glow, life: 0.16, max: 0.16 });
+    this.tracers.push({ group, core, glow, life: 0.11, max: 0.11 });
   }
 
   // Enemy fire uses a controlled burst, with aim error affected by distance and movement.
@@ -621,12 +655,27 @@ damagePlayer(amount) {
       e.state = 'combat';
       e.lastSeen = { x: target.x, y: target.y, z: target.z, ally: target.ally || null };
       e.lostT = 0;
-    } else if (e.state === 'combat') {
+      if (e.groupId != null) {
+        this.groupAlerts.set(e.groupId, {
+          x: target.x, y: target.y, z: target.z, ally: target.ally || null,
+          ttl: 3.8, stamp: ++this.alertSequence
+        });
+      }
+    } else {
+      const alert = this.groupAlerts.get(e.groupId);
+      if (alert && alert.ttl > 0 && e.alertStamp !== alert.stamp) {
+        e.state = 'combat';
+        e.lastSeen = { x: alert.x, y: alert.y, z: alert.z, ally: alert.ally || null };
+        e.lostT = 0;
+        e.alertStamp = alert.stamp;
+      }
+      if (e.state === 'combat') {
       e.lostT += dt;
       if (e.lostT > 3.2) {
         e.state = 'idle';
         e.lastSeen = null;
         e.burstLeft = 0;
+      }
       }
     }
 
@@ -646,7 +695,9 @@ damagePlayer(amount) {
     }
 
     const hpFrac = e.hp / Math.max(1, MAX_HP * this.tuning.hp);
-    const fleeing = hpFrac < 0.26 && e.state === 'combat' && e.role !== 'flanqueador';
+    const retreatAt = e.role === 'cauteloso' ? 0.38 :
+      e.role === 'flanqueador' ? 0.20 : 0.12;
+    const fleeing = hpFrac < retreatAt && e.state === 'combat';
     let desiredX = 0;
     let desiredZ = 0;
     let desiredSpeed = 0;
@@ -657,7 +708,7 @@ damagePlayer(amount) {
       const tx = e.lastSeen.x - e.x;
       const tz = e.lastSeen.z - e.z;
       const d = Math.hypot(tx, tz) || 1;
-      const pref = e.role === 'cauteloso' ? 16 : e.role === 'flanqueador' ? 10 : 8;
+      const pref = e.role === 'cauteloso' ? 17 : e.role === 'flanqueador' ? 11 : 7.5;
       if (fleeing) {
         desiredX = -tx / d;
         desiredZ = -tz / d;
@@ -671,16 +722,17 @@ damagePlayer(amount) {
         desiredZ = -tz / d;
         desiredSpeed = 2.1;
       } else {
-        if (Math.random() < dt * 0.7) e.strafe *= -1;
-        const flank = e.role === 'flanqueador' ? 1.45 : 1;
-        desiredX = (-tz / d) * e.strafe * flank;
-        desiredZ = (tx / d) * e.strafe * flank;
-        desiredSpeed = e.role === 'flanqueador' ? 2.6 : 1.85;
+        if (Math.random() < dt * (e.role === 'flanqueador' ? 0.28 : 0.7)) e.strafe *= -1;
+        const flank = e.role === 'flanqueador' ? 1.7 : e.role === 'cauteloso' ? 0.72 : 1;
+        const strafeDir = e.role === 'flanqueador' ? e.flankDir : e.strafe;
+        desiredX = (-tz / d) * strafeDir * flank;
+        desiredZ = (tx / d) * strafeDir * flank;
+        desiredSpeed = e.role === 'flanqueador' ? 2.9 : e.role === 'cauteloso' ? 1.35 : 2.05;
       }
       if (e.role === 'flanqueador') {
         // Gradually orbit instead of repeatedly walking straight into cover.
-        desiredX += (tx / d) * 0.18;
-        desiredZ += (tz / d) * 0.18;
+        desiredX += (tx / d) * 0.10;
+        desiredZ += (tz / d) * 0.10;
       }
     } else {
       let goal = null;
@@ -708,6 +760,7 @@ damagePlayer(amount) {
       }
     }
 
+    e.navGoal = { x: faceX, z: faceZ };
     desiredX += sepX * 0.58;
     desiredZ += sepZ * 0.58;
     const desiredLength = Math.hypot(desiredX, desiredZ);
@@ -755,13 +808,21 @@ damagePlayer(amount) {
     e.cooldown = Math.max(0, (e.cooldown || 0) - dt);
     e.burstPause = Math.max(0, (e.burstPause || 0) - dt);
     if (sees && e.cooldown <= 0 && e.burstPause <= 0) {
-      if (!e.burstLeft) e.burstLeft = 2 + Math.floor(Math.random() * 3);
+      if (!e.burstLeft) {
+        e.burstLeft = e.role === 'agressivo'
+          ? 3 + Math.floor(Math.random() * 3)
+          : e.role === 'cauteloso' ? 2 : 3 + Math.floor(Math.random() * 2);
+      }
       this.shoot(e, target, targetDist, target);
       e.burstLeft--;
       if (e.burstLeft > 0) {
-        e.cooldown = (0.22 + Math.random() * 0.12) * this.tuning.cd;
+        const interval = e.role === 'agressivo' ? 0.16 :
+          e.role === 'cauteloso' ? 0.32 : 0.22;
+        e.cooldown = (interval + Math.random() * 0.10) * this.tuning.cd;
       } else {
-        e.burstPause = (0.72 + Math.random() * 0.75) * this.tuning.cd;
+        const pause = e.role === 'agressivo' ? 0.48 :
+          e.role === 'cauteloso' ? 1.05 : 0.72;
+        e.burstPause = (pause + Math.random() * 0.45) * this.tuning.cd;
         e.cooldown = e.burstPause;
       }
     }
@@ -769,6 +830,10 @@ damagePlayer(amount) {
 
   update(dt, pos) {
     this.playerPos = { x: pos.x, y: pos.y, z: pos.z };
+    for (const [groupId, alert] of this.groupAlerts) {
+      alert.ttl -= dt;
+      if (alert.ttl <= 0) this.groupAlerts.delete(groupId);
+    }
 
     for (const e of this.list) {
       if (e.dead) continue;

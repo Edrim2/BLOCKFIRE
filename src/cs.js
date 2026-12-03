@@ -418,8 +418,8 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       if (collide) {
         const c = {
           minX: OX + x - sx / 2, maxX: OX + x + sx / 2,
-          minZ: OZ + z - sz / 2, maxZ: OZ + z + sz / 2,
-          top: h
+          minY: 0, maxY: h, bottom: 0, top: h,
+          minZ: OZ + z - sz / 2, maxZ: OZ + z + sz / 2
         };
         colliders.push(c);
         mapColliders.push(c);

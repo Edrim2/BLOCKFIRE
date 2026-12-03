@@ -534,23 +534,28 @@ export class Enemies {
     e.z = Math.max(minZ, Math.min(maxZ, e.z));
   }
 
-  damagePlayer(amount) {
-    if (this.state.hp <= 0) return;
+damagePlayer(amount) {
+  if (this.state.hp <= 0 || !Number.isFinite(amount) || amount <= 0) return;
 
-    // O modo CS calcula colete/capacete e devolve true quando já aplicou o dano
-    const handled = this.onDamagePlayer ? this.onDamagePlayer(amount) : false;
-    if (!handled) this.state.hp = Math.max(0, this.state.hp - amount);
+  const handled = this.onDamagePlayer
+    ? this.onDamagePlayer(amount)
+    : false;
 
-    // Cobertura de gelo: inimigo deixou um bloco de gelo onde levou dano
-    if (this.iceWalls && Math.random() < 0.3) {
-      this.placeIceBlock(this.x, this.z);
-    }
-
-    this.flashEl.style.opacity = '1';
-    setTimeout(() => { this.flashEl.style.opacity = '0'; }, 120);
-
-    if (this.state.hp <= 0 && this.onPlayerDeath) this.onPlayerDeath();
+  if (!handled) {
+    this.state.hp = Math.max(0, this.state.hp - amount);
   }
+
+  this.flashEl.style.opacity = '1';
+
+  setTimeout(() => {
+    this.flashEl.style.opacity = '0';
+  }, 120);
+
+  if (this.state.hp <= 0) {
+    this.state.hp = 0;
+    this.onPlayerDeath?.();
+  }
+}
 
   // Rastro com núcleo e halo, que some aos poucos
   tracer(from, to) {

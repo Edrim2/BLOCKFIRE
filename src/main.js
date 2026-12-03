@@ -238,6 +238,14 @@ const settingsMenu = createSettings({
 });
 
 // Menu principal: JOGAR começa a partida
+window.addEventListener('keydown', e => {
+  if (e.code !== 'Escape') return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (settingsMenu.isOpen()) settingsMenu.hide();
+  else settingsMenu.show();
+}, true);
+
 const mainMenu = createMenu({
   onPlay: (mode, diff) => startGame(mode, diff),
   onSettings: () => settingsMenu.show()
@@ -351,14 +359,24 @@ window.addEventListener('keydown', e => {
   }
 });
 
-// PC: segurar o botão esquerdo atira. Nas armas automáticas o disparo
-// continua sozinho enquanto o botão estiver pressionado (weapons.update).
+// PC: mousedown/mouseup rastreiam cada botão separadamente. Isso evita que
+// segurar a mira (RMB) impeça o evento do disparo (LMB) de ser reconhecido.
 window.addEventListener('pointerdown', e => {
-  if (e.button !== 0 || !started || paused || controls.isTouch) return;
+  if (e.pointerType === 'mouse' || e.button !== 0 || !started || paused || controls.isTouch) return;
   if (e.target?.closest?.('button, #weapon')) return;
-
   weapon.beginTrigger(e.pointerId);
   shoot();
+});
+
+window.addEventListener('mousedown', e => {
+  if (e.button !== 0 || !started || paused || controls.isTouch) return;
+  if (e.target?.closest?.('button, #weapon')) return;
+  weapon.beginTrigger('mouse-left');
+  shoot();
+});
+
+window.addEventListener('mouseup', e => {
+  if (e.button === 0) weapon.endTrigger('mouse-left');
 });
 
 window.addEventListener('blur', () => weapon.clearTriggers());
@@ -453,6 +471,8 @@ function loop(now) {
     if (!down) {
       player.update(dt, world.colliders);
       weapon.crouching = player.crouching > 0.5;
+      weapon.airborne = !player.onGround;
+      weapon.sliding = player.isSliding;
       weapon.update(dt);
     }
     if (mode === 'cs') {

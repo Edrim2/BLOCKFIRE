@@ -259,6 +259,7 @@ export function createSettings({
 
   return {
     show,
-    hide
+    hide,
+    isOpen: () => overlay.style.display !== 'none'
   };
 }

@@ -60,6 +60,10 @@ export function createWorld(THREE, scene) {
       collider = {
         minX: x - sx / 2,
         maxX: x + sx / 2,
+        minY: y - sy / 2,
+        maxY: y + sy / 2,
+        bottom: y - sy / 2,
+        top: y + sy / 2,
         minZ: z - sz / 2,
         maxZ: z + sz / 2
       };
@@ -134,6 +138,10 @@ export function createWorld(THREE, scene) {
       it.collider = {
         minX: x - sx / 2,
         maxX: x + sx / 2,
+        minY: y - sy / 2,
+        maxY: y + sy / 2,
+        bottom: y - sy / 2,
+        top: y + sy / 2,
         minZ: z - sz / 2,
         maxZ: z + sz / 2
       };
@@ -289,11 +297,11 @@ export function createWorld(THREE, scene) {
       if (horizontal) {
         mesh.position.set(c, gy, fixed);
         mesh.scale.set(len, gh, 0.08);
-        collider = { minX: c - len / 2, maxX: c + len / 2, minZ: fixed - 0.04, maxZ: fixed + 0.04, glass: true };
+        collider = { minX: c - len / 2, maxX: c + len / 2, minY: sillY, maxY: lintelY, bottom: sillY, top: lintelY, minZ: fixed - 0.04, maxZ: fixed + 0.04, glass: true };
       } else {
         mesh.position.set(fixed, gy, c);
         mesh.scale.set(0.08, gh, len);
-        collider = { minX: fixed - 0.04, maxX: fixed + 0.04, minZ: c - len / 2, maxZ: c + len / 2, glass: true };
+        collider = { minX: fixed - 0.04, maxX: fixed + 0.04, minY: sillY, maxY: lintelY, bottom: sillY, top: lintelY, minZ: c - len / 2, maxZ: c + len / 2, glass: true };
       }
 
       scene.add(mesh);
@@ -590,7 +598,7 @@ export function createWorld(THREE, scene) {
     occupy(x - 1, x + 1, z - 1, z + 1);
     trunks.push({ x, y: 1, z, sx: 0.4, sy: 2, sz: 0.4, color: 0x5d4632 });
     canopies.push({ x, y: 3.6, z, sx: 1.3, sy: 3.2, sz: 1.3, color: 0x2f6b3a });
-    colliders.push({ minX: x - 0.2, maxX: x + 0.2, minZ: z - 0.2, maxZ: z + 0.2 });
+    colliders.push({ minX: x - 0.2, maxX: x + 0.2, minY: 0, maxY: 2, bottom: 0, top: 2, minZ: z - 0.2, maxZ: z + 0.2 });
   }
 
   // ---------- Peças em lote ----------

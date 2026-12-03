@@ -16,6 +16,12 @@ export class Controls {
     this.pitch = 0;
     this.sensitivity = 1;
 
+    this.recoilTargetPitch = 0;
+this.recoilTargetYaw = 0;
+
+this.recoilCurrentPitch = 0;
+this.recoilCurrentYaw = 0;
+
     this.lookPointer = null;
 
     this.moveX = 0;
@@ -192,40 +198,50 @@ export class Controls {
   }
 
   // Recuo da arma: sobe a mira e volta devagar (padrão previsível do CS)
-  recoil(pitchKick, yawKick = 0) {
-    this.pitch += pitchKick;
-    this.yaw += yawKick;
+recoil(pitchKick, yawKick = 0) {
+  this.recoilTargetPitch = Math.min(
+    0.65,
+    this.recoilTargetPitch + pitchKick
+  );
 
-    this.pitch = Math.max(
-      -Math.PI / 2 + 0.01,
-      Math.min(Math.PI / 2 - 0.01, this.pitch)
-    );
+  this.recoilTargetYaw = Math.max(
+    -0.25,
+    Math.min(0.25, this.recoilTargetYaw + yawKick)
+  );
+}
 
-    this.apply();
+recover(pitchBack, yawBack = 0) {
+  this.recoilTargetPitch = Math.max(
+    0,
+    this.recoilTargetPitch + pitchBack
+  );
+
+  this.recoilTargetYaw += yawBack;
+}
+
+apply() {
+  this.camera.rotation.order = 'YXZ';
+
+  this.camera.rotation.y = this.yaw + this.recoilCurrentYaw;
+  this.camera.rotation.x = this.pitch + this.recoilCurrentPitch;
+}
+
+update(dt = 1 / 60) {
+  const recoilSmooth = 1 - Math.exp(-dt * 24);
+
+  this.recoilCurrentPitch +=
+    (this.recoilTargetPitch - this.recoilCurrentPitch) * recoilSmooth;
+
+  this.recoilCurrentYaw +=
+    (this.recoilTargetYaw - this.recoilCurrentYaw) * recoilSmooth;
+
+  this.apply();
+
+  if (!this.active) {
+    this.player.inputX = 0;
+    this.player.inputZ = 0;
+    return;
   }
-
-  apply() {
-    this.camera.rotation.order = 'YXZ';
-    this.camera.rotation.y = this.yaw;
-    this.camera.rotation.x = this.pitch;
-  }
-
-  // Volta a mira ao ponto anterior ao recuo (chamado quando o jogador para de atirar)
-  recover(pitchBack, yawBack) {
-    this.pitch = Math.max(
-      -Math.PI / 2 + 0.01,
-      Math.min(Math.PI / 2 - 0.01, this.pitch + pitchBack)
-    );
-    this.yaw += yawBack;
-    this.apply();
-  }
-
-  update() {
-    if (!this.active) {
-      this.player.inputX = 0;
-      this.player.inputZ = 0;
-      return;
-    }
 
     let x = 0;
     let z = 0;
