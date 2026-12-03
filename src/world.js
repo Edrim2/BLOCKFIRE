@@ -85,6 +85,8 @@ export function createWorld(THREE, scene) {
     const mesh = new THREE.Mesh(BOX, mat(color));
     mesh.position.set(x, y, z);
     mesh.scale.set(sx, sy, sz);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
   };
@@ -93,6 +95,8 @@ export function createWorld(THREE, scene) {
     const mesh = new THREE.Mesh(CONE, mat(color));
     mesh.position.set(x, y, z);
     mesh.scale.set(radius, height, radius);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     scene.add(mesh);
   };
 
@@ -116,6 +120,8 @@ export function createWorld(THREE, scene) {
 
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
   };
@@ -206,7 +212,7 @@ export function createWorld(THREE, scene) {
   };
 
   // ---------- Céu ----------
-  const skyGeo = new THREE.SphereGeometry(190, 16, 10);
+  const skyGeo = new THREE.SphereGeometry(190, 48, 32);
   const skyPos = skyGeo.attributes.position;
   const skyColors = [];
   const skyTop = new THREE.Color(0x4f8fd6);
@@ -221,12 +227,14 @@ export function createWorld(THREE, scene) {
     skyGeo,
     new THREE.MeshBasicMaterial({
       vertexColors: true,
-      side: THREE.BackSide,
+      side: THREE.DoubleSide,
       depthWrite: false,
-      fog: false
+      fog: false,
+      toneMapped: false
     })
   );
   sky.renderOrder = -1;
+  sky.frustumCulled = false;
   scene.add(sky);
 
   // ---------- Chão, ruas e faixas ----------
@@ -397,6 +405,16 @@ export function createWorld(THREE, scene) {
   };
   car(-4.2, 40, 0xb03a2e);
   car(4.4, -44, 0x3a6fb0);
+  // Postes e placas de rua para quebrar as grandes áreas vazias entre quarteirões.
+  for (const [x, z] of [[-62, -62], [62, -62], [-62, 62], [62, 62], [0, -62], [0, 62]]) {
+    block(x, 3.0, z, 0.18, 6.0, 0.18, 0x30363a, true);
+    block(x, 6.1, z, 0.85, 0.18, 0.85, 0xd8d4b8);
+    block(x, 5.75, z, 0.55, 0.12, 0.55, 0xeee2b7);
+  }
+  // Barreiras urbanas e pequenos canteiros junto às esquinas.
+  for (const [x, z, sx, sz] of [[-54, -12, 5, 1], [54, 12, 5, 1], [-12, 54, 1, 5], [12, -54, 1, 5]]) {
+    block(x, 0.65, z, sx, 1.3, sz, 0x70777b, true);
+  }
 
   for (const z of [-42, -28, 24, 42]) {
     for (const x of [-8, 8]) {
@@ -412,6 +430,17 @@ export function createWorld(THREE, scene) {
   block(9.5, 0.4, 27, 2.0, 0.8, 0.5, 0x7a5a3a, true);
 
   block(33, 0.6, 9, 20, 1.2, 0.4, 0x6b6f75, true);
+  // Faixas e coberturas do estande de tiro: três corredores com separadores baixos.
+  block(24, 0.04, 25, 0.16, 0.08, 22, 0xd9d5c6);
+  block(30, 0.04, 25, 0.16, 0.08, 22, 0xd9d5c6);
+  block(36, 0.04, 25, 0.16, 0.08, 22, 0xd9d5c6);
+  for (const x of [21, 27, 33, 39]) {
+    block(x, 0.55, 23, 0.22, 1.1, 18, 0x777e82, true);
+    block(x, 1.18, 23, 0.32, 0.12, 18, 0xc7b98c);
+  }
+  // Bancadas laterais para dar profundidade visual à área de treino.
+  block(18.7, 0.55, 30, 1.0, 1.1, 5.5, 0x6b5744, true);
+  block(41.3, 0.55, 30, 1.0, 1.1, 5.5, 0x6b5744, true);
   for (const z of [16, 22, 28, 34]) {
     for (const x of [24, 30, 36]) {
       targets.push(targetMesh(x, 1, z, 1.2, 2, 1.2, 0xe34d4d));

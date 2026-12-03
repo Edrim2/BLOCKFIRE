@@ -4,6 +4,7 @@ import { Player } from './player.js';
 import { Controls } from './controls.js';
 import { Weapon, setVolume } from './weapons.js';
 import { Enemies } from './enemies.js';
+import { Zombies } from './zombies.js';
 import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
 import { createSquad, DIFFICULTY } from './squad.js';
@@ -27,7 +28,7 @@ const game = document.querySelector('#game');
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bc4d5);
-scene.fog = new THREE.Fog(0x9bc4d5, 45, 140);
+scene.fog = new THREE.Fog(0x9bc4d5, 65, 190);
 
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 200);
 
@@ -37,13 +38,28 @@ const renderer = new THREE.WebGLRenderer({
 });
 
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = false;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 game.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x657080, 2.0));
+scene.add(new THREE.HemisphereLight(0xffffff, 0x59616a, 1.05));
 
-const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-sun.position.set(-20, 35, 15);
+const sun = new THREE.DirectionalLight(0xfff3df, 2.0);
+sun.position.set(-30, 55, 30);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -90;
+sun.shadow.camera.right = 90;
+sun.shadow.camera.top = 90;
+sun.shadow.camera.bottom = -90;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 220;
+sun.shadow.bias = -0.00018;
+sun.shadow.normalBias = 0.025;
+sun.target.position.set(0, 0, 0);
+scene.add(sun.target);
 scene.add(sun);
 
 const state = { hp: 100, kills: 0 };
@@ -66,11 +82,12 @@ function applySettings(s) {
 
   camera.far = view;
   camera.updateProjectionMatrix();
-  scene.fog.near = view * 0.2;
-  scene.fog.far = view * 0.7;
+  scene.fog.near = view * 0.30;
+  scene.fog.far = view * 0.88;
 
-  // O céu acompanha a distância de visão para não ficar cortado
-  world.sky.scale.setScalar((view * 0.95) / 190);
+  // O céu acompanha a distância de visão e fica centrado na câmera.
+  // Isso evita que o jogador veja o fim da esfera, especialmente no mapa Squad (600, 600).
+  world.sky.scale.setScalar((view * 0.88) / 190);
 
   renderer.setPixelRatio(Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
 }
@@ -79,7 +96,9 @@ const world = createWorld(THREE, scene);
 const player = new Player(THREE, camera);
 const controls = new Controls(renderer.domElement, camera, player);
 const enemies = new Enemies(THREE, scene, state, world.colliders);
+const zombies = new Zombies(THREE, scene, state, world.colliders);
 const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, enemies);
+weapon.zombies = zombies;
 
 weapon.onAim = aiming => {
   player.setAiming(aiming);
@@ -105,6 +124,7 @@ weapon.onRecoil = (pitch, yaw) => {
 
 weapon.onFireDamage = (x, z, radius, damage) => {
   enemies.damageArea(x, z, radius, damage);
+  zombies.damageArea(x, z, radius, damage);
 };
 
 const squad = createSquad(THREE, scene, world, state, camera);
@@ -190,6 +210,7 @@ weapon.onExplode = (x, z, radius, damage) => {
   const pieces = world.explode(x, z, radius, damage);
   spawnDebris(pieces, x, z);
   enemies.damageArea(x, z, radius, damage);
+  zombies.damageArea(x, z, radius, damage);
 };
 
 applySettings(settings);
@@ -199,6 +220,7 @@ applySettings(settings);
 
 let started = false;
 let paused = false;
+let ignorePointerUnlockUntil = 0;
 let last = performance.now();
 
 const startButton = document.querySelector('#start');
@@ -233,18 +255,31 @@ const settingsMenu = createSettings({
   },
   onClose: () => {
     paused = false;
-    if (started && !controls.isTouch) renderer.domElement.requestPointerLock?.();
+    if (started && !controls.isTouch) {
+      ignorePointerUnlockUntil = performance.now() + 900;
+      try { controls.activate(); } catch (err) { console.warn('Pointer lock indisponível:', err); }
+    }
   }
 });
 
 // Menu principal: JOGAR começa a partida
-window.addEventListener('keydown', e => {
+document.addEventListener('keydown', e => {
   if (e.code !== 'Escape') return;
   e.preventDefault();
   e.stopImmediatePropagation();
   if (settingsMenu.isOpen()) settingsMenu.hide();
   else settingsMenu.show();
 }, true);
+
+// Browsers can consume the first Escape while leaving pointer lock. Convert that
+// unlock into the same settings action so a second key press is not required.
+document.addEventListener('pointerlockchange', () => {
+  if (started && performance.now() > ignorePointerUnlockUntil &&
+      !controls.isTouch && !settingsMenu.isOpen() &&
+      document.pointerLockElement !== renderer.domElement) {
+    settingsMenu.show();
+  }
+});
 
 const mainMenu = createMenu({
   onPlay: (mode, diff) => startGame(mode, diff),
@@ -271,6 +306,14 @@ function startGame(chosen, diff) {
       : { hp: 1, aim: 1, cd: 1 };
   }
   if (mode === 'squad') squad.enter(enemies, player, diff);
+  if (mode === 'zombies') {
+    enemies.reset();
+    zombies.spawnAll(world.spawns);
+    state.hp = 100;
+    state.kills = 0;
+  } else {
+    zombies.clear();
+  }
   if (mode === 'cs') {
     player.setCrouch(false);
     csMode.enter(enemies, player, weapon);
@@ -321,6 +364,7 @@ enemies.onPlayerDeath = () => {
   message.style.cursor = 'pointer';
   message.onclick = () => location.reload();
 };
+zombies.onPlayerDeath = () => enemies.onPlayerDeath?.();
 
 document.querySelector('#reload')?.addEventListener('pointerdown', e => {
   e.preventDefault();
@@ -434,6 +478,9 @@ function updateHud() {
     const sc = squad.getScore();
     scoreDisplay.textContent = sc.ours;
     redScore.textContent = sc.theirs;
+  } else if (mode === 'zombies') {
+    scoreDisplay.textContent = state.kills;
+    redScore.textContent = zombies.list.filter(z => z.alive).length;
   } else {
     scoreDisplay.textContent = mode === 'treino' ? weapon.hits : state.kills;
     redScore.textContent = mode === 'treino' ? '—' : enemies.list.filter(e => e.alive).length;
@@ -470,6 +517,8 @@ function loop(now) {
     controls.update(dt);
     if (!down) {
       player.update(dt, world.colliders);
+      const horizontalSpeed = Math.hypot(player.velocity.x, player.velocity.z);
+      weapon.speedFov = Math.max(0, Math.min(10, (horizontalSpeed - 7.5) * 0.72));
       weapon.crouching = player.crouching > 0.5;
       weapon.airborne = !player.onGround;
       weapon.sliding = player.isSliding;
@@ -480,6 +529,8 @@ function loop(now) {
       if (csMode.getPhase().phase === 'live') enemies.update(dt, camera.position);
     } else if (mode === 'sobrevivencia' || mode === 'squad') {
       enemies.update(dt, camera.position);
+    } else if (mode === 'zombies') {
+      zombies.update(dt, camera.position);
     }
     if (mode === 'cs') {
       const ev = csMode.update(dt, player, enemies, weapon);
@@ -536,6 +587,13 @@ camOffset.y = Math.sin(bobPhase) * 0.04 * bobBlend;
     if (shake < 0.002) shake = 0;
   }
   camera.position.add(camOffset);
+
+  // Mantém o domo celeste centrado mesmo ao mudar para o mapa Squad.
+  world.sky.position.copy(camera.position);
+  // Sombras direcionais seguem a área de jogo, cobrindo a cidade e o mapa Squad.
+  sun.position.set(camera.position.x - 32, camera.position.y + 58, camera.position.z + 28);
+  sun.target.position.set(camera.position.x, 0, camera.position.z);
+  sun.target.updateMatrixWorld();
 
   updateHud();
   updateDownedHud();

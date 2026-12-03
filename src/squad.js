@@ -9,6 +9,7 @@
 // Se ninguém do time sobrar de pé, os caídos morrem juntos.
 
 import { REVIVE, createTimerLabel, cancelRescue, chooseRescue, stepRescue, placeCoverWall } from './revive.js';
+import { Allies } from './allies.js';
 
 // Níveis de dificuldade: inimigos e seu time (aliados)
 export const DIFFICULTY = {
@@ -120,6 +121,23 @@ export function createSquad(THREE, scene, world, state, camera) {
   solid(-16, -28, 8, 1.1, 0.6, 0x6b6660);
   solid(26, 24, 9, 1.1, 0.6, 0x6b6660);
 
+  // Elementos extras de arena: contêineres, blocos de concreto e pneus como cobertura.
+  solid(-31, -19, 7.5, 2.6, 3.2, 0x56636a);
+  deco(-31, 2.72, -19, 7.7, 0.12, 3.35, 0x8d9a9f);
+  solid(30, -27, 3.2, 2.0, 3.2, 0x7a5e43);
+  solid(30, -23.8, 3.2, 1.8, 3.2, 0x9a754e);
+  solid(34, 0, 5.5, 1.0, 1.2, 0x777d80);
+  solid(-34, 4, 5.5, 1.0, 1.2, 0x777d80);
+  for (const [x, z] of [[-27, 12], [-29, 12], [27, 12], [29, 12]]) {
+    deco(x, 0.42, z, 0.8, 0.8, 0.8, 0x34383a);
+    deco(x, 0.88, z, 0.74, 0.12, 0.74, 0x555b5e);
+  }
+  // Dois postes de luz no perímetro para dar leitura vertical ao mapa.
+  for (const [x, z] of [[-39, 0], [39, 0], [0, 39]]) {
+    deco(x, 2.7, z, 0.16, 5.4, 0.16, 0x33393d);
+    deco(x + 0.35, 5.25, z, 0.8, 0.16, 0.5, 0xd8d1ac);
+  }
+
   // Desenha tudo em um lote
   const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const mesh = new THREE.InstancedMesh(BOX, whiteMat, items.length);
@@ -137,6 +155,8 @@ export function createSquad(THREE, scene, world, state, camera) {
   });
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
   scene.add(mesh);
 
   // ---------- Suprimentos ----------
@@ -210,43 +230,18 @@ export function createSquad(THREE, scene, world, state, camera) {
 
   // ---------- Aliados ----------
   const allies = [];
-  const allyBody = new THREE.MeshLambertMaterial({ color: 0x2f6fd0 });
-  const allySkin = new THREE.MeshLambertMaterial({ color: 0xd9a77e });
-  const allyLegs = new THREE.MeshLambertMaterial({ color: 0x2d3446 });
+  // Reutiliza o mesmo modelo CT tático que aparece no modo CS.
+  const allyModelFactory = new Allies(THREE, scene, colliders);
 
   const makeAlly = () => {
-    const group = new THREE.Group();
-    group.rotation.order = 'YXZ'; // a queda acontece no sentido em que ele olha
-
-    // Pernas separadas em dois pivôs, para balançar ao andar
-    const legL = new THREE.Group();
-    legL.position.set(-0.17, 0.98, 0);
-    const legR = new THREE.Group();
-    legR.position.set(0.17, 0.98, 0);
-    group.add(legL, legR);
-    for (const leg of [legL, legR]) {
-      const part = new THREE.Mesh(BOX, allyLegs);
-      part.position.set(0, -0.49, 0);
-      part.scale.set(0.28, 0.98, 0.3);
-      leg.add(part);
-    }
-    group.userData.legs = [legL, legR];
-
-    const parts = [
-      [allyBody, 0, 1.2, 0, 0.7, 0.9, 0.4],
-      [allySkin, 0, 1.85, 0, 0.42, 0.42, 0.42]
-    ];
-    for (const [material, x, y, z, sx, sy, sz] of parts) {
-      const part = new THREE.Mesh(BOX, material);
-      part.position.set(x, y, z);
-      part.scale.set(sx, sy, sz);
-      group.add(part);
-    }
+    const group = allyModelFactory.makeGroup();
     scene.add(group);
     return {
       group,
       x: OX,
       z: OZ,
+      renderX: OX,
+      renderZ: OZ,
       lx: OX,
       lz: OZ,
       walk: 0,
@@ -258,9 +253,9 @@ export function createSquad(THREE, scene, world, state, camera) {
       downed: false,
       downT: 0,
       fallT: 0,
-      reviver: null, // quem está socorrendo este aliado
+      reviver: null,
       reviveProgress: 0,
-      rescue: null, // quem este aliado está socorrendo
+      rescue: null,
       rescueCd: 0,
       timer: null
     };
@@ -365,6 +360,10 @@ export function createSquad(THREE, scene, world, state, camera) {
     const swing = Math.sin(a.phase) * 0.55 * a.walk;
     legs[0].rotation.x = swing;
     legs[1].rotation.x = -swing;
+    const arm = a.group?.userData?.arm;
+    const supportArm = a.group?.userData?.supportArm;
+    if (arm) arm.rotation.x += (Math.sin(a.phase * 0.5) * 0.025 * a.walk - arm.rotation.x) * Math.min(1, dt * 6);
+    if (supportArm) supportArm.rotation.x += (-0.10 + Math.sin(a.phase * 0.5 + 0.3) * 0.02 * a.walk - supportArm.rotation.x) * Math.min(1, dt * 6);
   };
 
   const updateDownedAlly = (a, dt) => {
@@ -496,7 +495,10 @@ export function createSquad(THREE, scene, world, state, camera) {
         }
       }
 
-      a.group.position.set(a.x, 0, a.z);
+      const renderAlpha = 1 - Math.exp(-dt * 18);
+      a.renderX = (a.renderX ?? a.x) + (a.x - (a.renderX ?? a.x)) * renderAlpha;
+      a.renderZ = (a.renderZ ?? a.z) + (a.z - (a.renderZ ?? a.z)) * renderAlpha;
+      a.group.position.set(a.renderX, 0, a.renderZ);
       a.group.rotation.x = 0;
       animateAlly(a, dt);
       if (busy) {
@@ -686,6 +688,13 @@ export function createSquad(THREE, scene, world, state, camera) {
     for (const a of allies) {
       a.x = PLAYER_SPAWN.x;
       a.z = PLAYER_SPAWN.z - 4;
+      a.renderX = a.x;
+      a.renderZ = a.z;
+      a.group.position.set(a.x, 0, a.z);
+      a.lx = a.x;
+      a.lz = a.z;
+      a.vx = 0;
+      a.vz = 0;
       a.hp = allyHpMax;
       a.dead = false;
       a.cd = 0.5;

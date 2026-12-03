@@ -7,8 +7,8 @@ export class Player {
     this.radius = 0.45;
     this.stepHeight = 0.55;
     this.stepUpSpeed = 8.5;
-    this.wallJumpForce = 7.4;
-    this.wallJumpPush = 5.2;
+    this.wallJumpForce = 8.1;
+    this.wallJumpPush = 8.0;
     this.wallContactTimer = 0;
     this.wallJumpCooldown = 0;
     this.wallNormal = new THREE.Vector3(0, 0, 1);
@@ -370,12 +370,13 @@ export class Player {
       !this.onGround && this.allowParkour && this.jumpBuffer > 0 &&
       this.wallContactTimer > 0 && this.wallJumpCooldown <= 0
     ) {
-      this.velocity.x = this.wallNormal.x * this.wallJumpPush + this.direction.x * 1.35;
-      this.velocity.z = this.wallNormal.z * this.wallJumpPush + this.direction.z * 1.35;
+      // Push away from the contacted surface, not back into it.
+      this.velocity.x = this.wallNormal.x * this.wallJumpPush - this.direction.x * 0.5;
+      this.velocity.z = this.wallNormal.z * this.wallJumpPush - this.direction.z * 0.5;
       this.velocity.y = this.wallJumpForce;
       this.jumpBuffer = 0;
       this.wallContactTimer = 0;
-      this.wallJumpCooldown = 0.24;
+      this.wallJumpCooldown = 0.72;
       this.isSliding = false;
       this.slideTiltTarget = 0;
     }

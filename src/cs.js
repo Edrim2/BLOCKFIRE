@@ -595,6 +595,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     applyWeaponSet();
     syncUtilityAmmo();
     weaponRef.select(idx);
+    weaponRef.refreshHotbar?.();
     addFeed('UTILITÁRIO', `${type.toUpperCase()} EQUIPADA · CLIQUE PARA LANÇAR`, '#b7ff8a');
     return true;
   }
@@ -1457,6 +1458,9 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       info.el.textContent = `${selected ? '▶ ' : ''}${info.label} ${n}`;
       info.el.disabled = !['buy', 'live'].includes(phase) || state.hp <= 0;
       info.el.style.opacity = (['buy', 'live'].includes(phase) && state.hp > 0) ? '1' : '0.45';
+      info.el.style.boxShadow = selected ? '0 0 0 2px #ffd34d, 0 0 14px #ffd34dcc' : 'none';
+      info.el.style.transform = selected ? 'translateY(-2px)' : '';
+      info.el.setAttribute('aria-pressed', String(!!selected));
       info.el.title = `Equipar ${info.label}; clique em ATIRAR para lançar`;
     }
 

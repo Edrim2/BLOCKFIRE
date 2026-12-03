@@ -43,8 +43,11 @@ export class Enemies {
       depthWrite: false
     });
     this.tracerMat = new THREE.MeshBasicMaterial({
-      color: 0xff5544,
-      transparent: true
+      color: 0xffb83d,
+      transparent: true,
+      opacity: 0.92,
+      depthTest: true,
+      depthWrite: false
     });
 
     // Tela vermelha quando o jogador leva dano
@@ -123,6 +126,11 @@ export class Enemies {
       patrolT: 0,
       strafe: Math.random() < 0.5 ? 1 : -1,
       role: ['agressivo', 'cauteloso', 'flanqueador'][Math.floor(Math.random() * 3)],
+      weaponType: ['rifle', 'smg', 'shotgun', 'sniper'][Math.floor(Math.random() * 4)],
+      slideT: 0,
+      slideCooldown: 2 + Math.random() * 3,
+      slideVX: 0,
+      slideVZ: 0,
       groupId: `${Math.round(x / 40)}:${Math.round(z / 40)}`, 
       flankDir: Math.random() < 0.5 ? -1 : 1,
       alertStamp: -1,
@@ -158,9 +166,22 @@ export class Enemies {
     group.add(arm);
     this.part(arm, shirt, 0, -0.3, 0, 0.25, 0.8, 0.25);
     this.part(arm, skin, -0.05, -0.48, -0.35, 0.14, 0.14, 0.14);
-    this.part(arm, gunDark, -0.05, -0.25, -0.7, 0.14, 0.16, 0.9);
-    this.part(arm, stock, -0.05, -0.3, 0.07, 0.12, 0.2, 0.4);
-    this.part(arm, gunDark, -0.05, -0.42, -0.65, 0.08, 0.2, 0.1);
+    const gunScale = e.weaponType === 'sniper' ? 1.45 : e.weaponType === 'smg' ? 0.72 : e.weaponType === 'shotgun' ? 1.12 : 1;
+    this.part(arm, gunDark, -0.05, -0.25, -0.7, 0.14, 0.16, 0.9 * gunScale);
+    this.part(arm, stock, -0.05, -0.3, 0.07, 0.12, 0.2, e.weaponType === 'smg' ? 0.28 : 0.4);
+    this.part(arm, gunDark, -0.05, -0.42, -0.65, 0.08, 0.2, e.weaponType === 'shotgun' ? 0.16 : 0.1);
+    if (e.weaponType === 'sniper') {
+      this.part(arm, 0x171c20, -0.05, -0.115, -0.55, 0.09, 0.085, 0.34); // scope
+      this.part(arm, 0x303a32, -0.05, -0.25, -1.12, 0.075, 0.075, 0.48); // long barrel
+    } else if (e.weaponType === 'shotgun') {
+      this.part(arm, 0x30363b, -0.12, -0.23, -0.97, 0.065, 0.065, 0.48);
+      this.part(arm, 0x20262b, -0.05, -0.43, -0.72, 0.12, 0.20, 0.18);
+    } else if (e.weaponType === 'smg') {
+      this.part(arm, 0x171c20, -0.05, -0.25, -1.02, 0.09, 0.09, 0.16);
+      this.part(arm, 0x20262b, -0.05, -0.42, -0.54, 0.09, 0.24, 0.13);
+    } else {
+      this.part(arm, 0x252b30, -0.05, -0.12, -0.62, 0.06, 0.05, 0.25);
+    }
     e.arm = arm;
 
     const muzzle = new THREE.Object3D();
@@ -443,8 +464,9 @@ export class Enemies {
       }
     }
 
-    e.group.position.set(e.x, 0, e.z);
+    e.group.position.set(e.x, e.slideT > 0 ? -0.14 : 0, e.z);
     e.group.rotation.y = e.yaw;
+    e.group.rotation.z += ((e.slideT > 0 ? e.strafe * 0.16 : 0) - e.group.rotation.z) * (1 - Math.exp(-dt * 12));
     e.group.updateMatrixWorld(true);
     return true;
   }
@@ -603,11 +625,11 @@ damagePlayer(amount) {
 
     const core = new THREE.Mesh(
       new THREE.CylinderGeometry(0.014, 0.014, len, 5),
-      new THREE.MeshBasicMaterial({ color: 0xffd7c9, transparent: true, opacity: 0.62, depthTest: true, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0xfff0d5, transparent: true, opacity: 0.98, depthTest: true, depthWrite: false })
     );
     const glow = new THREE.Mesh(
       new THREE.CylinderGeometry(0.042, 0.042, len, 6),
-      new THREE.MeshBasicMaterial({ color: 0xa85a50, transparent: true, opacity: 0.16, depthTest: true, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0xffb83d, transparent: true, opacity: 0.46, depthTest: true, depthWrite: false })
     );
 
     group.add(glow, core);
@@ -630,14 +652,20 @@ damagePlayer(amount) {
     );
     this.tracer(from, to);
 
-    const chance = Math.max(0.08, Math.min(0.9,
-      (0.82 - dist * 0.011 - (moving ? 0.17 : 0)) * aimScale
+    const profile = {
+      rifle: { damage: 9, range: 1, accuracy: 1, movingPenalty: 0.17 },
+      smg: { damage: 6, range: 0.88, accuracy: 0.88, movingPenalty: 0.12 },
+      shotgun: { damage: dist < 8 ? 18 : dist < 16 ? 11 : 5, range: 0.78, accuracy: 0.78, movingPenalty: 0.22 },
+      sniper: { damage: 18, range: 1.25, accuracy: 1.18, movingPenalty: 0.20 }
+    }[e.weaponType] || { damage: 8, range: 1, accuracy: 1, movingPenalty: 0.17 };
+    const chance = Math.max(0.06, Math.min(0.92,
+      (0.82 - dist * 0.011 * profile.range - (moving ? profile.movingPenalty : 0.04)) * aimScale * profile.accuracy
     ));
     if (Math.random() < chance) {
       if (tgt && tgt.ally) {
-        tgt.ally.hp = Math.max(0, tgt.ally.hp - 8);
+        tgt.ally.hp = Math.max(0, tgt.ally.hp - profile.damage);
       } else {
-        this.damagePlayer(8);
+        this.damagePlayer(profile.damage);
       }
     }
   }
@@ -768,7 +796,20 @@ damagePlayer(amount) {
       desiredX /= desiredLength;
       desiredZ /= desiredLength;
     }
-    this.moveEnemy(e, desiredX * desiredSpeed * dt, desiredZ * desiredSpeed * dt, dt);
+    e.slideCooldown = Math.max(0, (e.slideCooldown || 0) - dt);
+    if (e.slideT <= 0 && e.slideCooldown <= 0 && e.state === 'combat' && !fleeing && desiredSpeed > 2.5 && Math.random() < dt * 0.32) {
+      const length = Math.hypot(desiredX, desiredZ) || 1;
+      e.slideVX = (desiredX / length) * 5.2;
+      e.slideVZ = (desiredZ / length) * 5.2;
+      e.slideT = 0.48;
+      e.slideCooldown = 4 + Math.random() * 3;
+    }
+    if (e.slideT > 0) {
+      e.slideT = Math.max(0, e.slideT - dt);
+      this.moveEnemy(e, e.slideVX * dt, e.slideVZ * dt, 0);
+    } else {
+      this.moveEnemy(e, desiredX * desiredSpeed * dt, desiredZ * desiredSpeed * dt, dt);
+    }
 
     // Smooth world-space facing; this is independent of the player's camera.
     if (e.state === 'combat' && e.lastSeen) {
@@ -792,8 +833,9 @@ damagePlayer(amount) {
     }
     e.recoil = Math.max(0, (e.recoil || 0) - dt * 1.8);
     if (e.arm) e.arm.rotation.x = -e.recoil;
-    e.group.position.set(e.x, 0, e.z);
+    e.group.position.set(e.x, e.slideT > 0 ? -0.14 : 0, e.z);
     e.group.rotation.y = e.yaw;
+    e.group.rotation.z += ((e.slideT > 0 ? e.strafe * 0.16 : 0) - e.group.rotation.z) * (1 - Math.exp(-dt * 12));
     e.group.updateMatrixWorld(true);
 
     // Cover actions have a cooldown and are suppressed while blind or retreating.
@@ -816,9 +858,9 @@ damagePlayer(amount) {
       this.shoot(e, target, targetDist, target);
       e.burstLeft--;
       if (e.burstLeft > 0) {
-        const interval = e.role === 'agressivo' ? 0.16 :
-          e.role === 'cauteloso' ? 0.32 : 0.22;
-        e.cooldown = (interval + Math.random() * 0.10) * this.tuning.cd;
+        const gunInterval = e.weaponType === 'smg' ? 0.12 : e.weaponType === 'sniper' ? 0.48 : e.weaponType === 'shotgun' ? 0.62 : 0.20;
+        const interval = e.weaponType === 'rifle' ? (e.role === 'agressivo' ? 0.16 : e.role === 'cauteloso' ? 0.32 : 0.22) : gunInterval;
+        e.cooldown = (interval + Math.random() * 0.08) * this.tuning.cd;
       } else {
         const pause = e.role === 'agressivo' ? 0.48 :
           e.role === 'cauteloso' ? 1.05 : 0.72;
@@ -865,8 +907,8 @@ damagePlayer(amount) {
       const t = this.tracers[i];
       t.life -= dt;
       const k = Math.max(0, t.life / t.max);
-      t.core.material.opacity = k;
-      t.glow.material.opacity = 0.45 * k;
+      t.core.material.opacity = 0.98 * k;
+      t.glow.material.opacity = 0.46 * k;
       if (t.life <= 0) {
         this.scene.remove(t.group);
         t.group.children.forEach(m => {

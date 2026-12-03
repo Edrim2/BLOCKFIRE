@@ -65,6 +65,7 @@ const CSS = `
 .bf-play{grid-row:1 / span 2;background:linear-gradient(135deg,#2fa35a,#1b6b3b);}
 .bf-play strong{font-size:clamp(34px,7vw,64px);}
 .bf-guns{background:linear-gradient(135deg,#c2662a,#7a3d18);}
+.bf-zombies{background:linear-gradient(135deg,#557b45,#273a2b);}
 .bf-cfg{background:linear-gradient(135deg,#4b5c69,#2a3640);}
 .bf-map{background:linear-gradient(135deg,#3f6fa8,#24466e);grid-column:2 / span 2;cursor:default;}
 .bf-tile:active{transform:scale(.98);}
@@ -72,7 +73,7 @@ const CSS = `
 .bf-mode{min-height:150px;}
 .bf-mode.off{opacity:.45;cursor:not-allowed;background:linear-gradient(135deg,#3a3f46,#22262b);}
 .bf-mode.off:active{transform:none;}
-.bf-back{grid-column:1 / span 3;border:0;border-radius:10px;padding:12px;background:#ffffff1a;color:#fff;
+.bf-back{grid-column:1 / -1;border:0;border-radius:10px;padding:12px;background:#ffffff1a;color:#fff;
   font:800 14px system-ui,Arial,sans-serif;letter-spacing:2px;cursor:pointer;}
 .bf-sec{font-size:13px;letter-spacing:2px;opacity:.7;margin:0 0 10px;}
 .bf-dif-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;font:700 12px system-ui,Arial,sans-serif;letter-spacing:1px;}
@@ -133,7 +134,7 @@ export function createMenu({ onPlay, onSettings }) {
 
       <div class="bf-view" id="bf-modes">
         <div class="bf-modes">
-          <p class="bf-sec" style="grid-column:1 / span 3;margin:0">ESCOLHA O MODO</p>
+          <p class="bf-sec" style="grid-column:1 / -1;margin:0">ESCOLHA O MODO</p>
           <div class="bf-diff" style="grid-column:1 / -1">
             <div class="bf-dif-row"><span>INIMIGOS</span>
               <button class="bf-dif" data-k="enemy" data-v="facil">FÁCIL</button>
@@ -161,6 +162,10 @@ export function createMenu({ onPlay, onSettings }) {
           <button class="bf-tile bf-mode bf-cfg" data-mode="cs">
             <strong>CS</strong>
             <small>5 contra 5 com bomba. Compre armas, plante ou desarme nos sites A e B.</small>
+          </button>
+          <button class="bf-tile bf-mode bf-zombies" data-mode="zombies">
+            <strong>ZUMBIS</strong>
+            <small>Sobreviva a ondas de zumbis que perseguem e atacam de perto.</small>
           </button>
           <button class="bf-tile bf-mode off" data-mode="online" disabled>
             <strong>MATA-MATA</strong>
