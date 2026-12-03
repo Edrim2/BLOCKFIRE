@@ -306,6 +306,7 @@ export class Weapon {
     this.windows = windows;
     this.enemies = enemies;
     this.zombies = null;
+    this.faction = 'neutral';
 
     this.raycaster = new THREE.Raycaster();
     this.center = new THREE.Vector2(0, 0);
@@ -940,7 +941,15 @@ createGrenadeMesh(type) {
   return group;
 }
 
+  setFaction(faction = 'neutral') {
+    const next = faction === 'T' || faction === 'CT' ? faction : 'neutral';
+    if (this.faction === next) return;
+    this.faction = next;
+    if (this.preset) this.buildModel(this.preset);
+  }
+
   buildModel(p) {
+    const T = this.THREE; 
     this.flashLight = null;
     this.shotgunPump = null;
     this.heldGrenade = null;
@@ -1488,26 +1497,29 @@ this.model.add(
   }
 }
 
+const sleeveTone = this.faction === 'T' ? 0x66513b : this.faction === 'CT' ? 0x253646 : skin;
+const gloveTone = this.faction === 'neutral' ? skin : (this.faction === 'T' ? 0x292b28 : 0x343b3c);
+
 part(
-  skin, 0.205, -0.255, 0.13,
+  sleeveTone, 0.205, -0.255, 0.13,
   0.25, 0.24, 0.53,
   this.rightHandGroup
 ).rotation.y = -0.18;
 
 part(
-  skin, 0.125, -0.145, -0.10,
+  gloveTone, 0.125, -0.145, -0.10,
   0.25, 0.19, 0.27,
   this.rightHandGroup
 ).rotation.y = -0.12;
 
 part(
-  skin, -0.215, -0.265, -0.12,
+  sleeveTone, -0.215, -0.265, -0.12,
   0.25, 0.24, 0.53,
   this.handGroup
 ).rotation.y = 0.18;
 
 part(
-  skin, -0.115, -0.145, -0.43,
+  gloveTone, -0.115, -0.145, -0.43,
   0.25, 0.19, 0.27,
   this.handGroup
 ).rotation.y = 0.12;
@@ -1646,24 +1658,66 @@ startReload() {
     this.trajectoryLine.visible = false;
   }
 
+  simulateGrenadeStep(position, velocity, dt) {
+    const previous = position.clone();
+    velocity.y -= 28 * dt;
+    const next = previous.clone().addScaledVector(velocity, dt);
+    const walls = this.enemies?.colliders || [];
+    let hitX = false;
+    let hitZ = false;
+    for (const wall of walls) {
+      if (next.y > (wall.top || 3.5) || next.y < 0.12) continue;
+      const insideX = next.x >= wall.minX - 0.13 && next.x <= wall.maxX + 0.13;
+      const insideZ = next.z >= wall.minZ - 0.13 && next.z <= wall.maxZ + 0.13;
+      if (!insideX || !insideZ) continue;
+      const fromX = previous.x < wall.minX - 0.13 || previous.x > wall.maxX + 0.13;
+      const fromZ = previous.z < wall.minZ - 0.13 || previous.z > wall.maxZ + 0.13;
+      if (fromX || Math.abs(velocity.x) > Math.abs(velocity.z)) hitX = true;
+      else hitZ = true;
+    }
+    if (hitX) { velocity.x *= -0.58; next.x = previous.x; }
+    if (hitZ) { velocity.z *= -0.58; next.z = previous.z; }
+    if (next.y < 0.15) {
+      next.y = 0.15;
+      if (Math.abs(velocity.y) > 1.2) velocity.y *= -0.48;
+      else velocity.y = 0;
+      velocity.x *= 0.82;
+      velocity.z *= 0.82;
+    }
+    return next;
+  }
+
+  getGrenadeLaunch() {
+    const T = this.THREE;
+    const direction = new T.Vector3();
+    this.camera.getWorldDirection(direction);
+    const right = new T.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion).normalize();
+    const origin = this.camera.position.clone()
+      .addScaledVector(direction, 0.6)
+      .addScaledVector(right, 0.24);
+    const velocity = direction.clone()
+      .multiplyScalar(Math.max(28, (this.preset?.speed || 16) * 1.65))
+      .add(new T.Vector3(0, 2.8, 0));
+    return { origin, velocity };
+  }
+
   updateTrajectory() {
     if (!this.trajectoryLine) return;
     const visible = !!this.showGrenadeTrajectory && !!this.preset?.throwable && !this.locked;
     this.trajectoryLine.visible = visible;
     if (!visible) return;
-    const direction = new this.THREE.Vector3();
-    this.camera.getWorldDirection(direction);
-    const origin = this.camera.position.clone().addScaledVector(direction, 0.55);
-    const velocity = direction.multiplyScalar(Math.max(28, (this.preset.speed || 16) * 1.65)).add(new this.THREE.Vector3(0, 2.8, 0));
-    const points = [];
-    const gravity = 16;
-    for (let i = 0; i <= 18; i++) {
-      const t = i * 0.065;
-      points.push(new this.THREE.Vector3(
-        origin.x + velocity.x * t,
-        origin.y + velocity.y * t - 0.5 * gravity * t * t,
-        origin.z + velocity.z * t
-      ));
+
+    const { origin, velocity } = this.getGrenadeLaunch();
+    const position = origin.clone();
+    const vel = velocity.clone();
+    const points = [position.clone()];
+    const dt = 1 / 120;
+    const fuse = Math.max(0.2, this.preset.fuse || 1.2);
+    const steps = Math.ceil(fuse / dt);
+    for (let i = 0; i < steps; i++) {
+      position.copy(this.simulateGrenadeStep(position, vel, dt));
+      points.push(position.clone());
+      if (position.y <= 0.151 && vel.length() < 1.0) break;
     }
     this.trajectoryLine.geometry.setFromPoints(points);
   }
@@ -1810,14 +1864,7 @@ this.camera.updateMatrixWorld(true);
     const THREE = this.THREE;
     const p = this.preset;
 
-    const dir = new THREE.Vector3();
-    this.camera.getWorldDirection(dir);
-
-    const start = this.camera.position.clone().add(
-      dir.clone().multiplyScalar(0.6)
-    );
-
-    const vel = dir.multiplyScalar(Math.max(28, (p.speed || 16) * 1.65)) .add(new THREE.Vector3(0, 2.8, 0));
+    const { origin: start, velocity: vel } = this.getGrenadeLaunch();
 
     const mesh = this.createGrenadeMesh(p.utilityType || 'he');
     mesh.scale.setScalar(1.12);
@@ -2263,7 +2310,7 @@ updateIce(dt) {
 
     if (!hit) {
       if (wallT < p.range) {
-        this.spawnBulletHole(end, this.colliderNormal(end, wallHit.collider, dir));
+        if (!wallHit.collider?.noBulletHole) this.spawnBulletHole(end, this.colliderNormal(end, wallHit.collider, dir));
         if (this.zombies?.damageBarricade?.(wallHit.collider, p.damage, end)) {
           this.spawnParticles(end, 0x9b7448, 5, 1.7, 0.28);
         } else if (!this.damageIceWall(wallHit.collider, p.damage, end)) {
@@ -2304,7 +2351,8 @@ updateIce(dt) {
     }
 
     const surfaceNormal = hit.face?.normal?.clone();
-    if (surfaceNormal) {
+    const isPracticeObject = this.targets.includes(hit.object) || hit.object.userData?.noBulletHole || hit.object.userData?.devTarget;
+    if (surfaceNormal && !isPracticeObject) {
       hit.object.updateWorldMatrix?.(true, false);
       surfaceNormal.transformDirection(hit.object.matrixWorld);
       this.spawnBulletHole(hit.point, surfaceNormal);
@@ -2875,30 +2923,14 @@ this.recoilYaw -= backY;
     for (let i = this.grenades.length - 1; i >= 0; i--) {
       const g = this.grenades[i];
 
-      g.vel.y -= 28 * dt;
-      const previous = g.mesh.position.clone();
-      const next = previous.clone().addScaledVector(g.vel, dt);
-      const walls = this.enemies?.colliders || [];
-      let hitX = false, hitZ = false;
-      for (const wall of walls) {
-        if (next.y > (wall.top || 3.5) || next.y < 0.12) continue;
-        const insideX = next.x >= wall.minX - 0.13 && next.x <= wall.maxX + 0.13;
-        const insideZ = next.z >= wall.minZ - 0.13 && next.z <= wall.maxZ + 0.13;
-        if (insideX && insideZ) {
-          const fromX = previous.x < wall.minX - 0.13 || previous.x > wall.maxX + 0.13;
-          const fromZ = previous.z < wall.minZ - 0.13 || previous.z > wall.maxZ + 0.13;
-          if (fromX || Math.abs(g.vel.x) > Math.abs(g.vel.z)) hitX = true; else hitZ = true;
-        }
+      g.stepAccumulator = (g.stepAccumulator || 0) + dt;
+      const physicsStep = 1 / 120;
+      let subSteps = 0;
+      while (g.stepAccumulator >= physicsStep && subSteps < 16) {
+        g.mesh.position.copy(this.simulateGrenadeStep(g.mesh.position, g.vel, physicsStep));
+        g.stepAccumulator -= physicsStep;
+        subSteps++;
       }
-      if (hitX) { g.vel.x *= -0.58; next.x = previous.x; }
-      if (hitZ) { g.vel.z *= -0.58; next.z = previous.z; }
-      g.mesh.position.copy(next);
-      if (g.mesh.position.y < 0.15) {
-        g.mesh.position.y = 0.15;
-        if (Math.abs(g.vel.y) > 1.2) g.vel.y *= -0.48; else g.vel.y = 0;
-        g.vel.x *= 0.82; g.vel.z *= 0.82;
-      }
-
       g.mesh.rotation.x += dt * 8;
       g.fuse -= dt;
 

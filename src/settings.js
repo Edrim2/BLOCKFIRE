@@ -243,13 +243,13 @@ export function createSettings({
     onOpen();
   };
 
-  const hide = () => {
+  const hide = (event = null) => {
     overlay.style.display = 'none';
-    onClose();
+    onClose(event);
   };
 
   hudBtn.addEventListener('click', () => {
-    hide();
+    hide(null);
     onHudEdit();
   });
 
@@ -260,7 +260,7 @@ export function createSettings({
 
     if (!confirmed) return;
 
-    hide();
+    hide(null);
     onExit();
   });
 

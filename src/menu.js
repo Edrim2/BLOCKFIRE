@@ -79,7 +79,11 @@ const CSS = `
 .bf-weapon-card{background:#14222b;border:1px solid #ffffff22;border-radius:10px;padding:13px;}
 .bf-weapon-card h3{margin:0 0 8px;color:#ffbd64;font-size:17px;}
 .bf-weapon-card p{margin:6px 0;font-size:12px;line-height:1.45;opacity:.9;}
-.bf-weapon-card b{color:#b7ff8a;}
+.bf-weapon-card canvas{display:block;width:100%;height:120px;border-radius:7px;cursor:grab;touch-action:pan-y;}
+.bf-weapon-card canvas:active{cursor:grabbing;}
+.bf-weapon-stats{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;margin-top:8px;}
+.bf-weapon-stats span{font-size:11px;color:#c5d0d5;}
+.bf-weapon-stats b{color:#b7ff8a;}
 .bf-tile:active{transform:scale(.98);}
 .bf-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;height:100%;}
 .bf-mode{min-height:150px;}
@@ -103,6 +107,69 @@ const CSS = `
   .bf-back{grid-column:auto;}
 }
 `;
+
+function drawWeaponPreview(canvas, kind, yaw = 0) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = canvas.width = 480;
+  const h = canvas.height = 150;
+  ctx.clearRect(0, 0, w, h);
+  const shapes = [];
+  const box = (x, y, z, sx, sy, sz, color, shade = 0.78) => {
+    const x0=x-sx/2, x1=x+sx/2, y0=y-sy/2, y1=y+sy/2, z0=z-sz/2, z1=z+sz/2;
+    const v=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+    const f=[[0,1,2,3,0.8],[4,7,6,5,1.0],[0,4,5,1,0.65],[3,2,6,7,0.9],[0,3,7,4,0.7],[1,5,6,2,0.75]];
+    f.forEach(face=>shapes.push({v:face.slice(0,4).map(i=>v[i]),color,shade:face[4]*shade}));
+  };
+  const cylinderX = (x,y,z,length,radius,color,sides=10) => {
+    const a=[],b=[];
+    for(let i=0;i<sides;i++){const ang=i*Math.PI*2/sides; a.push([x-length/2,y+Math.cos(ang)*radius,z+Math.sin(ang)*radius]);b.push([x+length/2,y+Math.cos(ang)*radius,z+Math.sin(ang)*radius]);}
+    for(let i=0;i<sides;i++) shapes.push({v:[a[i],a[(i+1)%sides],b[(i+1)%sides],b[i]],color,shade:0.76+i%2*0.12});
+    shapes.push({v:a,color,shade:0.62},{v:b,color,shade:1});
+  };
+  const dark='#20272b', metal='#657078', black='#131a1e', wood='#755539', olive='#46513a', rubber='#343a3e';
+  if(kind==='pistol'){
+    box(0,0.05,0,0.85,0.20,0.23,metal); box(-0.05,-0.20,0.01,0.25,0.48,0.21,rubber); box(0.32,0.16,0,0.12,0.06,0.24,dark); cylinderX(0.58,0.06,0,0.32,0.07,black,8);
+  } else if(kind==='rifle'){
+    box(-0.63,0.02,0,0.63,0.28,0.30,wood); box(0.02,0.03,0,0.95,0.30,0.34,olive); box(0.82,0.08,0,0.80,0.10,0.14,dark); cylinderX(1.18,0.08,0,0.46,0.055,metal,10); box(-0.08,-0.30,0,0.28,0.53,0.22,black); box(0.16,0.28,0,0.75,0.07,0.20,dark); box(0.15,0.39,0,0.50,0.07,0.13,metal); box(-0.42,-0.24,0,0.28,0.08,0.28,black);
+  } else if(kind==='shotgun'){
+    box(-0.67,0.03,0,0.65,0.27,0.30,wood); box(0.02,0.04,0,0.76,0.28,0.32,dark); cylinderX(0.90,0.08,-0.08,0.82,0.06,metal,8); cylinderX(0.90,0.08,0.08,0.82,0.06,metal,8); box(0.40,-0.18,0,0.45,0.18,0.29,wood); box(-0.03,-0.27,0,0.22,0.42,0.24,rubber);
+  } else if(kind==='smg'){
+    box(-0.52,0.02,0,0.48,0.24,0.27,rubber); box(0.04,0.04,0,0.75,0.29,0.33,black); cylinderX(0.83,0.06,0,0.54,0.055,metal,8); box(-0.03,-0.30,0.02,0.20,0.43,0.20,metal); box(0.12,0.29,0,0.38,0.12,0.22,dark); cylinderX(0.12,0.32,0,0.34,0.055,metal,10);
+  } else if(kind==='sniper'){
+    box(-0.72,0.02,0,0.85,0.27,0.30,wood); box(0.02,0.06,0,0.90,0.26,0.34,olive); cylinderX(1.03,0.10,0,1.05,0.055,metal,10); cylinderX(0.10,0.36,0,0.64,0.11,black,12); cylinderX(0.10,0.36,0,0.72,0.045,metal,10); box(0.10,0.23,-0.04,0.08,0.22,0.08,metal); box(0.10,0.23,0.04,0.08,0.22,0.08,metal); box(0.25,-0.20,0,0.16,0.40,0.22,rubber); box(0.70,-0.17,0,0.08,0.25,0.12,metal);
+  } else {
+    cylinderX(0,0,0,0.52,0.18,kind==='molotov'?'#8a4d2d':kind==='flash'?'#c8cdd0':'#59634b',12); box(-0.26,0,0,0.14,0.25,0.23,black); box(0.02,0.22,0,0.22,0.09,0.15,metal);
+  }
+  const rotate=(p)=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cx=Math.cos(-0.16),sx=Math.sin(-0.16);const x=p[0]*cy-p[2]*sy,z=p[0]*sy+p[2]*cy;return [x,p[1]*cx-z*sx,p[1]*sx+z*cx];};
+  const faces=shapes.map(shape=>{const v=shape.v.map(rotate);return {v,color:shape.color,shade:shape.shade,depth:v.reduce((a,p)=>a+p[2],0)/v.length};}).sort((a,b)=>a.depth-b.depth);
+  ctx.fillStyle='#0c151b';ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='#25343d';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(18,119);ctx.lineTo(462,119);ctx.stroke();
+  for(const face of faces){const pts=face.v.map(([x,y,z])=>[240+x*116/(z+5),75-y*116/(z+5)]);ctx.beginPath();ctx.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)ctx.lineTo(...pts[i]);ctx.closePath();const hex=face.color.startsWith('#')?face.color:'#46513a';ctx.fillStyle=hex;ctx.globalAlpha=Math.max(.3,Math.min(1,face.shade));ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='#0a1014';ctx.lineWidth=1;ctx.stroke();}
+  ctx.fillStyle='#b7c5cb';ctx.font='11px system-ui';ctx.fillText('ARRASTE PARA GIRAR',14,18);
+}
+
+function mountRotatablePreview(canvas, kind) {
+  let yaw = -0.55, dragging = false, lastX = 0;
+  const draw = () => drawWeaponPreview(canvas, kind, yaw);
+  canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; canvas.setPointerCapture?.(e.pointerId); });
+  canvas.addEventListener('pointermove', e => { if(!dragging) return; yaw += (e.clientX-lastX)*0.012; lastX=e.clientX; draw(); });
+  const stop = () => { dragging = false; };
+  canvas.addEventListener('pointerup', stop); canvas.addEventListener('pointercancel', stop); canvas.addEventListener('lostpointercapture', stop);
+  draw();
+}
+
+const ARMORY_ITEMS = [
+  ['PISTOLA','pistol','28 por tiro','15','58 m','1,25 s','0,23 s'],
+  ['RIFLE','rifle','29 por tiro','30','105 m','2,45 s','0,105 s'],
+  ['ESPINGARDA','shotgun','8 × 12 por tiro','6','25 m','2,25 s / 0,62 s por cartucho','0,82 s'],
+  ['SMG','smg','21 por tiro','32','58 m','2,05 s','0,078 s'],
+  ['SNIPER','sniper','45 sem mira / 100 com mira','5','165 m','3,2 s','1,55 s'],
+  ['GRANADA HE','he','até 95 em área','3','raio 6,5 m','3 s','fusível 1,4 s'],
+  ['MOLOTOV','molotov','16 por aplicação','1','raio 4,2 m','—','fusível 1 s'],
+  ['FLASHBANG','flash','0','1','raio 15 m','—','fusível 1,15 s'],
+  ['SMOKE','smoke','0','1','área 5,5 m','—','fusível 1,1 s']
+];
 
 export function createMenu({ onPlay, onSettings }) {
   if (!document.querySelector('#bf-menu-style')) {
@@ -202,19 +269,9 @@ export function createMenu({ onPlay, onSettings }) {
 
       <div class="bf-view" id="bf-armory">
         <div class="bf-armory">
-          <h2 style="margin:0;letter-spacing:2px">ARSENAL · ARMAS E EQUIPAMENTOS</h2>
-          <p class="bf-sec">Dano, manuseio, pontos fortes e recomendações táticas.</p>
-          <div class="bf-armory-grid">
-            <article class="bf-weapon-card"><h3>PISTOLA</h3><p><b>28 dano</b> · 15 balas · alcance 58 m · recarga 1,25 s · intervalo 0,23 s</p><p><b>Característica:</b> baixa dispersão inicial, mas perde precisão em movimento. A recarga inclui remoção do carregador e puxada do ferrolho.</p><p><b>Estratégia:</b> use tiros cadenciados a curta/média distância e mantenha a mira na altura do peito/cabeça.</p></article>
-            <article class="bf-weapon-card"><h3>RIFLE</h3><p><b>29 dano</b> · 30 balas · alcance 105 m · recarga 2,45 s · intervalo 0,105 s</p><p><b>Característica:</b> bom alcance e recuo acumulado em rajadas longas; o carregador é animado durante a troca.</p><p><b>Estratégia:</b> faça rajadas curtas em médias/longas distâncias. Fique parado para reduzir a dispersão.</p></article>
-            <article class="bf-weapon-card"><h3>ESPINGARDA</h3><p><b>8 projéteis × 12 dano</b> · 6 cartuchos · alcance 25 m · intervalo 0,82 s · recarga por cartucho 0,62 s</p><p><b>Característica:</b> dispersão ampla e recuo forte; pode completar a recarga com cartuchos individuais.</p><p><b>Estratégia:</b> aproxime-se antes de disparar, mantenha o alvo centralizado e use cobertura enquanto recarrega.</p></article>
-            <article class="bf-weapon-card"><h3>SMG</h3><p><b>21 dano</b> · 32 balas · alcance 58 m · recarga 2,05 s · intervalo 0,078 s · FOV ADS 66°</p><p><b>Característica:</b> cadência alta e óptica compacta; a dispersão aumenta bastante ao correr.</p><p><b>Estratégia:</b> explore mobilidade e flancos em ambientes fechados. Use rajadas controladas quando o alvo estiver distante.</p></article>
-            <article class="bf-weapon-card"><h3>SNIPER</h3><p><b>45 sem mira · 100 com mira</b> · 5 balas · alcance 165 m · recarga 3,2 s · intervalo 1,55 s · FOV ADS 24°</p><p><b>Característica:</b> 100% de precisão ao mirar, forte recuo e animação de ferrolho após o disparo.</p><p><b>Estratégia:</b> escolha linhas de visão longas, dispare com calma e recue para cobertura enquanto o ferrolho/recarga é concluído.</p></article>
-            <article class="bf-weapon-card"><h3>GRANADA HE</h3><p><b>Até 95 dano</b> · raio 6,5 m · fusível 1,4 s</p><p><b>Característica:</b> dano em área; a trajetória pode ser exibida ao equipar.</p><p><b>Estratégia:</b> lance para dentro de salas ou atrás de cobertura e evite detoná-la perto do próprio time.</p></article>
-            <article class="bf-weapon-card"><h3>FLASHBANG</h3><p><b>Sem dano</b> · raio de efeito 15 m · fusível 1,15 s</p><p><b>Característica:</b> desorienta adversários sem causar dano direto.</p><p><b>Estratégia:</b> lance antes de invadir uma sala e entre enquanto o inimigo ainda está afetado.</p></article>
-            <article class="bf-weapon-card"><h3>SMOKE</h3><p><b>Sem dano</b> · área de fumaça 5,5 m · fusível 1,1 s</p><p><b>Característica:</b> cria ocultação e corta linhas de visão.</p><p><b>Estratégia:</b> bloqueie corredores e rotas de sniper, ou cubra uma reposição de aliados.</p></article>
-            <article class="bf-weapon-card"><h3>MOLOTOV</h3><p><b>16 dano por aplicação</b> · raio 4,2 m · fusível 1 s</p><p><b>Característica:</b> cria uma zona incendiária que pune quem atravessa o local.</p><p><b>Estratégia:</b> negue passagens estreitas, entradas e posições defensivas; force o adversário a mudar de rota.</p></article>
-          </div>
+          <h2 style="margin:0;letter-spacing:2px">ARSENAL · MODELOS E ESTATÍSTICAS</h2>
+          <p class="bf-sec">Arraste cada modelo para girá-lo. Valores básicos de cada equipamento.</p>
+          <div class="bf-armory-grid" id="bf-armory-grid"></div>
           <button class="bf-back" id="bf-armory-back" style="margin-top:16px">VOLTAR</button>
         </div>
       </div>
@@ -228,14 +285,40 @@ export function createMenu({ onPlay, onSettings }) {
   const mapMode = root.querySelector('#bf-map-mode');
   const mapChoices = root.querySelector('#bf-mapchoices');
   const MAPS = {
-    sobrevivencia: [['cidade','Cidade BLOCKFIRE','Mapa urbano principal'],['dev','DEV GRAYBOX','Arena fechada de testes com cobertura e linhas de tiro']],
-    treino: [['dev','DEV GRAYBOX','Sala fechada de testes, alvos e geometrias cinza'],['city_range','Estande urbano','Área de treino na cidade']],
-    squad: [['squad','Arena Squad','Mapa tático com zona, loot e aliados']],
+    sobrevivencia: [['cidade','Cidade','Arena principal do jogo, contem predios altos, favelas e arvores'],['dev','Training Room','Arena de treinamento, contem linhas de tiro']],
+    treino: [['dev','Training Room','Arena de treinamento, contem linhas de tiro'],['city_range','Cidade','Arena principal do jogo, contem predios altos, favelas e arvores']],
+    squad: [['squad','Floresta','No meio de uma floresta aleatoria']],
     cs: [['poeira','Poeira','Rotas e dois bombsites'],['estacao','Estação','Vagões e corredores'],['usina','Usina','Centro compacto e vertical']],
-    zombies: [['nacht','Nacht der Untoten','Bunker com janelas barricadas e armas na parede']]
+    zombies: [['warehouse','Armazém','Armazém fechado com corredores de entrada, barricadas e dois pisos']]
   };
-  const selectedMaps = { sobrevivencia:'cidade', treino:'dev', squad:'squad', cs:'poeira', zombies:'nacht' };
+  const selectedMaps = { sobrevivencia:'cidade', treino:'dev', squad:'squad', cs:'poeira', zombies:'warehouse' };
   try { Object.assign(selectedMaps, JSON.parse(localStorage.getItem('blockfire-maps') || '{}')); } catch (err) {}
+  for (const [mapModeName, choices] of Object.entries(MAPS)) {
+    if (!choices.some(([id]) => id === selectedMaps[mapModeName])) {
+      selectedMaps[mapModeName] = choices[0]?.[0];
+    }
+  }
+
+  const armoryGrid = root.querySelector('#bf-armory-grid');
+  for (const [title, kind, damage, magazine, range, reload, rate] of ARMORY_ITEMS) {
+    const card = document.createElement('article');
+    card.className = 'bf-weapon-card';
+    const preview = document.createElement('canvas');
+    preview.setAttribute('aria-label', `Modelo rotacionável: ${title}`);
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    const stats = document.createElement('div');
+    stats.className = 'bf-weapon-stats';
+    const values = [['DANO',damage],['CARREGADOR',magazine],['ALCANCE',range],['RECARGA',reload],['INTERVALO',rate]];
+    for (const [label, value] of values) {
+      const item = document.createElement('span');
+      item.innerHTML = `<b>${label}</b><br>${value}`;
+      stats.appendChild(item);
+    }
+    card.append(heading, preview, stats);
+    armoryGrid.appendChild(card);
+    mountRotatablePreview(preview, kind);
+  }
 
   const nameInput = root.querySelector('#bf-name');
   const initial = root.querySelector('#bf-initial');

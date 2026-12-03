@@ -255,23 +255,31 @@ const settingsMenu = createSettings({
     controls.deactivate();
     if (document.pointerLockElement) document.exitPointerLock?.();
   },
-  onClose: () => {
+  onClose: event => {
     paused = false;
-    if (started && !controls.isTouch) controls.activate({ requestLock: false });
+    if (started && !controls.isTouch) {
+      controls.activate({ requestLock: false });
+      if (event?.type === 'click') controls.requestLock();
+      else if (event?.type === 'keydown') message.textContent = 'CLIQUE NA TELA PARA RETOMAR A MIRA';
+    }
   }
 });
 
 // Menu principal: JOGAR começa a partida
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement === renderer.domElement &&
+      message.textContent === 'CLIQUE NA TELA PARA RETOMAR A MIRA') {
+    message.textContent = '';
+  }
+});
+
 document.addEventListener('keydown', e => {
   if (e.code !== 'Escape') return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  if (settingsMenu.isOpen()) settingsMenu.hide();
+  if (settingsMenu.isOpen()) settingsMenu.hide(e);
   else settingsMenu.show();
 }, true);
-
-// Pointer-lock loss is tracked by Controls only. It must not open settings;
-// doing so races with Escape and was the cause of the two-press bug.
 
 const mainMenu = createMenu({
   onPlay: (mode, diff, mapId) => startGame(mode, diff, mapId),
@@ -289,7 +297,11 @@ showLogin(() => mainMenu.show());
 
 function startGame(chosen, diff, mapId = null) {
   mode = chosen || 'sobrevivencia';
+  weapon.setFaction?.(mode === 'cs' ? 'T' : 'neutral');
   world.exitDeveloperMap?.();
+  if (mode !== 'squad') squad.exit();
+  if (mode !== 'cs') csMode.exit();
+  world.setBaseMapVisible?.(mode !== 'zombies');
   matchStart = performance.now();
   enemies.noRevive = mode === 'squad';
   if (mode !== 'squad') {
@@ -318,7 +330,6 @@ function startGame(chosen, diff, mapId = null) {
     moneyEl.style.display = 'block';
     if (dashBtn) dashBtn.textContent = 'AGACHAR';
   } else {
-    csMode.exit();
     moneyEl.style.display = 'none';
     player.setCrouch(false);
     player.allowDash = true;

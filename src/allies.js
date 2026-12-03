@@ -24,8 +24,9 @@ function lerpAngle(a, b, t) {
 }
 
 export class Allies {
-  constructor(THREE, scene, colliders) {
+  constructor(THREE, scene, colliders, faction = 'CT') {
     this.THREE = THREE;
+    this.faction = faction;
     this.scene = scene;
     this.colliders = colliders;
     this.list = [];
@@ -36,18 +37,19 @@ export class Allies {
     this.objectiveFor = null; // modo CS: objetivo de cada aliado
 
     this.box = new THREE.BoxGeometry(1, 1, 1);
-    // Counter-terrorist-style palette: navy uniform, olive carrier, dark gear.
-    this.bodyMat = new THREE.MeshLambertMaterial({ color: 0x263442 });
-    this.vestMat = new THREE.MeshLambertMaterial({ color: 0x68745b });
+    // CS mode gets a sand/brown terrorist look; Squad keeps the CT police palette.
+    const terrorist = faction === 'T';
+    this.bodyMat = new THREE.MeshLambertMaterial({ color: terrorist ? 0x756044 : 0x263442 });
+    this.vestMat = new THREE.MeshLambertMaterial({ color: terrorist ? 0x8b7650 : 0x68745b });
     this.skinMat = new THREE.MeshLambertMaterial({ color: 0xd4a27b });
-    this.legsMat = new THREE.MeshLambertMaterial({ color: 0x303943 });
+    this.legsMat = new THREE.MeshLambertMaterial({ color: terrorist ? 0x514638 : 0x303943 });
     this.bootMat = new THREE.MeshLambertMaterial({ color: 0x171b20 });
     this.beltMat = new THREE.MeshLambertMaterial({ color: 0x292f2e });
-    this.packMat = new THREE.MeshLambertMaterial({ color: 0x4c5a48 });
+    this.packMat = new THREE.MeshLambertMaterial({ color: terrorist ? 0x66553a : 0x4c5a48 });
     this.gunMat = new THREE.MeshLambertMaterial({ color: 0x20262d });
-    this.accentMat = new THREE.MeshLambertMaterial({ color: 0x9aa28a });
+    this.accentMat = new THREE.MeshLambertMaterial({ color: terrorist ? 0xb29a68 : 0x9aa28a });
     this.tracerMat = new THREE.MeshBasicMaterial({ color: 0xd3e4ec, transparent: true, opacity: 1, depthTest: true, depthWrite: false });
-    this.helmetMat = new THREE.MeshLambertMaterial({ color: 0x485448 });
+    this.helmetMat = new THREE.MeshLambertMaterial({ color: terrorist ? 0x65533c : 0x485448 });
     this.gloveMat = new THREE.MeshLambertMaterial({ color: 0x272d2b });
   }
 
@@ -103,13 +105,20 @@ export class Allies {
     part(group, this.packMat, -0.25, 1.28, 0.13, 0.09, 0.50, 0.12);
     part(group, this.packMat, 0.25, 1.28, 0.13, 0.09, 0.50, 0.12);
 
-    // Head, helmet, visor and neck gaiter.
+    // CT: helmet/ear protection. T: cloth wrap, cap and face scarf.
     part(group, this.skinMat, 0, 1.85, 0, 0.42, 0.42, 0.42);
-    part(group, this.gloveMat, 0, 1.70, -0.17, 0.36, 0.16, 0.22); // face covering
-    part(group, this.helmetMat, 0, 2.035, 0.005, 0.47, 0.21, 0.48);
-    part(group, this.beltMat, 0, 1.94, -0.235, 0.44, 0.07, 0.035); // helmet brim
-    part(group, this.accentMat, 0, 2.04, -0.254, 0.12, 0.035, 0.012);
-    part(group, this.beltMat, 0.23, 1.88, 0, 0.08, 0.18, 0.16); // ear protection
+    part(group, this.gloveMat, 0, 1.70, -0.17, 0.36, 0.16, 0.22);
+    if (this.faction === 'T') {
+      part(group, this.helmetMat, 0, 2.035, 0.035, 0.46, 0.15, 0.48);
+      part(group, this.accentMat, 0, 1.96, -0.235, 0.46, 0.06, 0.035);
+      part(group, this.beltMat, 0, 1.78, -0.238, 0.38, 0.08, 0.025);
+      part(group, this.helmetMat, 0.23, 1.88, 0.02, 0.07, 0.16, 0.15);
+    } else {
+      part(group, this.helmetMat, 0, 2.035, 0.005, 0.47, 0.21, 0.48);
+      part(group, this.beltMat, 0, 1.94, -0.235, 0.44, 0.07, 0.035);
+      part(group, this.accentMat, 0, 2.04, -0.254, 0.12, 0.035, 0.012);
+      part(group, this.beltMat, 0.23, 1.88, 0, 0.08, 0.18, 0.16);
+    }
 
     // Two arms; the right forearm carries the rifle, the left supports the handguard.
     const armR = new T.Group();

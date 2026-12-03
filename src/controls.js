@@ -12,15 +12,22 @@ export class Controls {
     this.keys = {};
     this.active = false;
     this.pendingPointerLock = false;
-    this._pendingLockHandler = () => {
+    this.lockRequestInFlight = false;
+    this.lockRequestStartedAt = 0;
+    this._pendingLockHandler = event => {
       if (!this.pendingPointerLock || !this.active || this.isTouch) return;
+      const target = event?.target;
+      if (target?.closest?.('button, input, select, textarea, a, [data-no-pointer-lock], .bf-menu')) return;
       this.requestLock();
     };
-    this.element.addEventListener('pointerdown', this._pendingLockHandler);
+    document.addEventListener('pointerdown', this._pendingLockHandler, true);
     document.addEventListener('pointerlockchange', () => {
+      this.lockRequestInFlight = false;
       if (document.pointerLockElement === this.element) this.pendingPointerLock = false;
+      else if (this.active && !this.isTouch) this.pendingPointerLock = true;
     });
     document.addEventListener('pointerlockerror', () => {
+      this.lockRequestInFlight = false;
       if (this.active && !this.isTouch) this.pendingPointerLock = true;
     });
 
@@ -188,15 +195,38 @@ this.recoilCurrentYaw = 0;
   }
 
   requestLock() {
-    if (!this.active || this.isTouch || document.pointerLockElement === this.element) return true;
+    if (!this.active || this.isTouch || document.pointerLockElement === this.element) {
+      if (document.pointerLockElement === this.element) this.pendingPointerLock = false;
+      return true;
+    }
+    if (this.lockRequestInFlight) {
+      if (performance.now() - this.lockRequestStartedAt < 700) return false;
+      this.lockRequestInFlight = false;
+    }
     try {
+      this.lockRequestStartedAt = performance.now();
+      this.lockRequestInFlight = true;
+      this.pendingPointerLock = true;
       const result = this.element.requestPointerLock?.();
+      window.setTimeout(() => {
+        if (this.lockRequestInFlight && document.pointerLockElement !== this.element) {
+          this.lockRequestInFlight = false;
+          this.pendingPointerLock = true;
+        }
+      }, 800);
       if (result && typeof result.then === 'function') {
-        result.then(() => { this.pendingPointerLock = false; }).catch(() => { this.pendingPointerLock = true; });
+        result.then(() => {
+          this.lockRequestInFlight = false;
+          if (document.pointerLockElement === this.element) this.pendingPointerLock = false;
+        }).catch(() => {
+          this.lockRequestInFlight = false;
+          this.pendingPointerLock = true;
+        });
       }
-      this.pendingPointerLock = false;
+
       return true;
     } catch (err) {
+      this.lockRequestInFlight = false;
       this.pendingPointerLock = true;
       return false;
     }
@@ -205,6 +235,7 @@ this.recoilCurrentYaw = 0;
   deactivate() {
     this.active = false;
     this.pendingPointerLock = false;
+    this.lockRequestInFlight = false;
     this.keys = {};
     this.moveX = 0;
     this.moveZ = 0;

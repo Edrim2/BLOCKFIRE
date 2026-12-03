@@ -11,6 +11,9 @@ export class Zombies {
     this.hitboxMap = new Map();
     this.windows = [];
     this.wallWeapons = [];
+    this.unlockables = [];
+    this.stairSteps = [];
+    this.secondFloorUnlocked = false;
     this.mapGroup = null;
     this.mapColliders = [];
     this.mapLights = [];
@@ -105,29 +108,37 @@ export class Zombies {
   }
 
   addWallRun(axis, fixed, start, end, windowCenter, windowWidth, floorY, wallHeight, color) {
+    const alongOrigin = axis === 'x' ? this.origin.x : this.origin.z;
+    const aStart = alongOrigin + start;
+    const aEnd = alongOrigin + end;
+    const center = alongOrigin + windowCenter;
     const half = windowWidth / 2;
-    const leftEnd = windowCenter - half;
-    const rightStart = windowCenter + half;
+    const leftEnd = center - half;
+    const rightStart = center + half;
     const addRun = (a, b) => {
       if (b - a < 0.2) return;
       const middle = (a + b) / 2;
-      if (axis === 'x') this.addBox(middle, floorY + wallHeight / 2, fixed, b - a, wallHeight, 0.42, color, true);
-      else this.addBox(fixed, floorY + wallHeight / 2, middle, 0.42, wallHeight, b - a, color, true);
+      if (axis === 'x') {
+        this.addBox(middle, floorY + wallHeight / 2, fixed, b - a, wallHeight, 0.42, color, true);
+      } else {
+        this.addBox(fixed, floorY + wallHeight / 2, middle, 0.42, wallHeight, b - a, color, true);
+      }
     };
-    addRun(start, leftEnd);
-    addRun(rightStart, end);
-    // Sill and lintel close the vertical parts of the opening; boards fill the center.
+    addRun(aStart, leftEnd);
+    addRun(rightStart, aEnd);
+
     const sillH = 0.72;
-    const lintelBottom = 2.75;
-    const center = windowCenter;
+    const lintelBottom = 2.85;
     if (axis === 'x') {
       this.addBox(center, floorY + sillH / 2, fixed, windowWidth, sillH, 0.42, color, false);
-      this.addBox(center, floorY + (wallHeight + lintelBottom) / 2, fixed, windowWidth, wallHeight - lintelBottom, 0.42, color, true);
+      this.addBox(center, floorY + (wallHeight + lintelBottom) / 2, fixed,
+        windowWidth, wallHeight - lintelBottom, 0.42, color, true);
       const outward = fixed < this.origin.z ? { x: 0, z: -1 } : { x: 0, z: 1 };
       this.createWindow(axis, center, fixed, outward, windowWidth);
     } else {
       this.addBox(fixed, floorY + sillH / 2, center, 0.42, sillH, windowWidth, color, false);
-      this.addBox(fixed, floorY + (wallHeight + lintelBottom) / 2, center, 0.42, wallHeight - lintelBottom, windowWidth, color, true);
+      this.addBox(fixed, floorY + (wallHeight + lintelBottom) / 2, center,
+        0.42, wallHeight - lintelBottom, windowWidth, color, true);
       const outward = fixed < this.origin.x ? { x: -1, z: 0 } : { x: 1, z: 0 };
       this.createWindow(axis, fixed, center, outward, windowWidth);
     }
@@ -211,7 +222,7 @@ export class Zombies {
     return true;
   }
 
-  buildNachtMap() {
+  buildWarehouseMap() {
     const T = this.THREE;
     const ox = this.origin.x;
     const oz = this.origin.z;
@@ -220,92 +231,160 @@ export class Zombies {
     this.mapColliders = [];
     this.windows = [];
     this.wallWeapons = [];
-    this.room = { minX: ox - 14, maxX: ox + 14, minZ: oz - 12, maxZ: oz + 12 };
+    this.unlockables = [];
+    this.spawnPoints = [];
+    this.secondFloorUnlocked = false;
+    this.room = { minX: ox - 21, maxX: ox + 21, minZ: oz - 17, maxZ: oz + 17 };
 
-    // Snow-grey concrete exterior and the main spawn room.
-    this.addBox(ox, -0.12, oz, 58, 0.24, 58, 0x3b3d3d, false);
-    this.addBox(ox, -0.06, oz, 29, 0.12, 25, 0x504b43, false);
-    const wall = 0x77746b;
-    const floor = 0x514d45;
-    this.addBox(ox, 0.04, oz, 27.4, 0.08, 23.4, floor, false);
+    this.addBox(ox, -0.16, oz, 82, 0.32, 74, 0x43494a, false);
 
-    // Four boarded windows around the spawn room. Their gaps are the horde entry points.
-    this.addWallRun('x', oz - 12, -14, 14, 0, 3.6, 0, 4.0, wall);
-    this.addWallRun('x', oz + 12, -14, 14, 1.5, 3.6, 0, 4.0, wall);
-    this.addWallRun('z', ox - 14, -12, 12, -1.5, 3.6, 0, 4.0, wall);
-    this.addWallRun('z', ox + 14, -12, 12, 0, 3.6, 0, 4.0, wall);
+    const wall = 0x545b5c;
+    const wallDark = 0x3b4245;
+    const beam = 0x252d31;
+    const floorStripe = 0x77766d;
+    const windowWidth = 4.2;
+    const mainHeight = 7.4;
 
-    // A short, open rear corridor and a utility alcove create a small second route.
-    this.addBox(ox - 5.2, 1.9, oz - 17.5, 0.42, 3.8, 11, 0x67645d, true);
-    this.addBox(ox + 5.2, 1.9, oz - 17.5, 0.42, 3.8, 11, 0x67645d, true);
-    this.addBox(ox, 3.9, oz - 17.5, 10.8, 0.3, 11, 0x45423e, false);
-    this.addBox(ox, -0.04, oz - 17.5, 10, 0.08, 11, 0x4f4a43, false);
-    // Side room partitions leave a central doorway.
-    this.addBox(ox - 9, 1.8, oz + 18, 0.4, 3.6, 10, 0x605e58, true);
-    this.addBox(ox + 9, 1.8, oz + 18, 0.4, 3.6, 10, 0x605e58, true);
-    this.addBox(ox, 3.7, oz + 18, 18, 0.3, 10, 0x494640, false);
-    this.addBox(ox, -0.04, oz + 18, 17.5, 0.08, 10, 0x4d4942, false);
+    this.addWallRun('x', oz - 17, -21, 21, 0, windowWidth, 0, mainHeight, wall);
+    this.addWallRun('x', oz + 17, -21, 21, 0, windowWidth, 0, mainHeight, wall);
+    this.addWallRun('z', ox - 21, -17, 17, 0, windowWidth, 0, mainHeight, wall);
+    this.addWallRun('z', ox + 21, -17, 17, 0, windowWidth, 0, mainHeight, wall);
 
-    // Ceiling beams, hanging lamps and battered cover.
-    for (let x = -10; x <= 10; x += 5) {
-      this.addBox(ox + x, 3.83, oz, 0.18, 0.25, 23, 0x393936, false);
+    this.addBox(ox, 7.58, oz, 42.5, 0.36, 34.5, 0x30383b, false);
+    for (let x = -18; x <= 18; x += 6) {
+      this.addBox(ox + x, 7.22, oz, 0.24, 0.42, 34, beam, false);
     }
-    for (const [x, z] of [[-7, -5], [7, -5], [-7, 6], [7, 6]]) {
-      this.addBox(ox + x, 1.05, oz + z, 2.4, 2.1, 1.4, 0x4a4a45, true);
-      this.addBox(ox + x, 2.14, oz + z, 2.45, 0.12, 1.45, 0x766d5d, false);
+    for (let z = -14; z <= 14; z += 7) {
+      this.addBox(ox, 7.14, oz + z, 42, 0.18, 0.20, 0x465054, false);
     }
-    for (const [x, z] of [[-4, -3], [4, 3]]) {
-      const lamp = new T.PointLight(0xffbd76, 1.35, 18, 2);
-      lamp.position.set(ox + x, 3.2, oz + z);
+
+    for (const x of [-20.55, 20.55]) {
+      for (let z = -13; z <= 13; z += 6.5) {
+        this.addBox(ox + x, 3.55, oz + z, 0.30, 7.05, 0.34, beam, false);
+        this.addBox(ox + x * 0.985, 5.95, oz + z, 0.34, 0.12, 0.42, 0x737a79, false);
+      }
+    }
+    for (const z of [-16.55, 16.55]) {
+      for (let x = -15; x <= 15; x += 7.5) {
+        this.addBox(ox + x, 3.55, oz + z, 0.34, 7.05, 0.30, beam, false);
+      }
+    }
+    for (let x = -17; x <= 17; x += 4) {
+      this.addBox(ox + x, 0.045, oz, 0.035, 0.02, 31.5, floorStripe, false);
+    }
+    for (const [x, z] of [[-12, -9], [12, -9], [-12, 9], [12, 9]]) {
+      this.addBox(ox + x, 0.065, oz + z, 2.8, 0.02, 0.08, 0xb59a55, false);
+    }
+
+    const hallLen = 14;
+    const hallWidth = 6.0;
+    const hallHeight = 4.8;
+    for (const sign of [-1, 1]) {
+      const center = oz + sign * 24;
+      this.addBox(ox - hallWidth / 2, hallHeight / 2, center, 0.42, hallHeight, hallLen, wallDark, true);
+      this.addBox(ox + hallWidth / 2, hallHeight / 2, center, 0.42, hallHeight, hallLen, wallDark, true);
+      this.addBox(ox, hallHeight + 0.03, center, hallWidth + 0.35, 0.24, hallLen, beam, false);
+      this.addBox(ox, hallHeight / 2, oz + sign * 31, hallWidth + 0.35, hallHeight, 0.42, wallDark, true);
+      for (const x of [-2.78, 2.78]) {
+        this.addBox(ox + x, 2.4, oz + sign * 24, 0.08, 4.9, hallLen - 0.8, 0x707777, false);
+      }
+    }
+    for (const sign of [-1, 1]) {
+      const center = ox + sign * 28;
+      this.addBox(center, hallHeight / 2, oz - hallWidth / 2, hallLen, hallHeight, 0.42, wallDark, true);
+      this.addBox(center, hallHeight / 2, oz + hallWidth / 2, hallLen, hallHeight, 0.42, wallDark, true);
+      this.addBox(center, hallHeight + 0.03, oz, hallLen, 0.24, hallWidth + 0.35, beam, false);
+      this.addBox(ox + sign * 35, hallHeight / 2, oz, 0.42, hallHeight, hallWidth + 0.35, wallDark, true);
+      for (const z of [-2.78, 2.78]) {
+        this.addBox(ox + sign * 28, 2.4, oz + z, hallLen - 0.8, 4.9, 0.08, 0x707777, false);
+      }
+    }
+
+    const signMat = new T.MeshLambertMaterial({ color: 0x9a7136, emissive: 0x231707 });
+    for (const [x, z, sx, sz] of [
+      [0, -16.72, 2.0, 0.12], [0, 16.72, 2.0, 0.12],
+      [-20.72, 0, 0.12, 2.0], [20.72, 0, 0.12, 2.0]
+    ]) {
+      const sign = new T.Mesh(new T.BoxGeometry(sx, 0.48, sz), signMat);
+      sign.position.set(ox + x, 3.18, oz + z);
+      this.mapGroup.add(sign);
+    }
+
+    this.addBox(ox + 12.7, 3.70, oz - 4.2, 14.5, 0.20, 13.0, 0x555c5d, true);
+    this.stairSteps = [];
+    const stairRise = 0.45;
+    for (let i = 0; i < 8; i++) {
+      const top = (i + 1) * stairRise;
+      const step = this.addBox(ox + 12.7, top - stairRise / 2, oz + 9.8 - i * 1.05,
+        3.25, stairRise, 1.04, i % 2 ? 0x666a68 : 0x77766d, true);
+      this.stairSteps.push(step);
+    }
+    this.addBox(ox + 12.7, 4.28, oz - 10.45, 14.5, 1.15, 0.22, beam, true);
+    this.addBox(ox + 19.75, 4.28, oz - 4.2, 0.22, 1.15, 13.0, beam, true);
+    this.addBox(ox + 12.7, 7.1, oz - 4.2, 14.5, 0.18, 13.0, beam, false);
+    this.addBox(ox + 6.0, 2.7, oz - 4.2, 0.24, 5.4, 13.0, wallDark, true);
+
+    const crateSet = [];
+    const crateSpecs = [
+      [11.35, 0.72, 10.8, 1.75, 1.42, 1.45, 0x725638],
+      [13.15, 0.62, 10.45, 1.45, 1.22, 1.30, 0x624b31],
+      [12.15, 1.78, 10.65, 1.25, 1.05, 1.15, 0x7b6040],
+      [14.15, 0.48, 11.35, 1.1, 0.92, 1.0, 0x5d492f]
+    ];
+    for (const [x, y, z, sx, sy, sz, color] of crateSpecs) {
+      const crateGroup = new T.Group();
+      this.mapGroup.add(crateGroup);
+      const item = this.addBox(ox + x, y, oz + z, sx, sy, sz, color, true, { parent: crateGroup });
+      this.addBox(ox + x, y + sy * 0.2, oz + z - sz / 2 - 0.012,
+        sx * 0.76, 0.07, 0.025, 0x3c3021, false, { parent: crateGroup });
+      crateSet.push({ mesh: crateGroup, collider: item.collider });
+    }
+    this.unlockables.push({
+      type: 'stairs', name: 'SEGUNDO PISO', price: 1800,
+      x: ox + 12.7, z: oz + 12.0, items: crateSet
+    });
+
+    for (const [x, z] of [[-12, -8], [0, -8], [12, -8], [-12, 8], [0, 8], [12, 8]]) {
+      const lamp = new T.PointLight(0xffc27a, 0.8, 13, 2);
+      lamp.position.set(ox + x, 6.75, oz + z);
       this.mapGroup.add(lamp);
       this.mapLights.push(lamp);
-      this.addBox(ox + x, 3.54, oz + z, 0.65, 0.12, 0.65, 0xe0b776, false,
-        { material: new T.MeshBasicMaterial({ color: 0xffc77d }) });
+      const housing = new T.Mesh(new T.BoxGeometry(0.9, 0.12, 0.42),
+        new T.MeshBasicMaterial({ color: 0xffd79b }));
+      housing.position.set(ox + x, 7.02, oz + z);
+      this.mapGroup.add(housing);
     }
 
-    // Outdoor debris, fence posts and dead trees make the outside spawn zone readable.
-    const fenceColor = 0x34383a;
-    for (const [x, z, sx, sz] of [
-      [-25, -23, 15, 0.25], [25, -23, 15, 0.25], [-25, 23, 15, 0.25], [25, 23, 15, 0.25]
-    ]) {
-      this.addBox(ox + x, 0.72, oz + z, sx, 1.44, sz, fenceColor, true);
-    }
-    for (const [x, z] of [[-22, -17], [21, -19], [-22, 18], [23, 19], [0, -26], [0, 26]]) {
-      this.addBox(ox + x, 0.7, oz + z, 1.6, 1.4, 1.6, 0x393b39, true);
-      this.addBox(ox + x + 0.1, 1.48, oz + z, 1.85, 0.16, 1.8, 0x5b5043, false);
-    }
-    for (const [x, z] of [[-25, 0], [25, 0], [-17, -25], [18, 25]]) {
-      this.addBox(ox + x, 1.9, oz + z, 0.34, 3.8, 0.34, 0x403b32, false);
-      this.addBox(ox + x, 3.85, oz + z, 2.2, 0.24, 0.28, 0x49443a, false);
-    }
-
-    // Wall-buy plaques, each with a recognizable low-poly weapon silhouette.
     const wallBuySpecs = [
-      { index: 1, name: 'RIFLE', price: 1200, x: ox - 12.8, z: oz - 7.5, side: 'west' },
-      { index: 4, name: 'SMG', price: 1000, x: ox + 12.8, z: oz - 7.5, side: 'east' },
-      { index: 2, name: 'SHOTGUN', price: 1500, x: ox - 12.8, z: oz + 7.2, side: 'west' },
-      { index: 5, name: 'SNIPER', price: 2200, x: ox + 12.8, z: oz + 7.2, side: 'east' }
+      { index: 1, name: 'RIFLE', price: 1200, x: ox - 18.2, z: oz - 8.0, panelX: ox - 20.75, side: 'west' },
+      { index: 4, name: 'SMG', price: 1000, x: ox + 18.2, z: oz - 8.0, panelX: ox + 20.75, side: 'east' },
+      { index: 2, name: 'SHOTGUN', price: 1500, x: ox - 18.2, z: oz + 8.0, panelX: ox - 20.75, side: 'west' },
+      { index: 5, name: 'SNIPER', price: 2200, x: ox + 17.0, z: oz - 4.0, panelX: ox + 19.85, side: 'east', upper: true }
     ];
     for (const spec of wallBuySpecs) {
-      const panel = this.addBox(spec.x, 2.0, spec.z, 0.12, 1.4, 2.7, 0x252a2b, false);
-      const glowMat = new T.MeshBasicMaterial({ color: 0xd2a85f });
-      const bar = new T.Mesh(new T.BoxGeometry(0.18, 0.13, 1.6), glowMat);
-      bar.position.set(spec.x + (spec.side === 'west' ? 0.11 : -0.11), 2.28, spec.z);
+      const panel = this.addBox(spec.panelX, spec.upper ? 4.55 : 2.1, spec.z,
+        0.14, spec.upper ? 1.25 : 1.45, 2.5, 0x222a2d, false);
+      const sideDir = spec.side === 'west' ? 1 : -1;
+      const bar = new T.Mesh(new T.BoxGeometry(0.16, 0.11, 1.7),
+        new T.MeshBasicMaterial({ color: 0xd6a14b }));
+      bar.position.set(spec.panelX + sideDir * 0.11, spec.upper ? 4.78 : 2.42, spec.z);
       this.mapGroup.add(bar);
-      const barrel = new T.Mesh(new T.BoxGeometry(0.15, 0.1, spec.index === 5 ? 1.5 : 0.9), new T.MeshLambertMaterial({ color: 0x89918e }));
-      barrel.position.set(bar.position.x, 1.95, spec.z - 0.15);
+      const barrel = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 1.15, 8),
+        new T.MeshLambertMaterial({ color: 0x89918e }));
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(spec.panelX + sideDir * 0.14, spec.upper ? 4.48 : 2.08, spec.z - 0.15);
       this.mapGroup.add(barrel);
-      const grip = new T.Mesh(new T.BoxGeometry(0.15, 0.32, 0.25), new T.MeshLambertMaterial({ color: 0x343a38 }));
-      grip.position.set(bar.position.x, 1.74, spec.z + 0.12);
-      this.mapGroup.add(grip);
+      const stock = new T.Mesh(new T.BoxGeometry(0.12, 0.28, 0.22),
+        new T.MeshLambertMaterial({ color: 0x343a38 }));
+      stock.position.set(spec.panelX + sideDir * 0.14, spec.upper ? 4.28 : 1.87, spec.z + 0.12);
+      this.mapGroup.add(stock);
       this.wallWeapons.push({ ...spec, mesh: panel.mesh });
     }
 
-    // Outside spawn points are tied to the four boarded windows.
-    this.spawnPoints = this.windows.map((w, i) => ({
-      x: w.outside.x + w.outward.x * (1.5 + (i % 2) * 1.1),
-      z: w.outside.z + w.outward.z * (1.5 + (i % 2) * 1.1),
-      window: w
+    this.spawnPoints = this.windows.map(window => ({
+      x: window.outside.x + window.outward.x * 3.6,
+      z: window.outside.z + window.outward.z * 3.6,
+      window
     }));
 
     this.mapGroup.traverse(obj => {
@@ -314,12 +393,16 @@ export class Zombies {
         obj.receiveShadow = true;
       }
     });
-    return { x: ox, y: 1.7, z: oz + 2.5 };
+    return { x: ox, y: 1.7, z: oz + 4.2 };
+  }
+
+  buildNachtMap() {
+    return this.buildWarehouseMap();
   }
 
   enterNachtMap() {
     this.clear();
-    this.buildNachtMap();
+    this.buildWarehouseMap();
     this.active = true;
     this.wave = 0;
     this.state.points = 500;
@@ -331,7 +414,7 @@ export class Zombies {
     this.setHudVisible(true);
     this.setWaveHud('PREPARE-SE');
     this.updatePointsHud();
-    this.onMessage?.('RECONSTRUA AS JANELAS E PREPARE-SE');
+    this.onMessage?.('ARMAZÉM · RECONSTRUA AS JANELAS E PREPARE-SE');
     return this.spawn;
   }
 
@@ -352,9 +435,12 @@ export class Zombies {
     if (!this.spawnPoints.length) return null;
     const window = this.spawnPoints[Math.floor(Math.random() * this.spawnPoints.length)].window;
     const offset = 2.5 + Math.random() * 2.0;
+    const lateral = (Math.random() - 0.5) * 1.1;
+    const tangentX = window.axis === 'x' ? 1 : 0;
+    const tangentZ = window.axis === 'z' ? 1 : 0;
     return {
-      x: window.outside.x + window.outward.x * offset + (Math.random() - 0.5) * 1.4,
-      z: window.outside.z + window.outward.z * offset + (Math.random() - 0.5) * 1.4,
+      x: window.outside.x + window.outward.x * offset + tangentX * lateral,
+      z: window.outside.z + window.outward.z * offset + tangentZ * lateral,
       window
     };
   }
@@ -667,15 +753,25 @@ export class Zombies {
     let bestD = 3.4;
     for (const window of this.windows) {
       const d = Math.hypot(position.x - window.x, position.z - window.z);
-      if (d < bestD && (window.hp < window.maxHp || window.broken)) {
+      const vertical = Math.abs(position.y - 1.7);
+      if (d < bestD && vertical < 2.1 && (window.hp < window.maxHp || window.broken)) {
         best = { type: 'window', object: window, distance: d };
         bestD = d;
       }
     }
     for (const buy of this.wallWeapons) {
       const d = Math.hypot(position.x - buy.x, position.z - buy.z);
-      if (d < bestD) {
+      const targetY = buy.upper ? 5.25 : 1.7;
+      if (d < bestD && Math.abs(position.y - targetY) < 2.2) {
         best = { type: 'weapon', object: buy, distance: d };
+        bestD = d;
+      }
+    }
+    for (const unlock of this.unlockables) {
+      if (unlock.unlocked) continue;
+      const d = Math.hypot(position.x - unlock.x, position.z - unlock.z);
+      if (d < bestD && Math.abs(position.y - 1.7) < 2.0) {
+        best = { type: 'unlock', object: unlock, distance: d };
         bestD = d;
       }
     }
@@ -689,6 +785,7 @@ export class Zombies {
       return null;
     }
     if (found.type === 'window') this.beginInteractHud(`E · RECONSTRUIR BARRICADA (+10 POR TÁBUA)`);
+    else if (found.type === 'unlock') this.beginInteractHud(`E · DESTRUIR CAIXAS · LIBERAR ${found.object.name} · ${found.object.price} PONTOS`);
     else this.beginInteractHud(`E · COMPRAR ${found.object.name} · ${found.object.price} PONTOS`);
     return found;
   }
@@ -714,6 +811,23 @@ export class Zombies {
         if (!this.mapColliders.includes(w.collider)) this.mapColliders.push(w.collider);
       }
       this.onMessage?.('BARRICADA RECONSTRUÍDA');
+    } else if (found.type === 'unlock') {
+      const unlock = found.object;
+      if ((this.state.points || 0) < unlock.price) {
+        this.onMessage?.('PONTOS INSUFICIENTES');
+        return true;
+      }
+      this.state.points -= unlock.price;
+      unlock.unlocked = true;
+      this.secondFloorUnlocked = true;
+      for (const item of unlock.items || []) {
+        item.mesh.visible = false;
+        const index = this.colliders.indexOf(item.collider);
+        if (index >= 0) this.colliders.splice(index, 1);
+        const mapIndex = this.mapColliders.indexOf(item.collider);
+        if (mapIndex >= 0) this.mapColliders.splice(mapIndex, 1);
+      }
+      this.onMessage?.('SEGUNDO PISO LIBERADO');
     } else {
       const buy = found.object;
       if ((this.state.points || 0) < buy.price) {
@@ -820,6 +934,10 @@ export class Zombies {
     this.mapGroup = null;
     this.windows = [];
     this.wallWeapons = [];
+    this.unlockables = [];
+    this.stairSteps = [];
+    this.secondFloorUnlocked = false;
+    this.spawnPoints = [];
     this.mapLights = [];
     this.room = null;
   }

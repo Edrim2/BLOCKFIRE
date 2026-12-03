@@ -125,7 +125,7 @@ function materialSpec(name) {
 
 export function createCS(THREE, scene, world, state, camera, sun, renderer) {
   const colliders = world.colliders;
-  const allyPack = new Allies(THREE, scene, colliders);
+  const allyPack = new Allies(THREE, scene, colliders, 'T');
   const BOX = new THREE.BoxGeometry(1, 1, 1);
 
   let saved = null;
@@ -836,7 +836,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     const spawn = { x: OX + currentMap.ctSpawn.x, z: OZ + currentMap.ctSpawn.z };
     for (let i = 0; i < 5; i++) {
       const spot = freeSpot(spawn.x + (i - 2) * 3, spawn.z + ((i % 2) * 2 - 1));
-      enemies.spawn(spot.x, spot.z);
+      enemies.spawn(spot.x, spot.z, 'CT');
       const e = enemies.list[enemies.list.length - 1];
       e.index = i;
       e.role = i < 2 ? 'cauteloso' : (i < 4 ? 'agressivo' : 'flanqueador');

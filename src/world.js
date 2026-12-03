@@ -23,6 +23,7 @@ function mulberry32(seed) {
 }
 
 export function createWorld(THREE, scene) {
+  const sceneChildrenBeforeWorld = new Set(scene.children);
   const colliders = [];
   const targets = [];
   const windows = [];
@@ -751,19 +752,17 @@ export function createWorld(THREE, scene) {
       if (collision) {
         const c = { minX: mesh.position.x-sx/2, maxX: mesh.position.x+sx/2,
           minY: y-sy/2, maxY: y+sy/2, bottom: y-sy/2, top: y+sy/2,
-          minZ: mesh.position.z-sz/2, maxZ: mesh.position.z+sz/2 };
+          minZ: mesh.position.z-sz/2, maxZ: mesh.position.z+sz/2, noBulletHole: true };
         colliders.push(c); devColliders.push(c);
       }
       return mesh;
     };
     add(0, -0.12, 0, 46, 0.24, 42, floorMat, false);
-    // Four solid perimeter walls plus a ceiling make this an enclosed test room.
     add(0, 3.0, -21, 46, 6, 0.6, gray, true);
     add(0, 3.0, 21, 46, 6, 0.6, gray, true);
     add(-23, 3.0, 0, 0.6, 6, 42, gray, true);
     add(23, 3.0, 0, 0.6, 6, 42, gray, true);
     add(0, 6.15, 0, 46, 0.3, 42, gray, false);
-    // Gray developer grid and numbered lane blocks.
     for (let x = -20; x <= 20; x += 4) add(x, 0.012, 0, 0.035, 0.018, 40, trim, false);
     for (let z = -18; z <= 18; z += 4) add(0, 0.013, z, 44, 0.018, 0.035, trim, false);
     for (const [x,z,h] of [[-14,-8,1.2],[-7,-8,2.2],[0,-8,3.2],[7,-8,2.2],[14,-8,1.2],[-14,9,1.2],[14,9,1.2]]) {
@@ -800,5 +799,15 @@ export function createWorld(THREE, scene) {
     devGroup = null;
   };
 
-  return { colliders, targets, windows, spawns, sky, explode, devSpawns, enterDeveloperMap, exitDeveloperMap };
+  const baseMapObjects = scene.children.filter(object =>
+    !sceneChildrenBeforeWorld.has(object) && !object.isLight
+  );
+  const setBaseMapVisible = visible => {
+    for (const object of baseMapObjects) object.visible = !!visible;
+  };
+
+  return {
+    colliders, targets, windows, spawns, sky, explode, devSpawns,
+    enterDeveloperMap, exitDeveloperMap, setBaseMapVisible
+  };
 }

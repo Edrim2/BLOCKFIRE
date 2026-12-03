@@ -88,27 +88,32 @@ export class Enemies {
   }
 
   // Cria um inimigo no ponto (x, z), que também é o ponto de volta
-  spawn(x, z) {
+  spawn(x, z, team = 'BANDIT') {
     const THREE = this.THREE;
+    const isCT = team === 'CT';
+    const isT = team === 'T';
     const group = new THREE.Group();
     group.rotation.order = 'YXZ'; // a queda acontece no sentido em que ele olha
     group.position.set(x, 0, z);
     this.scene.add(group);
 
     // Cores do uniforme
-    const shirt = 0x8c2f2f;
-    const pants = 0x2d3446;
+    const shirt = isCT ? 0x26394a : isT ? 0x756044 : 0x8c2f2f;
+    const pants = isCT ? 0x303a43 : isT ? 0x514538 : 0x2d3446;
     const boots = 0x1b1b1b;
-    const vest = 0x3d3f45;
-    const belt = 0x2a2a2a;
-    const pack = 0x4d5b3a;
+    const vest = isCT ? 0x59634c : isT ? 0x8a7650 : 0x3d3f45;
+    const belt = isCT ? 0x242c30 : 0x2a2a2a;
+    const pack = isCT ? 0x4b5949 : 0x62533b;
     const skin = 0xd9a77e;
-    const hair = 0x2b1d14;
+    const hair = isCT ? 0x24292d : 0x2b1d14;
+    const armorAccent = isCT ? 0x77836a : 0x9a8459;
+    const headGear = isCT ? 0x303c42 : 0x5e4e3b;
     const gunDark = 0x222222;
     const stock = 0x5a4632;
 
     const e = {
       group,
+      team,
       homeX: x,
       homeZ: z,
       x,
@@ -161,6 +166,22 @@ export class Enemies {
     this.part(group, pack, 0, 1.25, 0.3, 0.6, 0.7, 0.3);
     this.part(group, skin, 0, 1.85, 0, 0.42, 0.42, 0.42);
     this.part(group, hair, 0, 2.06, 0.02, 0.44, 0.12, 0.44);
+    if (isCT) {
+      this.part(group, headGear, 0, 2.12, 0, 0.48, 0.20, 0.48);
+      this.part(group, 0x171f25, 0, 1.90, -0.218, 0.34, 0.14, 0.035);
+      this.part(group, 0x242d32, -0.26, 1.86, 0, 0.08, 0.22, 0.16);
+      this.part(group, 0x242d32, 0.26, 1.86, 0, 0.08, 0.22, 0.16);
+      this.part(group, armorAccent, 0, 1.28, -0.245, 0.48, 0.28, 0.045);
+      this.part(group, 0x2b3435, -0.22, 1.10, -0.25, 0.14, 0.16, 0.06);
+      this.part(group, 0x2b3435, 0.22, 1.10, -0.25, 0.14, 0.16, 0.06);
+    } else if (isT) {
+      this.part(group, headGear, 0, 2.10, 0.02, 0.46, 0.17, 0.46);
+      this.part(group, 0x302a23, 0, 1.81, -0.22, 0.34, 0.20, 0.035);
+      this.part(group, 0x9b8459, 0, 1.34, -0.25, 0.10, 0.68, 0.05);
+      this.part(group, 0x9b8459, 0, 1.34, -0.25, 0.58, 0.10, 0.05);
+      this.part(group, 0x51412e, -0.25, 1.13, -0.22, 0.13, 0.18, 0.08);
+      this.part(group, 0x51412e, 0.25, 1.13, -0.22, 0.13, 0.18, 0.08);
+    }
 
     // Ombro direito: braço, mão e arma giram juntos ao atirar
     const arm = new THREE.Group();
@@ -526,6 +547,7 @@ export class Enemies {
     return !this.colliders.some(c => this.segmentHitsBox(x0, z0, x1, z1, c));
   }
 
+  // Shared AI navigation: smooth acceleration, obstacle steering and sub-stepped movement.
   moveEnemy(e, dx, dz, dt = 0) {
     if (dt > 0) {
       const alpha = 1 - Math.exp(-dt * 10);
@@ -605,6 +627,7 @@ damagePlayer(amount) {
     this.tracers.push({ group, core, glow, life: 0.11, max: 0.11 });
   }
 
+  // Enemy fire uses a controlled burst, with aim error affected by distance and movement.
   shoot(e, pos, dist, tgt) {
     e.recoil = Math.min(0.55, (e.recoil || 0) + 0.32);
     e.group.updateMatrixWorld(true);
