@@ -1,3 +1,4 @@
+import { AIPathing } from './ai.js';
 // Modo Squad: mapa híbrido e pequeno (pátio com rampa em escada, deque elevado, prédio com
 // escada até o telhado, blocos de cobertura e muros baixos). Fica longe da cidade, em (600, 600).
 // Rodadas: quem elimina o time adversário vence a rodada e ganha 1 ponto. Vence a partida
@@ -280,14 +281,17 @@ export function createSquad(THREE, scene, world, state, camera) {
   // Papéis: cada aliado decide sozinho, de acordo com o seu papel
   const ROLES = ['ataque', 'cobertura', 'flanco'];
 
-  // Anda sem atravessar paredes (objetos com topo acima de 0,6 bloqueiam)
+  // Shared steering + collision handling keeps Squad allies consistent with CS and horde bots.
   const moveAlly = (a, dx, dz) => {
-    const r = 0.5;
-    const blockedAt = (x, z) => colliders.some(co =>
-      x + r > co.minX && x - r < co.maxX && z + r > co.minZ && z - r < co.maxZ && (co.top ?? 99) > 0.6
-    );
-    if (!blockedAt(a.x + dx, a.z)) a.x += dx;
-    if (!blockedAt(a.x, a.z + dz)) a.z += dz;
+    const distance = Math.hypot(dx, dz);
+    if (distance < 0.001) return false;
+    return AIPathing.moveTowards(a, { x: a.x + dx, z: a.z + dz }, distance, colliders, {
+      radius: 0.5,
+      height: 1.85,
+      maxStep: 0.22,
+      side: a.role === 'flanco' ? -1 : 1,
+      preference: a.role === 'flanco' ? -1 : 1
+    });
   };
 
   let allyDmgMul = 1;

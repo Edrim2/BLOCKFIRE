@@ -67,7 +67,19 @@ const CSS = `
 .bf-guns{background:linear-gradient(135deg,#c2662a,#7a3d18);}
 .bf-zombies{background:linear-gradient(135deg,#557b45,#273a2b);}
 .bf-cfg{background:linear-gradient(135deg,#4b5c69,#2a3640);}
-.bf-map{background:linear-gradient(135deg,#3f6fa8,#24466e);grid-column:2 / span 2;cursor:default;}
+.bf-map{background:linear-gradient(135deg,#3f6fa8,#24466e);grid-column:2 / span 2;}
+.bf-mapview,.bf-armory{height:100%;overflow:auto;background:#0b1218aa;border-radius:12px;padding:16px;box-sizing:border-box;}
+.bf-mapbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 18px;}
+.bf-mapbar select{padding:10px;border-radius:7px;border:1px solid #ffffff33;background:#182731;color:#fff;font:700 14px system-ui;}
+.bf-mapchoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;}
+.bf-mapchoice{border:1px solid #ffffff33;background:#1d2c35;color:#fff;border-radius:9px;padding:14px;text-align:left;cursor:pointer;font:800 14px system-ui;}
+.bf-mapchoice.on{border-color:#ff9f1c;background:#49371f;}
+.bf-mapchoice small{display:block;font-weight:500;opacity:.75;margin-top:5px;}
+.bf-armory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;}
+.bf-weapon-card{background:#14222b;border:1px solid #ffffff22;border-radius:10px;padding:13px;}
+.bf-weapon-card h3{margin:0 0 8px;color:#ffbd64;font-size:17px;}
+.bf-weapon-card p{margin:6px 0;font-size:12px;line-height:1.45;opacity:.9;}
+.bf-weapon-card b{color:#b7ff8a;}
 .bf-tile:active{transform:scale(.98);}
 .bf-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;height:100%;}
 .bf-mode{min-height:150px;}
@@ -125,10 +137,10 @@ export function createMenu({ onPlay, onSettings }) {
           <button class="bf-tile bf-play" id="bf-play"><strong>JOGAR</strong><small>Escolher modo de jogo</small></button>
           <button class="bf-tile bf-guns" id="bf-guns"><strong>ARMAS</strong><small>Pistola · Rifle · Espingarda</small></button>
           <button class="bf-tile bf-cfg" id="bf-cfg"><strong>CONFIG</strong><small>Sensibilidade, gráficos, visão</small></button>
-          <div class="bf-tile bf-map">
-            <strong>MAPA</strong>
-            <small>400 × 400 · prédios com interior · favela · posto de gasolina</small>
-          </div>
+          <button class="bf-tile bf-map" id="bf-map">
+            <strong>MAPAS</strong>
+            <small>Escolha o mapa de cada modo de jogo</small>
+          </button>
         </div>
       </div>
 
@@ -174,11 +186,56 @@ export function createMenu({ onPlay, onSettings }) {
           <button class="bf-back" id="bf-back">VOLTAR</button>
         </div>
       </div>
+
+      <div class="bf-view" id="bf-mapview">
+        <div class="bf-mapview">
+          <h2 style="margin:0;letter-spacing:2px">SELEÇÃO DE MAPA</h2>
+          <p class="bf-sec">Escolha um modo e defina o mapa que será usado na próxima partida.</p>
+          <div class="bf-mapbar"><label for="bf-map-mode">MODO</label><select id="bf-map-mode">
+            <option value="sobrevivencia">SOBREVIVÊNCIA</option><option value="treino">TREINO DE TIRO</option>
+            <option value="squad">SQUAD</option><option value="cs">CS</option><option value="zombies">ZUMBIS</option>
+          </select></div>
+          <div class="bf-mapchoices" id="bf-mapchoices"></div>
+          <button class="bf-back" id="bf-map-back" style="margin-top:16px">VOLTAR</button>
+        </div>
+      </div>
+
+      <div class="bf-view" id="bf-armory">
+        <div class="bf-armory">
+          <h2 style="margin:0;letter-spacing:2px">ARSENAL · ARMAS E EQUIPAMENTOS</h2>
+          <p class="bf-sec">Dano, manuseio, pontos fortes e recomendações táticas.</p>
+          <div class="bf-armory-grid">
+            <article class="bf-weapon-card"><h3>PISTOLA</h3><p><b>28 dano</b> · 15 balas · alcance 58 m · recarga 1,25 s · intervalo 0,23 s</p><p><b>Característica:</b> baixa dispersão inicial, mas perde precisão em movimento. A recarga inclui remoção do carregador e puxada do ferrolho.</p><p><b>Estratégia:</b> use tiros cadenciados a curta/média distância e mantenha a mira na altura do peito/cabeça.</p></article>
+            <article class="bf-weapon-card"><h3>RIFLE</h3><p><b>29 dano</b> · 30 balas · alcance 105 m · recarga 2,45 s · intervalo 0,105 s</p><p><b>Característica:</b> bom alcance e recuo acumulado em rajadas longas; o carregador é animado durante a troca.</p><p><b>Estratégia:</b> faça rajadas curtas em médias/longas distâncias. Fique parado para reduzir a dispersão.</p></article>
+            <article class="bf-weapon-card"><h3>ESPINGARDA</h3><p><b>8 projéteis × 12 dano</b> · 6 cartuchos · alcance 25 m · intervalo 0,82 s · recarga por cartucho 0,62 s</p><p><b>Característica:</b> dispersão ampla e recuo forte; pode completar a recarga com cartuchos individuais.</p><p><b>Estratégia:</b> aproxime-se antes de disparar, mantenha o alvo centralizado e use cobertura enquanto recarrega.</p></article>
+            <article class="bf-weapon-card"><h3>SMG</h3><p><b>21 dano</b> · 32 balas · alcance 58 m · recarga 2,05 s · intervalo 0,078 s · FOV ADS 66°</p><p><b>Característica:</b> cadência alta e óptica compacta; a dispersão aumenta bastante ao correr.</p><p><b>Estratégia:</b> explore mobilidade e flancos em ambientes fechados. Use rajadas controladas quando o alvo estiver distante.</p></article>
+            <article class="bf-weapon-card"><h3>SNIPER</h3><p><b>45 sem mira · 100 com mira</b> · 5 balas · alcance 165 m · recarga 3,2 s · intervalo 1,55 s · FOV ADS 24°</p><p><b>Característica:</b> 100% de precisão ao mirar, forte recuo e animação de ferrolho após o disparo.</p><p><b>Estratégia:</b> escolha linhas de visão longas, dispare com calma e recue para cobertura enquanto o ferrolho/recarga é concluído.</p></article>
+            <article class="bf-weapon-card"><h3>GRANADA HE</h3><p><b>Até 95 dano</b> · raio 6,5 m · fusível 1,4 s</p><p><b>Característica:</b> dano em área; a trajetória pode ser exibida ao equipar.</p><p><b>Estratégia:</b> lance para dentro de salas ou atrás de cobertura e evite detoná-la perto do próprio time.</p></article>
+            <article class="bf-weapon-card"><h3>FLASHBANG</h3><p><b>Sem dano</b> · raio de efeito 15 m · fusível 1,15 s</p><p><b>Característica:</b> desorienta adversários sem causar dano direto.</p><p><b>Estratégia:</b> lance antes de invadir uma sala e entre enquanto o inimigo ainda está afetado.</p></article>
+            <article class="bf-weapon-card"><h3>SMOKE</h3><p><b>Sem dano</b> · área de fumaça 5,5 m · fusível 1,1 s</p><p><b>Característica:</b> cria ocultação e corta linhas de visão.</p><p><b>Estratégia:</b> bloqueie corredores e rotas de sniper, ou cubra uma reposição de aliados.</p></article>
+            <article class="bf-weapon-card"><h3>MOLOTOV</h3><p><b>16 dano por aplicação</b> · raio 4,2 m · fusível 1 s</p><p><b>Característica:</b> cria uma zona incendiária que pune quem atravessa o local.</p><p><b>Estratégia:</b> negue passagens estreitas, entradas e posições defensivas; force o adversário a mudar de rota.</p></article>
+          </div>
+          <button class="bf-back" id="bf-armory-back" style="margin-top:16px">VOLTAR</button>
+        </div>
+      </div>
     </div>`;
   document.body.appendChild(root);
 
   const home = root.querySelector('#bf-home');
   const modes = root.querySelector('#bf-modes');
+  const mapView = root.querySelector('#bf-mapview');
+  const armory = root.querySelector('#bf-armory');
+  const mapMode = root.querySelector('#bf-map-mode');
+  const mapChoices = root.querySelector('#bf-mapchoices');
+  const MAPS = {
+    sobrevivencia: [['cidade','Cidade BLOCKFIRE','Mapa urbano principal'],['dev','DEV GRAYBOX','Arena fechada de testes com cobertura e linhas de tiro']],
+    treino: [['dev','DEV GRAYBOX','Sala fechada de testes, alvos e geometrias cinza'],['city_range','Estande urbano','Área de treino na cidade']],
+    squad: [['squad','Arena Squad','Mapa tático com zona, loot e aliados']],
+    cs: [['poeira','Poeira','Rotas e dois bombsites'],['estacao','Estação','Vagões e corredores'],['usina','Usina','Centro compacto e vertical']],
+    zombies: [['nacht','Nacht der Untoten','Bunker com janelas barricadas e armas na parede']]
+  };
+  const selectedMaps = { sobrevivencia:'cidade', treino:'dev', squad:'squad', cs:'poeira', zombies:'nacht' };
+  try { Object.assign(selectedMaps, JSON.parse(localStorage.getItem('blockfire-maps') || '{}')); } catch (err) {}
 
   const nameInput = root.querySelector('#bf-name');
   const initial = root.querySelector('#bf-initial');
@@ -206,14 +263,33 @@ export function createMenu({ onPlay, onSettings }) {
   const showView = (view) => {
     home.classList.toggle('on', view === 'home');
     modes.classList.toggle('on', view === 'modes');
+    mapView.classList.toggle('on', view === 'maps');
+    armory.classList.toggle('on', view === 'armory');
+  };
+  const refreshMapChoices = () => {
+    const mode = mapMode.value;
+    mapChoices.innerHTML = '';
+    for (const [id, title, desc] of (MAPS[mode] || [])) {
+      const btn = document.createElement('button');
+      btn.className = 'bf-mapchoice' + (selectedMaps[mode] === id ? ' on' : '');
+      btn.innerHTML = `<strong>${title}</strong><small>${desc}</small>`;
+      btn.addEventListener('click', () => {
+        selectedMaps[mode] = id;
+        try { localStorage.setItem('blockfire-maps', JSON.stringify(selectedMaps)); } catch (err) {}
+        refreshMapChoices();
+      });
+      mapChoices.appendChild(btn);
+    }
   };
 
   root.querySelector('#bf-play').addEventListener('click', () => showView('modes'));
   root.querySelector('#bf-back').addEventListener('click', () => showView('home'));
+  root.querySelector('#bf-map').addEventListener('click', () => { mapMode.value = 'treino'; refreshMapChoices(); showView('maps'); });
+  mapMode.addEventListener('change', refreshMapChoices);
+  root.querySelector('#bf-map-back').addEventListener('click', () => showView('home'));
   root.querySelector('#bf-cfg').addEventListener('click', () => onSettings());
-  root.querySelector('#bf-guns').addEventListener('click', () => {
-    alert('PISTOLA: semiautomática, 12 balas, 40 de dano.\nRIFLE: automática (segure ATIRAR), 30 balas, 25 de dano.\nESPINGARDA: 6 projéteis, alcance curto, 22 de dano cada.\nTiro na cabeça dá dano dobrado.');
-  });
+  root.querySelector('#bf-guns').addEventListener('click', () => showView('armory'));
+  root.querySelector('#bf-armory-back').addEventListener('click', () => showView('home'));
 
   // Dificuldade escolhida (inimigos e seu time), salva no navegador
   const DIF_KEY = 'blockfire-dif';
@@ -241,10 +317,11 @@ export function createMenu({ onPlay, onSettings }) {
     });
   }
   refreshDiff();
+  refreshMapChoices();
 
   for (const btn of modes.querySelectorAll('[data-mode]')) {
     if (btn.disabled) continue;
-    btn.addEventListener('click', () => onPlay(btn.dataset.mode, { ...diff }));
+    btn.addEventListener('click', () => onPlay(btn.dataset.mode, { ...diff }, selectedMaps[btn.dataset.mode]));
   }
 
   refreshStats();

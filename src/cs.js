@@ -1044,7 +1044,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
   };
 
   // ---------- API do modo ----------
-  const enter = (enemies, player, weapon) => {
+  const enter = (enemies, player, weapon, mapId = null) => {
     enemiesRef = enemies;
     playerRef = player;
     weaponRef = weapon;
@@ -1105,7 +1105,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       }
     };
 
-    const map = MAPS[Math.floor(Math.random() * MAPS.length)];
+    const map = MAPS.find(m => m.id === mapId) || MAPS[Math.floor(Math.random() * MAPS.length)];
     buildMap(map);
     if (!saved) applyVisual();
 

@@ -1,3 +1,5 @@
+import { AIPathing } from './ai.js';
+
 // Aliados individuais do squad. Cada um tem um papel (ataque, cobertura ou flanco)
 // e decide sozinho onde andar e em quem atirar. Quando um aliado cai, fica caído por
 // 30 segundos: o aliado vivo mais perto corre até ele, cria uma cobertura de gelo e
@@ -180,21 +182,16 @@ export class Allies {
 
   // Objetos com topo acima de 0,6 bloqueiam o aliado
   blocked(x, z, r = 0.5) {
-    return this.colliders.some(c =>
-      x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ && (c.top ?? 99) > 0.6
-    );
+    return AIPathing.blocked(x, z, this.colliders, r, 0, 1.85);
   }
 
   // Movimento por eixo, para deslizar ao longo das paredes
   move(a, dx, dz) {
-    const maxStep = 0.28;
-    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / maxStep));
-    const sx = dx / steps;
-    const sz = dz / steps;
-    for (let i = 0; i < steps; i++) {
-      if (!this.blocked(a.x + sx, a.z)) a.x += sx;
-      if (!this.blocked(a.x, a.z + sz)) a.z += sz;
-    }
+    const length = Math.hypot(dx, dz);
+    if (length < 0.0001) return;
+    const goal = { x: a.x + dx, z: a.z + dz };
+    const direction = AIPathing.steer(a, goal, this.colliders, { radius: 0.5, height: 1.85, preference: a.role === 'flanco' ? -1 : 1 });
+    AIPathing.move(a, direction.x * length, direction.z * length, this.colliders, { radius: 0.5, height: 1.85, maxStep: 0.28, side: a.role === 'flanco' ? -1 : 1 });
   }
 
   // Empurra o aliado para longe dos outros aliados vivos
@@ -361,8 +358,8 @@ export class Allies {
     const fullLength = a.distanceTo(b);
     if (fullLength < 0.01) return;
     const dir = b.clone().sub(a).normalize();
-    const len = Math.min(1.9, fullLength);
-    const start = b.clone().addScaledVector(dir, -len);
+    const len = fullLength;
+    const start = a.clone();
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, len, 5), this.tracerMat);
     mesh.position.copy(start).add(b).multiplyScalar(0.5);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);

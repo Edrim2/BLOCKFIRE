@@ -1,3 +1,5 @@
+import { AIPathing } from './ai.js';
+
 // Inimigos que atiram: ficam parados até ver o jogador, avançam ou recuam,
 // atiram e caem ao morrer. Depois de alguns segundos voltam ao ponto onde
 // nasceram. Têm hitboxes invisíveis de corpo e cabeça (cabeça dá dano dobrado).
@@ -524,7 +526,6 @@ export class Enemies {
     return !this.colliders.some(c => this.segmentHitsBox(x0, z0, x1, z1, c));
   }
 
-  // Movimento com aceleração e passos pequenos para não atravessar paredes.
   moveEnemy(e, dx, dz, dt = 0) {
     if (dt > 0) {
       const alpha = 1 - Math.exp(-dt * 10);
@@ -536,57 +537,24 @@ export class Enemies {
       dz = e.moveVZ * dt;
     }
 
-    const r = 0.4;
-    const blocked = (x, z) => this.colliders.some(c =>
-      x + r > c.minX && x - r < c.maxX &&
-      z + r > c.minZ && z - r < c.maxZ && (c.top ?? 99) > 0.6
-    );
-    const requestedDistance = Math.hypot(dx, dz);
-    if (requestedDistance > 0.002 && blocked(e.x + dx, e.z + dz)) {
-      const goal = e.navGoal || { x: e.x + dx, z: e.z + dz };
-      const baseAngle = Math.atan2(goal.z - e.z, goal.x - e.x);
-      const offsets = [0.42, -0.42, 0.78, -0.78, 1.15, -1.15, 1.57, -1.57, 2.05, -2.05];
-      let best = null;
-      for (const offset of offsets) {
-        const angle = baseAngle + offset;
-        const probe = Math.max(0.72, requestedDistance * 3.2);
-        const px = e.x + Math.cos(angle) * probe;
-        const pz = e.z + Math.sin(angle) * probe;
-        if (blocked(px, pz)) continue;
-        const score = Math.hypot(goal.x - px, goal.z - pz) + Math.abs(offset) * 0.28;
-        if (!best || score < best.score) best = { angle, score };
-      }
-      if (best) {
-        dx = Math.cos(best.angle) * requestedDistance;
-        dz = Math.sin(best.angle) * requestedDistance;
-      }
-    }
-    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.18));
-    const sx = dx / steps;
-    const sz = dz / steps;
-    for (let i = 0; i < steps; i++) {
-      const nextX = e.x + sx;
-      const nextZ = e.z + sz;
-      if (!blocked(nextX, e.z)) e.x = nextX;
-      if (!blocked(e.x, nextZ)) e.z = nextZ;
-      // If both axes are blocked, small lateral probes let the bot slide around a corner.
-      if (blocked(e.x + sx, e.z) && blocked(e.x, e.z + sz)) {
-        const side = e.strafe || 1;
-        if (!blocked(e.x + (-sz * side), e.z + (sx * side))) {
-          e.x += -sz * side;
-          e.z += sx * side;
-        }
-      }
-    }
-
-    const a = this.arena;
-    const minX = a ? a.cx - a.half : -95;
-    const maxX = a ? a.cx + a.half : 95;
-    const minZ = a ? a.cz - a.half : -95;
-    const maxZ = a ? a.cz + a.half : 95;
-    e.x = Math.max(minX, Math.min(maxX, e.x));
-    e.z = Math.max(minZ, Math.min(maxZ, e.z));
+    const distance = Math.hypot(dx, dz);
+    if (distance < 0.0001) return;
+    const goal = e.navGoal || { x: e.x + dx, z: e.z + dz };
+    const direction = AIPathing.steer(e, goal, this.colliders, {
+      radius: 0.4,
+      height: 1.9,
+      preference: e.role === 'flanqueador' ? -1 : 1
+    });
+    const speed = distance;
+    const bounds = this.arena
+      ? { minX: this.arena.cx - this.arena.half, maxX: this.arena.cx + this.arena.half,
+          minZ: this.arena.cz - this.arena.half, maxZ: this.arena.cz + this.arena.half }
+      : { minX: -195, maxX: 195, minZ: -195, maxZ: 195 };
+    AIPathing.move(e, direction.x * speed, direction.z * speed, this.colliders, {
+      radius: 0.4, height: 1.9, maxStep: 0.16, side: e.strafe || 1, bounds
+    });
   }
+
 
 damagePlayer(amount) {
   if (this.state.hp <= 0 || !Number.isFinite(amount) || amount <= 0) return;
@@ -617,8 +585,8 @@ damagePlayer(amount) {
     const fullLength = from.distanceTo(to);
     if (fullLength < 0.01) return;
     const dir = to.clone().sub(from).normalize();
-    const len = Math.min(2.35, fullLength);
-    const start = to.clone().addScaledVector(dir, -len);
+    const len = fullLength;
+    const start = from.clone();
     const group = new THREE.Group();
     group.position.copy(start).add(to).multiplyScalar(0.5);
     group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
@@ -629,7 +597,7 @@ damagePlayer(amount) {
     );
     const glow = new THREE.Mesh(
       new THREE.CylinderGeometry(0.042, 0.042, len, 6),
-      new THREE.MeshBasicMaterial({ color: 0xffb83d, transparent: true, opacity: 0.46, depthTest: true, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0xffb83d, transparent: true, opacity: 0.72, depthTest: true, depthWrite: false })
     );
 
     group.add(glow, core);
@@ -637,7 +605,6 @@ damagePlayer(amount) {
     this.tracers.push({ group, core, glow, life: 0.11, max: 0.11 });
   }
 
-  // Enemy fire uses a controlled burst, with aim error affected by distance and movement.
   shoot(e, pos, dist, tgt) {
     e.recoil = Math.min(0.55, (e.recoil || 0) + 0.32);
     e.group.updateMatrixWorld(true);
@@ -908,7 +875,7 @@ damagePlayer(amount) {
       t.life -= dt;
       const k = Math.max(0, t.life / t.max);
       t.core.material.opacity = 0.98 * k;
-      t.glow.material.opacity = 0.46 * k;
+      t.glow.material.opacity = 0.72 * k;
       if (t.life <= 0) {
         this.scene.remove(t.group);
         t.group.children.forEach(m => {

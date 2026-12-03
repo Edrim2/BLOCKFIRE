@@ -728,5 +728,77 @@ export function createWorld(THREE, scene) {
     [-12, -34], [12, -34], [-60, 120], [60, -120]
   );
 
-  return { colliders, targets, windows, spawns, sky, explode };
+  // ---------- Mapa de desenvolvimento / treino graybox ----------
+  const devSpawns = [[-1000, -1000], [-1004, -1000], [-996, -1000]];
+  let devGroup = null;
+  const devColliders = [];
+  const devTargets = [];
+  const devOrigin = { x: -1000, z: -1000 };
+  const enterDeveloperMap = () => {
+    exitDeveloperMap();
+    devGroup = new THREE.Group();
+    scene.add(devGroup);
+    const gray = new THREE.MeshLambertMaterial({ color: 0x777b7d });
+    const floorMat = new THREE.MeshLambertMaterial({ color: 0x606568 });
+    const trim = new THREE.MeshLambertMaterial({ color: 0x969b9d });
+    const targetMat = new THREE.MeshLambertMaterial({ color: 0xb0b4b5 });
+    const add = (x, y, z, sx, sy, sz, material, collision = false) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
+      mesh.position.set(devOrigin.x + x, y, devOrigin.z + z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      devGroup.add(mesh);
+      if (collision) {
+        const c = { minX: mesh.position.x-sx/2, maxX: mesh.position.x+sx/2,
+          minY: y-sy/2, maxY: y+sy/2, bottom: y-sy/2, top: y+sy/2,
+          minZ: mesh.position.z-sz/2, maxZ: mesh.position.z+sz/2 };
+        colliders.push(c); devColliders.push(c);
+      }
+      return mesh;
+    };
+    add(0, -0.12, 0, 46, 0.24, 42, floorMat, false);
+    // Four solid perimeter walls plus a ceiling make this an enclosed test room.
+    add(0, 3.0, -21, 46, 6, 0.6, gray, true);
+    add(0, 3.0, 21, 46, 6, 0.6, gray, true);
+    add(-23, 3.0, 0, 0.6, 6, 42, gray, true);
+    add(23, 3.0, 0, 0.6, 6, 42, gray, true);
+    add(0, 6.15, 0, 46, 0.3, 42, gray, false);
+    // Gray developer grid and numbered lane blocks.
+    for (let x = -20; x <= 20; x += 4) add(x, 0.012, 0, 0.035, 0.018, 40, trim, false);
+    for (let z = -18; z <= 18; z += 4) add(0, 0.013, z, 44, 0.018, 0.035, trim, false);
+    for (const [x,z,h] of [[-14,-8,1.2],[-7,-8,2.2],[0,-8,3.2],[7,-8,2.2],[14,-8,1.2],[-14,9,1.2],[14,9,1.2]]) {
+      add(x, h/2, z, 2, h, 2, gray, true);
+    }
+    for (let i = 0; i < 7; i++) {
+      const x = -15 + i * 5;
+      const target = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.2, 0.14), targetMat.clone());
+      target.position.set(devOrigin.x + x, 1.1, devOrigin.z - 16);
+      target.castShadow = true; target.receiveShadow = true;
+      target.userData.devTarget = true;
+      devGroup.add(target);
+      targets.push(target); devTargets.push(target);
+    }
+    for (let i = 0; i < 4; i++) {
+      const target = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), targetMat.clone());
+      target.position.set(devOrigin.x - 12 + i*8, 1.2, devOrigin.z + 14);
+      target.castShadow = true; target.receiveShadow = true;
+      target.userData.devTarget = true;
+      devGroup.add(target);
+      targets.push(target); devTargets.push(target);
+    }
+    return { x: devOrigin.x, y: 1.7, z: devOrigin.z + 5 };
+  };
+  const exitDeveloperMap = () => {
+    for (const c of devColliders) { const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }
+    devColliders.length = 0;
+    for (const t of devTargets) { const i = targets.indexOf(t); if (i >= 0) targets.splice(i, 1); }
+    devTargets.length = 0;
+    if (devGroup) {
+      scene.remove(devGroup);
+      devGroup.traverse(o => { if (o.isMesh) { o.geometry?.dispose?.(); if (Array.isArray(o.material)) o.material.forEach(m=>m.dispose()); else o.material?.dispose?.(); } });
+    }
+    devGroup = null;
+  };
+
+  return { colliders, targets, windows, spawns, sky, explode, devSpawns, enterDeveloperMap, exitDeveloperMap };
 }

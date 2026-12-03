@@ -9,7 +9,8 @@ const DEFAULTS = {
   volume: 80,
   quality: 'alto',
   scale: 75,
-  view: 160
+  view: 160,
+  grenadeTrajectory: true
 };
 
 export function loadSettings() {
@@ -58,7 +59,7 @@ export function createSettings({
 
   const overlay = el(
     'div',
-    'position:fixed;inset:0;z-index:20;display:none;align-items:center;' +
+    'position:fixed;inset:0;z-index:80;display:none;align-items:center;' +
     'justify-content:center;background:rgba(10,20,30,.7);' +
     'font:14px system-ui,sans-serif;color:#fff;'
   );
@@ -196,6 +197,19 @@ export function createSettings({
     20,
     v => `${v} m`
   );
+
+
+  const toggle = (key, label) => {
+    const wrap = el('label', 'display:flex;align-items:center;gap:10px;cursor:pointer;');
+    const input = el('input');
+    input.type = 'checkbox';
+    input.checked = settings[key] !== false;
+    input.addEventListener('change', () => { settings[key] = input.checked; commit(); });
+    wrap.append(input, el('span', '', label));
+    row(label, wrap);
+  };
+
+  toggle('grenadeTrajectory', 'Mostrar trajetória da granada');
 
   // Editar HUD.
   const hudBtn = el(

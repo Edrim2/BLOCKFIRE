@@ -11,6 +11,18 @@ export class Controls {
 
     this.keys = {};
     this.active = false;
+    this.pendingPointerLock = false;
+    this._pendingLockHandler = () => {
+      if (!this.pendingPointerLock || !this.active || this.isTouch) return;
+      this.requestLock();
+    };
+    this.element.addEventListener('pointerdown', this._pendingLockHandler);
+    document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement === this.element) this.pendingPointerLock = false;
+    });
+    document.addEventListener('pointerlockerror', () => {
+      if (this.active && !this.isTouch) this.pendingPointerLock = true;
+    });
 
     this.yaw = 0;
     this.pitch = 0;
@@ -168,16 +180,31 @@ this.recoilCurrentYaw = 0;
       `translate(${dx}px, ${dy}px)`;
   }
 
-  activate() {
+  activate({ requestLock = true } = {}) {
     this.active = true;
+    if (this.isTouch) return;
+    if (requestLock) this.requestLock();
+    else this.pendingPointerLock = true;
+  }
 
-    if (!this.isTouch) {
-      this.element.requestPointerLock?.();
+  requestLock() {
+    if (!this.active || this.isTouch || document.pointerLockElement === this.element) return true;
+    try {
+      const result = this.element.requestPointerLock?.();
+      if (result && typeof result.then === 'function') {
+        result.then(() => { this.pendingPointerLock = false; }).catch(() => { this.pendingPointerLock = true; });
+      }
+      this.pendingPointerLock = false;
+      return true;
+    } catch (err) {
+      this.pendingPointerLock = true;
+      return false;
     }
   }
 
   deactivate() {
     this.active = false;
+    this.pendingPointerLock = false;
     this.keys = {};
     this.moveX = 0;
     this.moveZ = 0;
@@ -199,10 +226,7 @@ this.recoilCurrentYaw = 0;
 
   // Recuo da arma: sobe a mira e volta devagar (padrão previsível do CS)
 recoil(pitchKick, yawKick = 0) {
-  this.recoilTargetPitch = Math.min(
-    0.65,
-    this.recoilTargetPitch + pitchKick
-  );
+  this.recoilTargetPitch = Math.max(0, this.recoilTargetPitch + pitchKick);
 
   this.recoilTargetYaw = Math.max(
     -0.25,
@@ -223,7 +247,8 @@ apply() {
   this.camera.rotation.order = 'YXZ';
 
   this.camera.rotation.y = this.yaw + this.recoilCurrentYaw;
-  this.camera.rotation.x = this.pitch + this.recoilCurrentPitch;
+  const verticalLimit = Math.PI / 2 - 0.01;
+  this.camera.rotation.x = Math.max(-verticalLimit, Math.min(verticalLimit, this.pitch + this.recoilCurrentPitch));
 }
 
 update(dt = 1 / 60) {

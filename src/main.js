@@ -90,6 +90,7 @@ function applySettings(s) {
   world.sky.scale.setScalar((view * 0.88) / 190);
 
   renderer.setPixelRatio(Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
+  if (weapon) weapon.showGrenadeTrajectory = s.grenadeTrajectory !== false;
 }
 
 const world = createWorld(THREE, scene);
@@ -251,14 +252,12 @@ const settingsMenu = createSettings({
   },
   onOpen: () => {
     paused = true;
-    document.exitPointerLock?.();
+    controls.deactivate();
+    if (document.pointerLockElement) document.exitPointerLock?.();
   },
   onClose: () => {
     paused = false;
-    if (started && !controls.isTouch) {
-      ignorePointerUnlockUntil = performance.now() + 900;
-      try { controls.activate(); } catch (err) { console.warn('Pointer lock indisponível:', err); }
-    }
+    if (started && !controls.isTouch) controls.activate({ requestLock: false });
   }
 });
 
@@ -271,18 +270,11 @@ document.addEventListener('keydown', e => {
   else settingsMenu.show();
 }, true);
 
-// Browsers can consume the first Escape while leaving pointer lock. Convert that
-// unlock into the same settings action so a second key press is not required.
-document.addEventListener('pointerlockchange', () => {
-  if (started && performance.now() > ignorePointerUnlockUntil &&
-      !controls.isTouch && !settingsMenu.isOpen() &&
-      document.pointerLockElement !== renderer.domElement) {
-    settingsMenu.show();
-  }
-});
+// Pointer-lock loss is tracked by Controls only. It must not open settings;
+// doing so races with Escape and was the cause of the two-press bug.
 
 const mainMenu = createMenu({
-  onPlay: (mode, diff) => startGame(mode, diff),
+  onPlay: (mode, diff, mapId) => startGame(mode, diff, mapId),
   onSettings: () => settingsMenu.show()
 });
 
@@ -295,8 +287,9 @@ let matchStart = 0;
 mainMenu.hide();
 showLogin(() => mainMenu.show());
 
-function startGame(chosen, diff) {
+function startGame(chosen, diff, mapId = null) {
   mode = chosen || 'sobrevivencia';
+  world.exitDeveloperMap?.();
   matchStart = performance.now();
   enemies.noRevive = mode === 'squad';
   if (mode !== 'squad') {
@@ -308,15 +301,20 @@ function startGame(chosen, diff) {
   if (mode === 'squad') squad.enter(enemies, player, diff);
   if (mode === 'zombies') {
     enemies.reset();
-    zombies.spawnAll(world.spawns);
-    state.hp = 100;
-    state.kills = 0;
+    const spawn = zombies.enterNachtMap();
+    camera.position.set(spawn.x, spawn.y, spawn.z);
+    player.feetY = 0; player.velocity.set(0, 0, 0); player.frozen = false;
+    state.hp = 100; state.kills = 0;
   } else {
     zombies.clear();
   }
+  if ((mode === 'treino' || mode === 'sobrevivencia') && mapId === 'dev') {
+    const spawn = world.enterDeveloperMap?.();
+    if (spawn) { camera.position.set(spawn.x, spawn.y, spawn.z); player.feetY = 0; player.velocity.set(0, 0, 0); }
+  }
   if (mode === 'cs') {
     player.setCrouch(false);
-    csMode.enter(enemies, player, weapon);
+    csMode.enter(enemies, player, weapon, mapId);
     moneyEl.style.display = 'block';
     if (dashBtn) dashBtn.textContent = 'AGACHAR';
   } else {
@@ -327,8 +325,15 @@ function startGame(chosen, diff) {
     player.allowParkour = true;
     if (dashBtn) dashBtn.textContent = 'DASH';
   }
-  if (mode === 'sobrevivencia' && !enemiesSpawned) {
-    enemies.spawnAll(world.spawns);
+  if (mode === 'sobrevivencia') {
+    enemies.reset();
+    if (mapId === 'dev') {
+      enemies.arena = { cx: -1000, cz: -1000, half: 21 };
+      enemies.spawnAll(world.devSpawns);
+    } else {
+      enemies.arena = null;
+      enemies.spawnAll(world.spawns);
+    }
     enemiesSpawned = true;
   }
   started = true;
@@ -403,6 +408,14 @@ window.addEventListener('keydown', e => {
   }
 });
 
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'KeyE' && mode === 'zombies' && started && !paused && !e.repeat) {
+    e.preventDefault();
+    zombies.interact(camera.position, weapon);
+  }
+});
+
 // PC: mousedown/mouseup rastreiam cada botão separadamente. Isso evita que
 // segurar a mira (RMB) impeça o evento do disparo (LMB) de ser reconhecido.
 window.addEventListener('pointerdown', e => {
@@ -438,6 +451,7 @@ function showMsg(text) {
     if (started) message.textContent = '';
   }, 2200);
 }
+zombies.onMessage = showMsg;
 
 const hpFill = document.querySelector('#hp-fill');
 const redScore = document.querySelector('#score-red');
