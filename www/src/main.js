@@ -11,6 +11,7 @@ import { createCS } from './cs.js';
 import { loadProgress, saveProgress } from './save.js';
 import { showLogin } from './login.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
+import { createNexoraAssistant } from './nexora/assistant.js';
 
 // Física (escombros). Se o CDN falhar, o jogo continua sem física.
 let CANNON = null;
@@ -90,13 +91,17 @@ weapon.onAim = aiming => {
   }
 };
 
+//weapon.onRecoil = (pitch, yaw) => {
+  //const limit = Math.PI / 2 - 0.01;
+  //controls.pitch = Math.max(-limit, Math.min(limit, controls.pitch - pitch));
+  //controls.yaw += yaw;
+  //camera.rotation.order = 'YXZ';
+  //camera.rotation.x = controls.pitch;
+  //camera.rotation.y = controls.yaw;
+//};
+
 weapon.onRecoil = (pitch, yaw) => {
-  const limit = Math.PI / 2 - 0.01;
-  controls.pitch = Math.max(-limit, Math.min(limit, controls.pitch - pitch));
-  controls.yaw += yaw;
-  camera.rotation.order = 'YXZ';
-  camera.rotation.x = controls.pitch;
-  camera.rotation.y = controls.yaw;
+  controls.recoil(pitch, yaw);
 };
 
 weapon.onFireDamage = (x, z, radius, damage) => {
@@ -191,10 +196,48 @@ weapon.onExplode = (x, z, radius, damage) => {
 applySettings(settings);
 
 // Recuo e hit marker: a arma avisa o modo CS/HUD
-weapon.onRecoil = (pitch, yaw) => controls.recoil(pitch, yaw);
+// weapon.onRecoil = (pitch, yaw) => controls.recoil(pitch, yaw);
 
 let started = false;
 let paused = false;
+
+// NEXORA local: painel opcional. Ele pausa o jogo enquanto estiver aberto e
+// só responde se o llama.cpp estiver rodando de verdade em 127.0.0.1:9931.
+const nexoraBaseUrl = window.NEXORA_AI_BASE_URL ||
+  (location.port === '4173' ? `${location.origin}/nexora` : undefined);
+
+const nexora = createNexoraAssistant({
+  baseUrl: nexoraBaseUrl,
+  getContext: () => {
+    const mapInfo = mode === 'cs' ? csMode.getMapInfo() : null;
+    const modeNames = {
+      sobrevivencia: 'Sobrevivência',
+      treino: 'Treino',
+      squad: 'Squad',
+      cs: 'CS com bomba'
+    };
+    return {
+      mode: modeNames[mode] || mode,
+      map: mapInfo?.name || null,
+      phase: mode === 'cs' ? csMode.getPhase().phase : null,
+      weapon: weapon.preset?.name || null,
+      hp: state.hp,
+      kills: state.kills,
+      x: camera.position.x,
+      z: camera.position.z
+    };
+  },
+  onOpen: () => {
+    paused = true;
+    controls.deactivate();
+    document.exitPointerLock?.();
+  },
+  onClose: () => {
+    paused = false;
+    if (started && !controls.isTouch) controls.activate();
+  }
+});
+
 let last = performance.now();
 
 const startButton = document.querySelector('#start');
@@ -339,6 +382,8 @@ document.querySelector('#fire').addEventListener('pointerdown', e => {
 });
 
 window.addEventListener('keydown', e => {
+  // O painel da NEXORA trata N e Escape; enquanto aberto, não move o jogador.
+  if (e.code === 'KeyN' || nexora.isOpen()) return;
   if (incapacitated()) return;
   if (e.code === 'Space' && !paused) player.jump();
   if (e.code === 'ShiftLeft' && !paused && mode !== 'cs') player.dash();
@@ -349,11 +394,13 @@ window.addEventListener('keydown', e => {
 
 // PC: segurar o botão esquerdo atira. Nas armas automáticas o disparo
 // continua sozinho enquanto o botão estiver pressionado (weapons.update).
-renderer.domElement.addEventListener('pointerdown', e => {
+window.addEventListener('pointerdown', e => {
   if (e.button !== 0 || !started || paused || controls.isTouch) return;
+  if (e.target?.closest?.('button, #weapon, [data-nexora-ui]')) return;
+
   weapon.beginTrigger(e.pointerId);
   shoot();
- });
+});
 
 window.addEventListener('blur', () => weapon.clearTriggers());
 
@@ -424,6 +471,7 @@ function updateHud() {
 let lastHp = 100;
 let shake = 0;
 let bobPhase = 0;
+let bobBlend = 0;
 const camOffset = new THREE.Vector3();
 const lastBase = camera.position.clone();
 
@@ -492,9 +540,13 @@ function loop(now) {
   // Balanço da cabeça ao andar; tremor em explosão ou quando leva dano
   const speed = dt > 0 ? camera.position.distanceTo(lastBase) / dt : 0;
   lastBase.copy(camera.position);
-  const moving = started && !paused && speed > 1.5 ? 1 : 0;
-  bobPhase += dt * 10 * moving;
-  camOffset.y = Math.sin(bobPhase) * 0.04 * moving;
+const moving = started && !paused && speed > 1.5 ? 1 : 0;
+
+const bobSmooth = 1 - Math.exp(-dt * 8);
+bobBlend += (moving - bobBlend) * bobSmooth;
+
+bobPhase += dt * 10 * bobBlend;
+camOffset.y = Math.sin(bobPhase) * 0.04 * bobBlend;
 
   if (state.hp < lastHp) shake = Math.max(shake, 0.15);
   lastHp = state.hp;

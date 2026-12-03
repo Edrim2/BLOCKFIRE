@@ -5,6 +5,9 @@ node_modules/
 dist/
 android/
 
+# NEXORA Dev (memória/propostas locais)
+.nexora/
+
 # Sistema
 .DS_Store
 Thumbs.db

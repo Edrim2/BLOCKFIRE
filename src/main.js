@@ -11,6 +11,7 @@ import { createCS } from './cs.js';
 import { loadProgress, saveProgress } from './save.js';
 import { showLogin } from './login.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
+import { createNexoraAssistant } from './nexora/assistant.js';
 
 // Física (escombros). Se o CDN falhar, o jogo continua sem física.
 let CANNON = null;
@@ -199,6 +200,44 @@ applySettings(settings);
 
 let started = false;
 let paused = false;
+
+// NEXORA local: painel opcional. Ele pausa o jogo enquanto estiver aberto e
+// só responde se o llama.cpp estiver rodando de verdade em 127.0.0.1:9931.
+const nexoraBaseUrl = window.NEXORA_AI_BASE_URL ||
+  (location.port === '4173' ? `${location.origin}/nexora` : undefined);
+
+const nexora = createNexoraAssistant({
+  baseUrl: nexoraBaseUrl,
+  getContext: () => {
+    const mapInfo = mode === 'cs' ? csMode.getMapInfo() : null;
+    const modeNames = {
+      sobrevivencia: 'Sobrevivência',
+      treino: 'Treino',
+      squad: 'Squad',
+      cs: 'CS com bomba'
+    };
+    return {
+      mode: modeNames[mode] || mode,
+      map: mapInfo?.name || null,
+      phase: mode === 'cs' ? csMode.getPhase().phase : null,
+      weapon: weapon.preset?.name || null,
+      hp: state.hp,
+      kills: state.kills,
+      x: camera.position.x,
+      z: camera.position.z
+    };
+  },
+  onOpen: () => {
+    paused = true;
+    controls.deactivate();
+    document.exitPointerLock?.();
+  },
+  onClose: () => {
+    paused = false;
+    if (started && !controls.isTouch) controls.activate();
+  }
+});
+
 let last = performance.now();
 
 const startButton = document.querySelector('#start');
@@ -343,6 +382,8 @@ document.querySelector('#fire').addEventListener('pointerdown', e => {
 });
 
 window.addEventListener('keydown', e => {
+  // O painel da NEXORA trata N e Escape; enquanto aberto, não move o jogador.
+  if (e.code === 'KeyN' || nexora.isOpen()) return;
   if (incapacitated()) return;
   if (e.code === 'Space' && !paused) player.jump();
   if (e.code === 'ShiftLeft' && !paused && mode !== 'cs') player.dash();
@@ -355,7 +396,7 @@ window.addEventListener('keydown', e => {
 // continua sozinho enquanto o botão estiver pressionado (weapons.update).
 window.addEventListener('pointerdown', e => {
   if (e.button !== 0 || !started || paused || controls.isTouch) return;
-  if (e.target?.closest?.('button, #weapon')) return;
+  if (e.target?.closest?.('button, #weapon, [data-nexora-ui]')) return;
 
   weapon.beginTrigger(e.pointerId);
   shoot();

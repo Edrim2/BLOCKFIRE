@@ -1618,6 +1618,9 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
   };
 
   const getScore = () => ({ T: wonT, CT: wonCT });
+  const getMapInfo = () => currentMap
+    ? { id: currentMap.id, name: currentMap.name, desc: currentMap.desc }
+    : null;
   const getMoney = () => eco.money;
   const getUtil = () => ({ armor, helmet, kit, nades: { ...nades } });
   const getPhase = () => ({
@@ -1639,6 +1642,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     exit,
     update,
     getScore,
+    getMapInfo,
     getMoney,
     getUtil,
     getPhase,
