@@ -17,9 +17,9 @@ function readName() {
 
 export function loadStats() {
   try {
-    return { kills: 0, best: 0, games: 0, ...JSON.parse(localStorage.getItem(STATS_KEY) || '{}') };
+    return { kills: 0, best: 0, games: 0, zombieKills: 0, zombieBestWave: 0, zombieGames: 0, ...JSON.parse(localStorage.getItem(STATS_KEY) || '{}') };
   } catch (err) {
-    return { kills: 0, best: 0, games: 0 };
+    return { kills: 0, best: 0, games: 0, zombieKills: 0, zombieBestWave: 0, zombieGames: 0 };
   }
 }
 
@@ -34,6 +34,14 @@ export function recordGame(kills) {
   } catch (err) {
     // Sem armazenamento, as estatísticas valem só nesta sessão
   }
+}
+
+export function recordZombieGame(kills, bestWave) {
+  const s = loadStats();
+  s.zombieKills = (s.zombieKills || 0) + Math.max(0, Number(kills) || 0);
+  s.zombieBestWave = Math.max(s.zombieBestWave || 0, Number(bestWave) || 0);
+  s.zombieGames = (s.zombieGames || 0) + 1;
+  try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (err) {}
 }
 
 const CSS = `
@@ -79,7 +87,7 @@ const CSS = `
 .bf-weapon-card{background:#14222b;border:1px solid #ffffff22;border-radius:10px;padding:13px;}
 .bf-weapon-card h3{margin:0 0 8px;color:#ffbd64;font-size:17px;}
 .bf-weapon-card p{margin:6px 0;font-size:12px;line-height:1.45;opacity:.9;}
-.bf-weapon-card canvas{display:block;width:100%;height:120px;border-radius:7px;cursor:grab;touch-action:pan-y;}
+.bf-weapon-card canvas{display:block;width:100%;height:205px;border-radius:7px;cursor:grab;touch-action:pan-y;}
 .bf-weapon-card canvas:active{cursor:grabbing;}
 .bf-weapon-stats{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;margin-top:8px;}
 .bf-weapon-stats span{font-size:11px;color:#c5d0d5;}
@@ -112,7 +120,7 @@ function drawWeaponPreview(canvas, kind, yaw = 0) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const w = canvas.width = 480;
-  const h = canvas.height = 150;
+  const h = canvas.height = 210;
   ctx.clearRect(0, 0, w, h);
   const shapes = [];
   const box = (x, y, z, sx, sy, sz, color, shade = 0.78) => {
@@ -138,14 +146,23 @@ function drawWeaponPreview(canvas, kind, yaw = 0) {
     box(-0.52,0.02,0,0.48,0.24,0.27,rubber); box(0.04,0.04,0,0.75,0.29,0.33,black); cylinderX(0.83,0.06,0,0.54,0.055,metal,8); box(-0.03,-0.30,0.02,0.20,0.43,0.20,metal); box(0.12,0.29,0,0.38,0.12,0.22,dark); cylinderX(0.12,0.32,0,0.34,0.055,metal,10);
   } else if(kind==='sniper'){
     box(-0.72,0.02,0,0.85,0.27,0.30,wood); box(0.02,0.06,0,0.90,0.26,0.34,olive); cylinderX(1.03,0.10,0,1.05,0.055,metal,10); cylinderX(0.10,0.36,0,0.64,0.11,black,12); cylinderX(0.10,0.36,0,0.72,0.045,metal,10); box(0.10,0.23,-0.04,0.08,0.22,0.08,metal); box(0.10,0.23,0.04,0.08,0.22,0.08,metal); box(0.25,-0.20,0,0.16,0.40,0.22,rubber); box(0.70,-0.17,0,0.08,0.25,0.12,metal);
+  } else if(kind==='raygun') {
+    box(-0.34,0.02,0,0.55,0.25,0.31,olive); box(0.05,0.10,0,0.72,0.32,0.38,'#397c57'); cylinderX(0.53,0.12,0,0.5,0.14,'#76e0a0',9); box(-0.05,-0.25,0,0.23,0.38,0.25,black); box(0.03,0.32,0,0.42,0.08,0.16,metal);
+  } else if(kind==='doublebarrel') {
+    box(-0.7,0,0,0.62,0.26,0.3,wood); box(0,0.02,0,0.55,0.26,0.3,dark); cylinderX(0.85,0.09,-0.09,0.95,0.065,metal,8); cylinderX(0.85,0.09,0.09,0.95,0.065,metal,8); box(0.12,-0.25,0,0.22,0.42,0.23,rubber); box(-0.24,-0.14,0,0.35,0.16,0.31,wood);
+  } else if(kind==='lefaucheux') {
+    box(0.18,0.06,0,0.52,0.19,0.22,metal); cylinderX(0.52,0.08,0,0.38,0.055,black,8); box(-0.23,-0.16,0,0.22,0.43,0.18,wood); cylinderX(0.0,0.18,0,0.16,0.11,metal,10); box(-0.02,0.32,0,0.28,0.05,0.08,dark);
+  } else if(kind==='fnfal') {
+    box(-0.67,0.02,0,0.68,0.29,0.28,wood); box(0.02,0.04,0,0.85,0.29,0.34,olive); cylinderX(1.05,0.09,0,0.9,0.055,metal,10); box(-0.1,-0.28,0,0.22,0.48,0.22,black); box(0.06,0.29,0,0.66,0.07,0.16,dark); box(0.18,-0.25,0,0.18,0.39,0.2,wood);
   } else {
     cylinderX(0,0,0,0.52,0.18,kind==='molotov'?'#8a4d2d':kind==='flash'?'#c8cdd0':'#59634b',12); box(-0.26,0,0,0.14,0.25,0.23,black); box(0.02,0.22,0,0.22,0.09,0.15,metal);
   }
   const rotate=(p)=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cx=Math.cos(-0.16),sx=Math.sin(-0.16);const x=p[0]*cy-p[2]*sy,z=p[0]*sy+p[2]*cy;return [x,p[1]*cx-z*sx,p[1]*sx+z*cx];};
   const faces=shapes.map(shape=>{const v=shape.v.map(rotate);return {v,color:shape.color,shade:shape.shade,depth:v.reduce((a,p)=>a+p[2],0)/v.length};}).sort((a,b)=>a.depth-b.depth);
   ctx.fillStyle='#0c151b';ctx.fillRect(0,0,w,h);
-  ctx.strokeStyle='#25343d';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(18,119);ctx.lineTo(462,119);ctx.stroke();
-  for(const face of faces){const pts=face.v.map(([x,y,z])=>[240+x*116/(z+5),75-y*116/(z+5)]);ctx.beginPath();ctx.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)ctx.lineTo(...pts[i]);ctx.closePath();const hex=face.color.startsWith('#')?face.color:'#46513a';ctx.fillStyle=hex;ctx.globalAlpha=Math.max(.3,Math.min(1,face.shade));ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='#0a1014';ctx.lineWidth=1;ctx.stroke();}
+  ctx.strokeStyle='#25343d';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(18,166);ctx.lineTo(462,166);ctx.stroke();
+  const previewZoom = ['he','molotov','flash','smoke'].includes(kind) ? 2.5 : 1.25;
+  for(const face of faces){const pts=face.v.map(([x,y,z])=>[240+x*280*previewZoom/(z+3.4),105-y*280*previewZoom/(z+3.4)]);ctx.beginPath();ctx.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)ctx.lineTo(...pts[i]);ctx.closePath();const hex=face.color.startsWith('#')?face.color:'#46513a';ctx.fillStyle=hex;ctx.globalAlpha=Math.max(.3,Math.min(1,face.shade));ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='#0a1014';ctx.lineWidth=1;ctx.stroke();}
   ctx.fillStyle='#b7c5cb';ctx.font='11px system-ui';ctx.fillText('ARRASTE PARA GIRAR',14,18);
 }
 
@@ -168,7 +185,11 @@ const ARMORY_ITEMS = [
   ['GRANADA HE','he','até 95 em área','3','raio 6,5 m','3 s','fusível 1,4 s'],
   ['MOLOTOV','molotov','16 por aplicação','1','raio 4,2 m','—','fusível 1 s'],
   ['FLASHBANG','flash','0','1','raio 15 m','—','fusível 1,15 s'],
-  ['SMOKE','smoke','0','1','área 5,5 m','—','fusível 1,1 s']
+  ['SMOKE','smoke','0','1','área 5,5 m','—','fusível 1,1 s'],
+  ['RAY GUN','raygun','145 por tiro','20','130 m','2,7 s','0,19 s'],
+  ['DOUBLE BARREL','doublebarrel','8 × 12 por tiro + fogo','2','29 m','2,65 s','0,68 s'],
+  ['LEFAUCHEUX M1854','lefaucheux','58 por tiro','6','66 m','2,5 s','0,38 s'],
+  ['FN FAL','fnfal','42 por tiro','20','125 m','2,55 s','0,17 s']
 ];
 
 export function createMenu({ onPlay, onSettings }) {
@@ -196,6 +217,9 @@ export function createMenu({ onPlay, onSettings }) {
           <div class="bf-stat"><span>Abates totais</span><b id="bf-kills">0</b></div>
           <div class="bf-stat"><span>Melhor partida</span><b id="bf-best">0</b></div>
           <div class="bf-stat"><span>Partidas</span><b id="bf-games">0</b></div>
+          <div class="bf-stat"><span>Zumbis abatidos</span><b id="bf-zombie-kills">0</b></div>
+          <div class="bf-stat"><span>Melhor onda Zombies</span><b id="bf-zombie-best-wave">0</b></div>
+          <div class="bf-stat"><span>Partidas Zombies</span><b id="bf-zombie-games">0</b></div>
         </div>
       </div>
 
@@ -289,7 +313,7 @@ export function createMenu({ onPlay, onSettings }) {
     treino: [['dev','Training Room','Arena de treinamento, contem linhas de tiro'],['city_range','Cidade','Arena principal do jogo, contem predios altos, favelas e arvores']],
     squad: [['squad','Floresta','No meio de uma floresta aleatoria']],
     cs: [['poeira','Poeira','Rotas e dois bombsites'],['estacao','Estação','Vagões e corredores'],['usina','Usina','Centro compacto e vertical']],
-    zombies: [['warehouse','Armazém','Armazém fechado com corredores de entrada, barricadas e dois pisos']]
+    zombies: [['warehouse','Armazém','Armazém fechado com corredores de entrada, barricadas e dois pisos'],['skyline','Arranha-céu','Cobertura de um prédio alto, com escadarias, plataformas e rotas verticais']]
   };
   const selectedMaps = { sobrevivencia:'cidade', treino:'dev', squad:'squad', cs:'poeira', zombies:'warehouse' };
   try { Object.assign(selectedMaps, JSON.parse(localStorage.getItem('blockfire-maps') || '{}')); } catch (err) {}
@@ -309,7 +333,13 @@ export function createMenu({ onPlay, onSettings }) {
     heading.textContent = title;
     const stats = document.createElement('div');
     stats.className = 'bf-weapon-stats';
-    const values = [['DANO',damage],['CARREGADOR',magazine],['ALCANCE',range],['RECARGA',reload],['INTERVALO',rate]];
+    const grenadeStats = {
+      he: [['DANO EM ÁREA', damage], ['RAIO DA EXPLOSÃO', range], ['CARGAS', magazine], ['TEMPO DE RECARGA', rate], ['REPOSIÇÃO', reload]],
+      molotov: [['DANO POR SEGUNDO', damage], ['RAIO DE FOGO', range], ['FRASCOS', magazine], ['TEMPO DE IGNIÇÃO', rate], ['DURAÇÃO', reload]],
+      flash: [['EFEITO', damage], ['RAIO DO CLARÃO', range], ['UNIDADES', magazine], ['TEMPO DO FUSÍVEL', rate], ['REPOSIÇÃO', reload]],
+      smoke: [['COBERTURA', damage], ['RAIO DA FUMAÇA', range], ['UNIDADES', magazine], ['TEMPO DO FUSÍVEL', rate], ['DURAÇÃO', reload]]
+    };
+    const values = grenadeStats[kind] || [['DANO',damage],['CARREGADOR',magazine],['ALCANCE',range],['RECARGA',reload],['INTERVALO',rate]];
     for (const [label, value] of values) {
       const item = document.createElement('span');
       item.innerHTML = `<b>${label}</b><br>${value}`;
@@ -341,6 +371,9 @@ export function createMenu({ onPlay, onSettings }) {
     root.querySelector('#bf-kills').textContent = s.kills;
     root.querySelector('#bf-best').textContent = s.best;
     root.querySelector('#bf-games').textContent = s.games;
+    const zombieKills = root.querySelector('#bf-zombie-kills'); if (zombieKills) zombieKills.textContent = s.zombieKills || 0;
+    const zombieWave = root.querySelector('#bf-zombie-best-wave'); if (zombieWave) zombieWave.textContent = s.zombieBestWave || 0;
+    const zombieGames = root.querySelector('#bf-zombie-games'); if (zombieGames) zombieGames.textContent = s.zombieGames || 0;
   };
 
   const showView = (view) => {

@@ -11,6 +11,9 @@ export class Zombies {
     this.hitboxMap = new Map();
     this.windows = [];
     this.wallWeapons = [];
+    this.mysteryBox = null;
+    this.packMachine = null;
+    this.packProgress = 0;
     this.unlockables = [];
     this.stairSteps = [];
     this.secondFloorUnlocked = false;
@@ -22,7 +25,7 @@ export class Zombies {
     this.queueRemaining = 0;
     this.spawnTimer = 0;
     this.intermission = 0;
-    this.maxZombies = 24;
+    this.maxZombies = 34;
     this.attackCooldown = 0;
     this.onPlayerDeath = null;
     this.onMessage = null;
@@ -169,8 +172,8 @@ export class Zombies {
       if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
       else child.material?.dispose?.();
     }
-    for (let i = 0; i < 3; i++) {
-      const y = 1.08 + i * 0.72;
+    for (let i = 0; i < 4; i++) {
+      const y = 0.98 + i * 0.69;
       const sx = window.axis === 'x' ? window.width : 0.16;
       const sz = window.axis === 'x' ? 0.16 : window.width;
       const plank = new T.Mesh(new T.BoxGeometry(sx, 0.18, sz), new T.MeshLambertMaterial({ color: 0x76583a }));
@@ -191,7 +194,7 @@ export class Zombies {
     const c = {
       minX: window.x - (window.axis === 'x' ? window.width / 2 : 0.28),
       maxX: window.x + (window.axis === 'x' ? window.width / 2 : 0.28),
-      minY: 0.72, maxY: 2.85, bottom: 0.72, top: 2.85,
+      minY: 0.68, maxY: 3.42, bottom: 0.68, top: 3.42,
       minZ: window.z - (window.axis === 'x' ? 0.28 : window.width / 2),
       maxZ: window.z + (window.axis === 'x' ? 0.28 : window.width / 2),
       barricade: window
@@ -224,6 +227,7 @@ export class Zombies {
 
   buildWarehouseMap() {
     const T = this.THREE;
+    this.origin = { x: 900, z: 900 };
     const ox = this.origin.x;
     const oz = this.origin.z;
     this.mapGroup = new T.Group();
@@ -231,6 +235,9 @@ export class Zombies {
     this.mapColliders = [];
     this.windows = [];
     this.wallWeapons = [];
+    this.mysteryBox = null;
+    this.packMachine = null;
+    this.packProgress = 0;
     this.unlockables = [];
     this.spawnPoints = [];
     this.secondFloorUnlocked = false;
@@ -324,6 +331,17 @@ export class Zombies {
     this.addBox(ox + 12.7, 7.1, oz - 4.2, 14.5, 0.18, 13.0, beam, false);
     this.addBox(ox + 6.0, 2.7, oz - 4.2, 0.24, 5.4, 13.0, wallDark, true);
 
+    const addAntiVault = (x, y, z, sx, sy, sz) => {
+      const barrier = this.addBox(x, y, z, sx, sy, sz, 0x000000, true);
+      barrier.mesh.visible = false;
+      barrier.collider.noBulletHole = true;
+    };
+    addAntiVault(ox + 5.48, 4.5, oz - 4.2, 0.34, 9.0, 13.0);
+    addAntiVault(ox + 19.92, 4.5, oz - 4.2, 0.34, 9.0, 13.0);
+    addAntiVault(ox + 12.7, 4.5, oz - 10.62, 14.5, 9.0, 0.34);
+    addAntiVault(ox + 8.55, 4.5, oz + 2.22, 6.2, 9.0, 0.34);
+    addAntiVault(ox + 16.85, 4.5, oz + 2.22, 6.2, 9.0, 0.34);
+
     const crateSet = [];
     const crateSpecs = [
       [11.35, 0.72, 10.8, 1.75, 1.42, 1.45, 0x725638],
@@ -339,6 +357,10 @@ export class Zombies {
         sx * 0.76, 0.07, 0.025, 0x3c3021, false, { parent: crateGroup });
       crateSet.push({ mesh: crateGroup, collider: item.collider });
     }
+    const stairGate = this.addBox(ox + 12.7, 1.85, oz + 10.45, 3.9, 3.7, 2.0, 0x000000, true);
+    stairGate.mesh.visible = false;
+    stairGate.collider.noBulletHole = true;
+    crateSet.push({ mesh: stairGate.mesh, collider: stairGate.collider });
     this.unlockables.push({
       type: 'stairs', name: 'SEGUNDO PISO', price: 1800,
       x: ox + 12.7, z: oz + 12.0, items: crateSet
@@ -378,8 +400,59 @@ export class Zombies {
         new T.MeshLambertMaterial({ color: 0x343a38 }));
       stock.position.set(spec.panelX + sideDir * 0.14, spec.upper ? 4.28 : 1.87, spec.z + 0.12);
       this.mapGroup.add(stock);
-      this.wallWeapons.push({ ...spec, mesh: panel.mesh });
+      const displayGun = new T.Group();
+      const gunMetal = new T.MeshLambertMaterial({ color: 0x252b30 });
+      const gunWood = new T.MeshLambertMaterial({ color: spec.index === 2 ? 0x765437 : 0x414a42 });
+      const mountY = spec.upper ? 4.68 : 2.35;
+      displayGun.position.set(spec.panelX + sideDir * 0.22, mountY, spec.z);
+      const receiver = new T.Mesh(new T.BoxGeometry(0.16, 0.16, 0.62), gunMetal);
+      receiver.position.set(0, 0, 0);
+      displayGun.add(receiver);
+      const displayStock = new T.Mesh(new T.BoxGeometry(0.15, 0.17, 0.42), gunWood);
+      displayStock.position.set(0, -0.01, 0.43);
+      displayGun.add(displayStock);
+      const barrelMesh = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.78, 8), gunMetal);
+      barrelMesh.rotation.x = Math.PI / 2;
+      barrelMesh.position.set(0, 0, -0.53);
+      displayGun.add(barrelMesh);
+      if (spec.index === 5) {
+        const scope = new T.Mesh(new T.CylinderGeometry(0.075,0.075,0.58,10), gunMetal);
+        scope.rotation.x = Math.PI / 2; scope.position.set(0,0.34,0.02); displayGun.add(scope);
+        const scopeFoot = new T.Mesh(new T.BoxGeometry(0.10,0.13,0.13),gunMetal); scopeFoot.position.set(0,0.22,0.02); displayGun.add(scopeFoot);
+      } else if (spec.index === 2) {
+        for (const offset of [-0.09,0.09]) { const tube = new T.Mesh(new T.CylinderGeometry(0.045,0.045,0.82,8),gunMetal); tube.rotation.x=Math.PI/2; tube.position.set(0,0.12,-0.55+offset); displayGun.add(tube); }
+      } else if (spec.index === 4) {
+        const mag = new T.Mesh(new T.BoxGeometry(0.11,0.35,0.16),gunWood); mag.position.set(0,-0.23,0.02); displayGun.add(mag);
+      } else {
+        const rail = new T.Mesh(new T.BoxGeometry(0.12,0.055,0.46),gunMetal); rail.position.set(0,0.13,-0.04); displayGun.add(rail);
+      }
+      displayGun.rotation.y = spec.side === 'west' ? Math.PI / 2 : -Math.PI / 2;
+      this.mapGroup.add(displayGun);
+      this.wallWeapons.push({ ...spec, mesh: panel.mesh, displayGun });
     }
+
+    this.mysteryBox = { x: ox - 10.5, z: oz + 5.2, price: 950, group: new T.Group() };
+    const boxBase = new T.Mesh(new T.BoxGeometry(1.45, 0.92, 0.88), new T.MeshLambertMaterial({ color: 0x35271b }));
+    boxBase.position.y = 0.53;
+    const boxLid = new T.Mesh(new T.BoxGeometry(1.52, 0.20, 0.94), new T.MeshLambertMaterial({ color: 0x97723c, emissive: 0x251500 }));
+    boxLid.position.y = 1.08;
+    const boxBand = new T.Mesh(new T.BoxGeometry(1.56, 0.12, 0.98), new T.MeshLambertMaterial({ color: 0xd8aa4f, emissive: 0x3a2105 }));
+    boxBand.position.y = 0.9;
+    this.mysteryBox.group.add(boxBase, boxLid, boxBand);
+    this.mysteryBox.group.position.set(this.mysteryBox.x, 0, this.mysteryBox.z);
+    this.mapGroup.add(this.mysteryBox.group);
+    const boxLight = new T.PointLight(0x77aaff, 1.2, 8, 2);
+    boxLight.position.set(this.mysteryBox.x, 1.55, this.mysteryBox.z);
+    this.mapGroup.add(boxLight);
+
+    this.packMachine = { x: ox + 12.5, z: oz - 5.8, y: 3.82, interactionY: 5.5, price: 4000, kills: 0, required: 20, ready: false, mesh: new T.Group() };
+    const packBody = new T.Mesh(new T.BoxGeometry(1.35, 1.7, 1.0), new T.MeshLambertMaterial({ color: 0x34434b, metalness: 0.25 }));
+    packBody.position.y = 0.95;
+    const packTop = new T.Mesh(new T.BoxGeometry(1.42, 0.16, 1.08), new T.MeshLambertMaterial({ color: 0x71a7b5, emissive: 0x132c35 }));
+    packTop.position.y = 1.84;
+    this.packMachine.mesh.add(packBody, packTop);
+    this.packMachine.mesh.position.set(this.packMachine.x, this.packMachine.y || 0, this.packMachine.z);
+    this.mapGroup.add(this.packMachine.mesh);
 
     this.spawnPoints = this.windows.map(window => ({
       x: window.outside.x + window.outward.x * 3.6,
@@ -401,8 +474,12 @@ export class Zombies {
   }
 
   enterNachtMap() {
+    return this.enterMap('warehouse');
+  }
+
+  enterMap(mapId = 'warehouse') {
     this.clear();
-    this.buildWarehouseMap();
+    const spawn = mapId === 'skyline' ? this.buildSkyscraperMap() : this.buildWarehouseMap();
     this.active = true;
     this.wave = 0;
     this.state.points = 500;
@@ -411,11 +488,86 @@ export class Zombies {
     this.intermission = 3.5;
     this.queueRemaining = 0;
     this.spawnTimer = 0;
+    this.packMachine && (this.packMachine.kills = 0, this.packMachine.ready = false);
     this.setHudVisible(true);
     this.setWaveHud('PREPARE-SE');
     this.updatePointsHud();
-    this.onMessage?.('ARMAZÉM · RECONSTRUA AS JANELAS E PREPARE-SE');
-    return this.spawn;
+    this.onMessage?.(mapId === 'skyline' ? 'COBERTURA DO ARRANHA-CÉU · SEGURE AS ESCADAS' : 'ARMAZÉM · RECONSTRUA AS JANELAS E PREPARE-SE');
+    return spawn;
+  }
+
+  buildSkyscraperMap() {
+    const T = this.THREE;
+    this.origin = { x: 1450, z: 1120 };
+    const ox = this.origin.x, oz = this.origin.z;
+    this.mapGroup = new T.Group();
+    this.scene.add(this.mapGroup);
+    this.mapColliders = [];
+    this.windows = [];
+    this.wallWeapons = [];
+    this.unlockables = [];
+    this.spawnPoints = [];
+    this.secondFloorUnlocked = true;
+    this.room = { minX: ox - 30, maxX: ox + 30, minZ: oz - 25, maxZ: oz + 25 };
+    this.addBox(ox, -0.18, oz, 62, 0.36, 52, 0x454b50, false);
+    const wall = 0x555d62;
+    this.addWallRun('x', oz - 24, -28, 28, 0, 4.4, 0, 6.2, wall);
+    this.addWallRun('x', oz + 24, -28, 28, 0, 4.4, 0, 6.2, wall);
+    this.addWallRun('z', ox - 29, -24, 24, 0, 4.4, 0, 6.2, wall);
+    this.addWallRun('z', ox + 29, -24, 24, 0, 4.4, 0, 6.2, wall);
+    for (const [x,z,sx,sz,h] of [[-24,-18,7,5,5],[-23,17,8,6,4.6],[22,-16,8,7,5.2],[22,16,7,5,4.4],[0,-19,9,4,3.8]]) {
+      this.addBox(ox+x,h/2,oz+z,sx,h,sz,0x343d43,true);
+      this.addBox(ox+x,h+0.08,oz+z,sx+0.28,0.16,sz+0.28,0x717a7d,false);
+    }
+    this.addBox(ox - 10, 1.75, oz - 4, 14, 0.22, 16, 0x596166, true);
+    for (let i=0;i<7;i++) this.addBox(ox-10, (i+1)*0.25-0.125, oz+7.2-i*1.55, 3.2,0.25,1.56,0x747b7e,true);
+    this.addBox(ox + 10, 3.35, oz + 4, 13, 0.22, 15, 0x545e63, true);
+    for (let i=0;i<13;i++) this.addBox(ox+10, (i+1)*0.25-0.125, oz+14-i*0.82, 2.8,0.25,0.84,0x737a7d,true);
+    this.addBox(ox-10,2.55,oz-12,14,1.15,0.20,0x252e33,true);
+    this.addBox(ox+10,4.15,oz-3.5,0.20,1.2,15,0x252e33,true);
+    for (const [x,z] of [[-16,-9],[16,-10],[-17,12],[17,11]]) {
+      this.addBox(ox+x,0.55,oz+z,2.8,1.1,2.0,0x333b40,true);
+      this.addBox(ox+x,1.16,oz+z,3.0,0.12,2.2,0x778186,false);
+      for (let j=-1;j<=1;j++) this.addBox(ox+x+j*0.7,1.28,oz+z,0.08,0.12,1.7,0x222a2e,false);
+    }
+    const helipad = new T.Mesh(new T.RingGeometry(4.8,5.15,32), new T.MeshBasicMaterial({color:0xe3d7a4,side:T.DoubleSide}));
+    helipad.rotation.x=-Math.PI/2; helipad.position.set(ox,0.035,oz); this.mapGroup.add(helipad);
+    const specs=[
+      {index:1,name:'RIFLE',price:1200,x:ox-26.2,z:oz-9,panelX:ox-28.65,side:'west'},
+      {index:4,name:'SMG',price:1000,x:ox+26.2,z:oz-9,panelX:ox+28.65,side:'east'},
+      {index:2,name:'SHOTGUN',price:1500,x:ox-26.2,z:oz+9,panelX:ox-28.65,side:'west'},
+      {index:5,name:'SNIPER',price:2200,x:ox+26.2,z:oz+9,panelX:ox+28.65,side:'east'}
+    ];
+    for(const spec of specs){
+      const panel=this.addBox(spec.panelX,2.0,spec.z,0.14,1.45,2.5,0x222a2d,false);
+      const d=spec.side==='west'?1:-1;
+      const gun=new T.Group();
+      const metal=new T.MeshLambertMaterial({color:0x30383a});
+      const stockMat=new T.MeshLambertMaterial({color:0x715336});
+      gun.position.set(spec.panelX+d*0.2,2.25,spec.z);
+      const recv=new T.Mesh(new T.BoxGeometry(0.16,0.16,0.55),metal); recv.position.set(0,0,0); gun.add(recv);
+      const st=new T.Mesh(new T.BoxGeometry(0.15,0.17,0.38),stockMat); st.position.set(0,0,0.38); gun.add(st);
+      const bar=new T.Mesh(new T.CylinderGeometry(0.035,0.035,0.76,8),metal); bar.rotation.x=Math.PI/2; bar.position.set(0,0,-0.52); gun.add(bar);
+      if(spec.index===5){const scope=new T.Mesh(new T.CylinderGeometry(0.07,0.07,0.52,10),metal);scope.rotation.x=Math.PI/2;scope.position.set(0,0.27,0.02);gun.add(scope);}
+      if(spec.index===2){for(const dz of [-0.08,0.08]){const tube=new T.Mesh(new T.CylinderGeometry(0.045,0.045,0.8,8),metal);tube.rotation.x=Math.PI/2;tube.position.set(0,0.1,-0.54+dz);gun.add(tube);}}
+      gun.rotation.y=spec.side==='west'?Math.PI/2:-Math.PI/2;
+      this.mapGroup.add(gun); this.wallWeapons.push({...spec,mesh:panel.mesh,displayGun:gun});
+    }
+    this.mysteryBox={x:ox+2,z:oz+7,price:950,group:new T.Group()};
+    const mysteryBase=new T.Mesh(new T.BoxGeometry(1.5,0.9,0.95),new T.MeshLambertMaterial({color:0x392a1d})); mysteryBase.position.y=0.52;
+    const mysteryTop=new T.Mesh(new T.BoxGeometry(1.58,0.18,1.02),new T.MeshLambertMaterial({color:0x98713c,emissive:0x362007})); mysteryTop.position.y=1.06;
+    this.mysteryBox.group.add(mysteryBase,mysteryTop); this.mysteryBox.group.position.set(this.mysteryBox.x,0,this.mysteryBox.z); this.mapGroup.add(this.mysteryBox.group);
+    const light=new T.PointLight(0x74aaff,1.4,9); light.position.set(this.mysteryBox.x,1.6,this.mysteryBox.z); this.mapGroup.add(light);
+    this.packMachine={x:ox-11,z:oz+2,y:0,interactionY:1.7,price:4000,kills:0,required:20,ready:false,mesh:new T.Group()};
+    const machine=new T.Mesh(new T.BoxGeometry(1.5,1.8,1.05),new T.MeshLambertMaterial({color:0x34434b})); machine.position.y=0.9;
+    const top=new T.Mesh(new T.BoxGeometry(1.6,0.18,1.15),new T.MeshLambertMaterial({color:0x65b6c4,emissive:0x1b4b50})); top.position.y=1.86;
+    this.packMachine.mesh.add(machine,top); this.packMachine.mesh.position.set(this.packMachine.x,this.packMachine.y||0,this.packMachine.z); this.mapGroup.add(this.packMachine.mesh);
+    this.spawnPoints=this.windows.map(window=>({x:window.outside.x+window.outward.x*3.4,z:window.outside.z+window.outward.z*3.4,window}));
+    for(const [x,z] of [[0,-24],[0,24],[-29,0],[29,0]]){
+      const lamp=new T.PointLight(0xffbc78,0.9,18);lamp.position.set(ox+x,5.5,oz+z);this.mapGroup.add(lamp);
+    }
+    this.mapGroup.traverse(obj=>{if(obj.isMesh){obj.castShadow=true;obj.receiveShadow=true;}});
+    return {x:ox,y:1.7,z:oz+1.5};
   }
 
   get spawn() {
@@ -424,11 +576,11 @@ export class Zombies {
 
   beginWave() {
     this.wave++;
-    this.queueRemaining = 6 + this.wave * 4;
+    this.queueRemaining = 6 + this.wave * 5 + Math.floor(this.wave * this.wave * 0.35);
     this.spawnTimer = 0.35;
     this.intermission = 0;
     this.setWaveHud('A HORDA ESTÁ CHEGANDO');
-    this.onMessage?.(`ONDA ${this.wave}`);
+    this.onMessage?.(`ONDA ${this.wave} · ZUMBIS MAIS FORTES`);
   }
 
   chooseSpawn() {
@@ -456,8 +608,14 @@ export class Zombies {
       { shirt: 0x343b37, pants: 0x25292b, skin: 0x718067 }
     ];
     const look = variants[Math.floor(Math.random() * variants.length)];
+    let archetype = 'walker';
+    const roll = Math.random();
+    if (this.wave >= 6 && roll < 0.11) archetype = 'exploder';
+    else if (this.wave >= 3 && roll < 0.27) archetype = 'runner';
+    else if (this.wave >= 4 && roll > 0.78) archetype = 'brute';
+    else if (this.wave >= 5 && roll > 0.58 && roll <= 0.78) archetype = 'armored';
     const mat = color => new T.MeshLambertMaterial({ color, flatShading: true });
-    const bodyMat = mat(look.shirt);
+    const bodyMat = mat(archetype === 'brute' ? 0x3a3732 : archetype === 'armored' ? 0x414c50 : archetype === 'exploder' ? 0x526344 : look.shirt);
     const pantsMat = mat(look.pants);
     const skinMat = mat(look.skin);
     const darkMat = mat(0x292c29);
@@ -478,10 +636,11 @@ export class Zombies {
     const head = addPart('head', 0.42 + Math.random() * 0.06, 0.44, 0.42, 0, 1.86, 0, skinMat);
     const jaw = addPart('jaw', 0.27, 0.13, 0.35, 0.03, 1.63, -0.02, darkMat);
     const eyeMat = new T.MeshBasicMaterial({ color: 0xff5038 });
+    const eyes = [];
     for (const side of [-1, 1]) {
       const eye = new T.Mesh(new T.SphereGeometry(0.027, 6, 5), eyeMat);
       eye.position.set(side * 0.095, 1.90, -0.216);
-      group.add(eye);
+      group.add(eye); eyes.push(eye);
     }
     if (Math.random() < 0.48) {
       const cap = addPart('helmet', 0.48, 0.16, 0.47, 0, 2.08, 0.015, darkMat);
@@ -532,7 +691,6 @@ export class Zombies {
       legs.push({ group: legGroup, hitbox: hit, hp: 36, side, detached: false });
     }
 
-    // Decorative asymmetry: torn shoulder pad, strap, or a small pouch.
     if (Math.random() < 0.55) addPart('shoulder-pad', 0.25, 0.16, 0.29, Math.random() < 0.5 ? -0.39 : 0.39, 1.48, 0, darkMat);
     if (Math.random() < 0.5) addPart('belt-pouch', 0.19, 0.19, 0.13, 0.34, 0.82, -0.05, bloodMat);
     if (Math.random() < 0.45) {
@@ -543,21 +701,33 @@ export class Zombies {
       const strap = addPart('chest-strap', 0.09, 0.55, 0.045, 0.12, 1.18, -0.245, darkMat);
       strap.rotation.z = -0.32;
     }
+    if (archetype === 'exploder') {
+      const tank = new T.Mesh(new T.SphereGeometry(0.28, 8, 7), new T.MeshLambertMaterial({ color: 0x86a83b, emissive: 0x263d0b }));
+      tank.position.set(0, 1.12, 0.30); group.add(tank);
+      const valve = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 0.24, 6), new T.MeshLambertMaterial({ color: 0xb5c36a }));
+      valve.position.set(0, 1.43, 0.30); group.add(valve);
+    }
 
-    group.scale.set(0.90 + Math.random() * 0.20, 0.92 + Math.random() * 0.18, 0.90 + Math.random() * 0.20);
+    const archetypeScale = archetype === 'brute' ? 1.24 : archetype === 'runner' ? 0.88 : 1;
+    group.scale.set(archetypeScale * (0.92 + Math.random() * 0.12), archetypeScale * (0.94 + Math.random() * 0.12), archetypeScale * (0.92 + Math.random() * 0.12));
     group.position.set(x, 0, z);
     this.mapGroup.add(group);
+    const waveFactor = Math.max(0, this.wave - 1);
+    const baseHp = 100 + waveFactor * 24 + Math.pow(waveFactor, 1.18) * 5;
+    const archetypeHp = archetype === 'brute' ? 2.25 : archetype === 'runner' ? 0.72 : archetype === 'armored' ? 1.55 : archetype === 'exploder' ? 0.82 : 1;
+    const archetypeSpeed = archetype === 'brute' ? 0.72 : archetype === 'runner' ? 1.62 : archetype === 'armored' ? 0.88 : archetype === 'exploder' ? 1.12 : 1;
     const zombie = {
-      group, hp: 100 + Math.max(0, this.wave - 1) * 22,
+      group, type: archetype, hp: Math.round(baseHp * archetypeHp),
       alive: true,
-      speed: 1.55 + Math.min(1.2, this.wave * 0.035) + Math.random() * 0.28,
-      baseSpeed: 1.55,
+      speed: (1.48 + Math.min(2.0, this.wave * 0.055) + Math.random() * 0.25) * archetypeSpeed,
+      baseSpeed: 1.48 * archetypeSpeed,
       phase: Math.random() * Math.PI * 2,
       attackTimer: 0.25 + Math.random() * 0.7,
       arms, legs, bodyHitbox: body, headHitbox: head,
       window, entered: false, stuckTime: 0, wanderAngle: Math.random() * Math.PI * 2,
-      crawler: false, biteDamage: 7 + Math.min(5, this.wave * 0.25),
-      visual: { body, head, jaw, vest }
+      crawler: false, exploded: false, biteDamage: 7 + Math.min(10, this.wave * 0.38) + (archetype === 'brute' ? 3 : 0),
+      burnT: 0, burnTick: 0, burnDamage: 0,
+      visual: { body, head, jaw, vest, eyes }
     };
     this.registerHitbox(body, zombie, 'body');
     this.registerHitbox(head, zombie, 'head');
@@ -622,11 +792,26 @@ export class Zombies {
       const remaining = zombie.legs.filter(l => !l.detached).length;
       zombie.crawler = true;
       zombie.speed = Math.max(zombie.baseSpeed * (remaining === 0 ? 1.65 : 1.32), zombie.speed * 1.18);
-      zombie.visual.body.position.y = 0.88;
-      zombie.visual.head.position.y = 1.36;
-      zombie.visual.jaw.position.y = 1.12;
+      zombie.visual.body.position.y = 0.70;
+      zombie.visual.vest.position.y = 0.70;
+      zombie.visual.head.position.y = 1.03;
+      zombie.visual.jaw.position.y = 0.84;
+      zombie.visual.eyes?.forEach(eye => { eye.position.y = 1.07; });
+      zombie.group.rotation.x = 0;
+      zombie.legs.forEach(leg => {
+        if (!leg.detached) {
+          leg.group.position.y = 0.28;
+          leg.group.position.z = 0.24;
+          leg.group.rotation.x = 1.42;
+          leg.hitbox.position.y = -0.30;
+        }
+      });
       zombie.arms.forEach((arm, i) => {
-        if (!arm.detached) arm.group.position.y = 1.02;
+        if (!arm.detached) {
+          arm.group.position.y = 0.86;
+          arm.group.rotation.x = -1.05;
+          arm.group.rotation.z = i === 0 ? -0.10 : 0.10;
+        }
       });
     }
   }
@@ -668,7 +853,24 @@ export class Zombies {
     this.hitboxes = this.hitboxes.filter(h => !ownSet.has(h));
     this.state.kills = (this.state.kills || 0) + 1;
     this.state.points = (this.state.points || 0) + 60;
+    if (this.packMachine && !this.packMachine.ready) {
+      const nearby = Math.hypot(zombie.group.position.x - this.packMachine.x, zombie.group.position.z - this.packMachine.z) <= 13;
+      if (nearby) {
+        this.packMachine.kills = Math.min(this.packMachine.required, this.packMachine.kills + 1);
+        if (this.packMachine.kills >= this.packMachine.required) {
+          this.packMachine.ready = true;
+          this.onMessage?.('PACK-A-PUNCH DISPONÍVEL · 4.000 PONTOS');
+        }
+      }
+    }
     this.updatePointsHud();
+  }
+
+  ignite(zombie, damagePerSecond = 10) {
+    if (!zombie || !zombie.alive) return;
+    zombie.burnT = Math.max(zombie.burnT || 0, 3.2);
+    zombie.burnTick = Math.min(zombie.burnTick || 0, 0.08);
+    zombie.burnDamage = Math.max(zombie.burnDamage || 0, damagePerSecond);
   }
 
   damageArea(x, z, radius, damage) {
@@ -686,6 +888,31 @@ export class Zombies {
     this.createZombie(spawn.x + offset, spawn.z - offset, spawn.window);
   }
 
+  moveZombieAlongPath(zombie, target, dt, options = {}) {
+    const pos = zombie.group.position;
+    zombie.routeTimer = Math.max(0, (zombie.routeTimer || 0) - dt);
+    const goalShift = zombie.routeGoal ? Math.hypot(target.x - zombie.routeGoal.x, target.z - zombie.routeGoal.z) : Infinity;
+    if (!zombie.navRoute || zombie.routeTimer <= 0 || goalShift > 2.4 || zombie.stuckTime > 0.38) {
+      zombie.navRoute = AIPathing.findPath(pos, target, this.colliders, options);
+      zombie.navIndex = zombie.navRoute && zombie.navRoute.length > 1 ? 1 : 0;
+      zombie.routeGoal = { x: target.x, z: target.z };
+      zombie.routeTimer = 0.75;
+      if (zombie.navRoute) zombie.stuckTime = 0;
+    }
+    const route = zombie.navRoute;
+    let waypoint = target;
+    if (route && route.length > 1) {
+      while (zombie.navIndex < route.length - 1 && Math.hypot(route[zombie.navIndex].x - pos.x, route[zombie.navIndex].z - pos.z) < 0.82) zombie.navIndex++;
+      waypoint = route[Math.min(zombie.navIndex, route.length - 1)] || target;
+    }
+    const direction = AIPathing.steer(pos, waypoint, this.colliders, options);
+    const moved = AIPathing.move(pos, direction.x * zombie.speed * dt, direction.z * zombie.speed * dt,
+      this.colliders, { ...options, maxStep: 0.10, side: Math.sign(zombie.wanderAngle) || 1 });
+    zombie.stuckTime = moved ? Math.max(0, zombie.stuckTime - dt * 1.8) : zombie.stuckTime + dt;
+    if (zombie.stuckTime > 0.38) zombie.routeTimer = 0;
+    return moved;
+  }
+
   moveZombie(zombie, playerPosition, dt) {
     const pos = zombie.group.position;
     if (!zombie.entered) {
@@ -693,8 +920,7 @@ export class Zombies {
       if (w && !w.broken) {
         const distance = Math.hypot(w.outside.x - pos.x, w.outside.z - pos.z);
         if (distance > 1.15) {
-          const direction = AIPathing.steer(pos, w.outside, this.colliders, { radius: 0.3, height: 1.85, bounds: { minX: this.origin.x - 34, maxX: this.origin.x + 34, minZ: this.origin.z - 34, maxZ: this.origin.z + 34 } });
-          AIPathing.move(pos, direction.x * zombie.speed * dt, direction.z * zombie.speed * dt, this.colliders, { radius: 0.3, height: 1.85, maxStep: 0.12, side: Math.sign(zombie.wanderAngle) || 1 });
+          this.moveZombieAlongPath(zombie, w.outside, dt, { radius: 0.3, height: 1.85, bounds: { minX: this.origin.x - 34, maxX: this.origin.x + 34, minZ: this.origin.z - 34, maxZ: this.origin.z + 34 } });
         } else {
           zombie.attackTimer -= dt;
           if (zombie.attackTimer <= 0) {
@@ -708,8 +934,7 @@ export class Zombies {
         }
       } else {
         const entry = w?.inside || { x: this.origin.x, z: this.origin.z };
-        const direction = AIPathing.steer(pos, entry, this.colliders, { radius: 0.3, height: 1.8 });
-        AIPathing.move(pos, direction.x * zombie.speed * dt, direction.z * zombie.speed * dt, this.colliders, { radius: 0.3, height: 1.8, maxStep: 0.12 });
+        this.moveZombieAlongPath(zombie, entry, dt, { radius: 0.3, height: 1.8, bounds: { minX: this.origin.x - 30, maxX: this.origin.x + 30, minZ: this.origin.z - 30, maxZ: this.origin.z + 30 } });
         if (Math.hypot(pos.x - entry.x, pos.z - entry.z) < 1.25) zombie.entered = true;
       }
     } else {
@@ -717,8 +942,7 @@ export class Zombies {
       const dz = playerPosition.z - pos.z;
       const distance = Math.hypot(dx, dz);
       if (distance > 1.35) {
-        const direction = AIPathing.steer(pos, playerPosition, this.colliders, { radius: 0.3, height: 1.8, bounds: { minX: this.origin.x - 28, maxX: this.origin.x + 28, minZ: this.origin.z - 28, maxZ: this.origin.z + 28 } });
-        AIPathing.move(pos, direction.x * zombie.speed * dt, direction.z * zombie.speed * dt, this.colliders, { radius: 0.3, height: 1.8, maxStep: 0.12, side: Math.sign(zombie.wanderAngle) || 1 });
+        this.moveZombieAlongPath(zombie, playerPosition, dt, { radius: 0.3, height: 1.8, bounds: { minX: this.origin.x - 28, maxX: this.origin.x + 28, minZ: this.origin.z - 28, maxZ: this.origin.z + 28 } });
       }
     }
 
@@ -738,7 +962,7 @@ export class Zombies {
     }
     const targetX = zombie.entered ? playerPosition.x : (zombie.window?.x ?? this.origin.x);
     const targetZ = zombie.entered ? playerPosition.z : (zombie.window?.z ?? this.origin.z);
-    zombie.group.rotation.y = Math.atan2(targetX - pos.x, targetZ - pos.z);
+    zombie.group.rotation.y = Math.atan2(pos.x - targetX, pos.z - targetZ);
     return Math.hypot(playerPosition.x - pos.x, playerPosition.z - pos.z);
   }
 
@@ -775,6 +999,20 @@ export class Zombies {
         bestD = d;
       }
     }
+    if (this.mysteryBox) {
+      const d = Math.hypot(position.x - this.mysteryBox.x, position.z - this.mysteryBox.z);
+      if (d < bestD && Math.abs(position.y - 1.7) < 2.2) {
+        best = { type: 'mystery', object: this.mysteryBox, distance: d };
+        bestD = d;
+      }
+    }
+    if (this.packMachine) {
+      const d = Math.hypot(position.x - this.packMachine.x, position.z - this.packMachine.z);
+      if (d < bestD && Math.abs(position.y - (this.packMachine.interactionY || 1.7)) < 2.2) {
+        best = { type: 'pack', object: this.packMachine, distance: d };
+        bestD = d;
+      }
+    }
     return best;
   }
 
@@ -786,12 +1024,19 @@ export class Zombies {
     }
     if (found.type === 'window') this.beginInteractHud(`E · RECONSTRUIR BARRICADA (+10 POR TÁBUA)`);
     else if (found.type === 'unlock') this.beginInteractHud(`E · DESTRUIR CAIXAS · LIBERAR ${found.object.name} · ${found.object.price} PONTOS`);
-    else this.beginInteractHud(`E · COMPRAR ${found.object.name} · ${found.object.price} PONTOS`);
+    else if (found.type === 'mystery') this.beginInteractHud(`E · CAIXA MISTERIOSA · ${found.object.price} PONTOS`);
+    else if (found.type === 'pack') this.beginInteractHud(found.object.ready ? `E · PACK-A-PUNCH · ${found.object.price} PONTOS` : `PACK-A-PUNCH · ${found.object.kills}/${found.object.required} ABATES PRÓXIMOS`);
+    else {
+      const owned = this._weaponRef?.allowed?.has(found.object.index);
+      this.beginInteractHud(owned ? `E · COMPRAR MUNIÇÃO · ${found.object.ammoPrice || 500} PONTOS` : `E · COMPRAR ${found.object.name} · ${found.object.price} PONTOS`);
+    }
     return found;
   }
 
   interact(position, weapon) {
     if (!this.active) return false;
+    this._weaponRef = weapon;
+
     const found = this.findInteraction(position);
     if (!found) return false;
     if (found.type === 'window') {
@@ -828,30 +1073,75 @@ export class Zombies {
         if (mapIndex >= 0) this.mapColliders.splice(mapIndex, 1);
       }
       this.onMessage?.('SEGUNDO PISO LIBERADO');
-    } else {
-      const buy = found.object;
-      if ((this.state.points || 0) < buy.price) {
-        this.onMessage?.('PONTOS INSUFICIENTES');
-        return true;
-      }
-      if (weapon && weapon.swapCooldownT > 0.01) {
-        this.onMessage?.('AGUARDE A TROCA DE ARMA');
-        return true;
-      }
-      this.state.points -= buy.price;
-      const preset = weapon?.presets?.[buy.index];
-      if (preset && weapon.state?.[buy.index]) {
-        weapon.state[buy.index].ammo = preset.mag;
-        weapon.state[buy.index].reloadT = 0;
-        weapon.state[buy.index].shotgunReloading = false;
-      }
+    } else if (found.type === 'mystery') {
+      const box = found.object;
+      if ((this.state.points || 0) < box.price) { this.onMessage?.('PONTOS INSUFICIENTES'); return true; }
+      if (weapon?.swapCooldownT > 0.01) { this.onMessage?.('AGUARDE A TROCA DE ARMA'); return true; }
+      this.state.points -= box.price;
+      const prize = [9, 10, 11, 12][Math.floor(Math.random() * 4)];
       if (weapon) {
+        weapon.allowed ||= new Set([0]);
+        weapon.allowed.add(prize);
+        const preset = weapon.presets[prize];
+        weapon.state[prize] = { ammo: preset.mag, reloadT: 0, shotgunReloading: false };
+        weapon.reserveAmmo[prize] = preset.mag * 4;
+        if (preset.secondary) weapon.setTacticalSecondary?.(prize);
+        else weapon.setTacticalPrimary?.(prize);
         weapon.cancelReload?.();
-        weapon.select(buy.index);
-        weapon.ammo = preset?.mag ?? weapon.ammo;
+        weapon.select(prize);
+        weapon.ammo = preset.mag;
+        weapon.refreshHotbar?.();
         weapon.updateLabel?.();
       }
-      this.onMessage?.(`${buy.name} COMPRADO`);
+      this.onMessage?.(`CAIXA MISTERIOSA · ${weapon?.presets?.[prize]?.name || 'ARMA'}`);
+    } else if (found.type === 'pack') {
+      const pack = found.object;
+      if (!pack.ready) { this.onMessage?.(`PACK-A-PUNCH CARREGANDO · ${pack.kills}/${pack.required}`); return true; }
+      if ((this.state.points || 0) < pack.price) { this.onMessage?.('PONTOS INSUFICIENTES'); return true; }
+      const index = weapon?.index;
+      const preset = weapon?.presets?.[index];
+      if (!preset || preset.throwable) { this.onMessage?.('EQUIPE UMA ARMA PARA APRIMORAR'); return true; }
+      this.state.points -= pack.price;
+      weapon.upgradeLevels ||= Array(weapon.presets.length).fill(0);
+      weapon.upgradeLevels[index] = (weapon.upgradeLevels[index] || 0) + 1;
+      weapon.state[index].ammo = preset.mag;
+      weapon.state[index].reloadT = 0;
+      weapon.ammo = preset.mag;
+      weapon.reloadT = 0;
+      weapon.reserveAmmo[index] = Math.max(weapon.reserveAmmo[index] || 0, preset.mag * 4);
+      pack.ready = false; pack.kills = 0;
+      this.onMessage?.(`${preset.name} APRIMORADA · DANO +65%`);
+      weapon.updateLabel?.(); weapon.refreshHotbar?.();
+    } else {
+      const buy = found.object;
+      const preset = weapon?.presets?.[buy.index];
+      if (!preset) return true;
+      const owned = weapon.allowed?.has(buy.index);
+      const price = owned ? (buy.ammoPrice || 500) : buy.price;
+      if ((this.state.points || 0) < price) { this.onMessage?.('PONTOS INSUFICIENTES'); return true; }
+      if (weapon && weapon.swapCooldownT > 0.01) { this.onMessage?.('AGUARDE A TROCA DE ARMA'); return true; }
+      this.state.points -= price;
+      if (owned) {
+        const cap = preset.mag * Math.max(3, preset.reserve || 4);
+        weapon.reserveAmmo[buy.index] = cap;
+        weapon.state[buy.index].ammo = preset.mag;
+        weapon.state[buy.index].reloadT = 0;
+        if (weapon.index === buy.index) { weapon.ammo = preset.mag; weapon.reloadT = 0; }
+        this.onMessage?.(`${buy.name} · MUNIÇÃO REABASTECIDA`);
+      } else if (weapon) {
+        weapon.allowed ||= new Set([0]);
+        weapon.allowed.add(buy.index);
+        weapon.state[buy.index] = { ammo: preset.mag, reloadT: 0, shotgunReloading: false };
+        weapon.reserveAmmo[buy.index] = preset.mag * 4;
+        weapon.cancelReload?.();
+        if (preset.secondary) weapon.setTacticalSecondary?.(buy.index);
+        else weapon.setTacticalPrimary?.(buy.index);
+        weapon.select(buy.index);
+        weapon.ammo = preset.mag;
+        weapon.refreshHotbar?.();
+        weapon.updateLabel?.();
+        this.onMessage?.(`${buy.name} COMPRADO`);
+      }
     }
     this.updatePointsHud();
     return true;
@@ -868,7 +1158,7 @@ export class Zombies {
       else this.setWaveHud('PREPARE-SE');
     } else if (this.queueRemaining > 0) {
       this.spawnTimer -= dt;
-      const aliveCap = Math.min(this.maxZombies, 8 + this.wave * 2);
+      const aliveCap = Math.min(this.maxZombies + 10, 8 + this.wave * 2);
       if (this.spawnTimer <= 0 && alive.length < aliveCap) {
         this.spawnOne();
         this.queueRemaining--;
@@ -885,7 +1175,25 @@ export class Zombies {
 
     let playerAttacked = false;
     for (const zombie of alive) {
+      if (zombie.burnT > 0) {
+        zombie.burnT -= dt;
+        zombie.burnTick -= dt;
+        if (zombie.burnTick <= 0) {
+          zombie.burnTick = 0.35;
+          zombie.hp -= zombie.burnDamage * 0.35;
+          if (zombie.hp <= 0) this.kill(zombie);
+        }
+        if (!zombie.alive) continue;
+      }
       const distance = this.moveZombie(zombie, playerPosition, dt);
+      if (zombie.type === 'exploder' && zombie.entered && distance <= 2.65 && !zombie.exploded) {
+        zombie.exploded = true;
+        this.state.hp = Math.max(0, this.state.hp - (22 + this.wave * 1.1));
+        this.onMessage?.('ZUMBI EXPLOSIVO DETONOU');
+        this.kill(zombie);
+        if (this.state.hp <= 0) this.onPlayerDeath?.();
+        continue;
+      }
       if (zombie.entered && distance <= 1.55) {
         zombie.attackTimer -= dt;
         if (zombie.attackTimer <= 0) {
@@ -934,6 +1242,9 @@ export class Zombies {
     this.mapGroup = null;
     this.windows = [];
     this.wallWeapons = [];
+    this.mysteryBox = null;
+    this.packMachine = null;
+    this.packProgress = 0;
     this.unlockables = [];
     this.stairSteps = [];
     this.secondFloorUnlocked = false;

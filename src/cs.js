@@ -564,6 +564,12 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       if ((nades[type] || 0) > 0) allowed.add(UTILITY_INDEX[type]);
     }
     weaponRef.allowed = allowed;
+    weaponRef.setInventoryMode?.('tactical');
+    const primaryList = [...allowed].filter(i => i !== 0 && !weaponRef.presets?.[i]?.throwable && !weaponRef.presets?.[i]?.secondary);
+    weaponRef.tacticalPrimary = primaryList.includes(preferredIndex) ? preferredIndex : (primaryList[0] ?? null);
+    weaponRef.tacticalSecondary = 0;
+    const grenadeList = [...allowed].filter(i => weaponRef.presets?.[i]?.throwable);
+    weaponRef.tacticalGrenade = grenadeList[0] ?? null;
     weaponRef.refreshHotbar?.();
     if (!allowed.has(weaponRef.index)) {
       const fallback = preferredIndex != null && allowed.has(preferredIndex)
@@ -1050,6 +1056,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     weaponRef = weapon;
     active = true;
     weapon.limitReserve = true;
+    weapon.setInventoryMode?.('tactical');
     savedWeaponCallbacks = {
       onExplode: weapon.onExplode,
       onFireDamage: weapon.onFireDamage,
@@ -1128,6 +1135,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     if (weaponRef) {
       weaponRef.locked = false;
       weaponRef.allowed = null;
+      weaponRef.setInventoryMode?.('standard');
       if (weaponRef.preset?.utilityType) weaponRef.select(0);
       weaponRef.refreshHotbar?.();
       weaponRef.limitReserve = false;

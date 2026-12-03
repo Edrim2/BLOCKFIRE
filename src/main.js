@@ -6,7 +6,7 @@ import { Weapon, setVolume } from './weapons.js';
 import { Enemies } from './enemies.js';
 import { Zombies } from './zombies.js';
 import { loadSettings, createSettings } from './settings.js';
-import { createMenu, recordGame } from './menu.js';
+import { createMenu, recordGame, recordZombieGame } from './menu.js';
 import { createSquad, DIFFICULTY } from './squad.js';
 import { createCS } from './cs.js';
 import { loadProgress, saveProgress } from './save.js';
@@ -301,6 +301,13 @@ function startGame(chosen, diff, mapId = null) {
   world.exitDeveloperMap?.();
   if (mode !== 'squad') squad.exit();
   if (mode !== 'cs') csMode.exit();
+  weapon.upgradeLevels?.fill(0);
+  if (mode !== 'cs') {
+    weapon.allowed = null;
+    weapon.setInventoryMode?.(mode === 'zombies' ? 'tactical' : 'standard');
+    weapon.limitReserve = mode === 'zombies';
+    weapon.upgradeLevels?.fill(0);
+  }
   world.setBaseMapVisible?.(mode !== 'zombies');
   matchStart = performance.now();
   enemies.noRevive = mode === 'squad';
@@ -313,7 +320,23 @@ function startGame(chosen, diff, mapId = null) {
   if (mode === 'squad') squad.enter(enemies, player, diff);
   if (mode === 'zombies') {
     enemies.reset();
-    const spawn = zombies.enterNachtMap();
+    weapon.swapCooldownT = 0; weapon.equipLockT = 0; weapon.swapT = 0;
+    weapon.upgradeLevels?.fill(0);
+    zombies._weaponRef = weapon;
+    weapon.setInventoryMode?.('tactical');
+    weapon.limitReserve = true;
+    weapon.allowed = new Set([0]);
+    weapon.tacticalPrimary = null;
+    weapon.tacticalSecondary = 0;
+    weapon.tacticalGrenade = null;
+    weapon.state[0] = { ammo: weapon.presets[0].mag, reloadT: 0, shotgunReloading: false };
+    weapon.reserveAmmo[0] = weapon.presets[0].mag * 4;
+    if (weapon.index !== 0) weapon.select(0);
+    weapon.swapCooldownT = 0; weapon.equipLockT = 0; weapon.swapT = 0;
+    weapon.ammo = weapon.presets[0].mag;
+    weapon.reloadT = 0;
+    weapon.refreshHotbar?.();
+    const spawn = zombies.enterMap(mapId === 'skyline' ? 'skyline' : 'warehouse');
     camera.position.set(spawn.x, spawn.y, spawn.z);
     player.feetY = 0; player.velocity.set(0, 0, 0); player.frozen = false;
     state.hp = 100; state.kills = 0;
@@ -380,7 +403,19 @@ enemies.onPlayerDeath = () => {
   message.style.cursor = 'pointer';
   message.onclick = () => location.reload();
 };
-zombies.onPlayerDeath = () => enemies.onPlayerDeath?.();
+zombies.onPlayerDeath = () => {
+  if (mode === 'zombies') {
+    started = false;
+    recordZombieGame(zombies.state.kills || 0, zombies.wave || 0);
+    saveProgress();
+    message.textContent = `Você morreu · ONDA ${zombies.wave || 0}. Toque para jogar de novo`;
+    message.style.pointerEvents = 'auto';
+    message.style.cursor = 'pointer';
+    message.onclick = () => location.reload();
+    return;
+  }
+  enemies.onPlayerDeath?.();
+};
 
 document.querySelector('#reload')?.addEventListener('pointerdown', e => {
   e.preventDefault();

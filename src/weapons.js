@@ -292,6 +292,31 @@ const PRESETS = [
     name: 'SMOKE', utilityType: 'smoke', damage: 0, radius: 5.5, throwable: true,
     auto: false, fireRate: 1.0, pellets: 1, spread: 0, range: 20, mag: 1, reload: 0, reserve: 0,
     recoil: 0, pull: 0, barrel: 0.2, body: 0x737b83, fuse: 1.1, speed: 15, sound: grenadeThrowSound
+  },
+  {
+    name: 'RAY GUN', zombieOnly: true, rayGun: true, damage: 145, auto: false,
+    fireRate: 0.19, pellets: 1, spread: 0.001, moveSpread: 0.002, range: 130,
+    mag: 20, reload: 2.7, reserve: 7, recoil: 0.12, pull: 0.045,
+    barrel: 0.5, body: 0x39a66c, aimFov: 62, tracerColor: 0x65ff9b,
+    pattern: [[0.045,0.002],[0.05,-0.003],[0.055,0.002]], sound: rifleSound
+  },
+  {
+    name: 'DOUBLE BARREL', zombieOnly: true, incendiary: true, damage: 8,
+    auto: false, fireRate: 0.68, pellets: 12, spread: 0.088, moveSpread: 0.045,
+    range: 29, mag: 2, reload: 2.65, reserve: 12, recoil: 0.24, pull: 0.075,
+    barrel: 0.72, body: 0x754b2c, shellReload: 1.1, sound: shotgunSound
+  },
+  {
+    name: 'LEFAUCHEUX M1854', zombieOnly: true, secondary: true, damage: 58, auto: false,
+    fireRate: 0.38, pellets: 1, spread: 0.006, moveSpread: 0.035, range: 66,
+    mag: 6, reload: 2.5, reserve: 6, recoil: 0.13, pull: 0.045,
+    barrel: 0.52, body: 0x785b38, pattern: [[0.035,0],[0.04,0.002]], sound: pistolSound
+  },
+  {
+    name: 'FN FAL', zombieOnly: true, damage: 42, auto: false,
+    fireRate: 0.17, pellets: 1, spread: 0.006, moveSpread: 0.045, range: 125,
+    mag: 20, reload: 2.55, reserve: 7, recoil: 0.095, pull: 0.035,
+    barrel: 0.92, body: 0x735638, pattern: [[0.025,0],[0.03,0.003],[0.035,-0.002]], sound: rifleSound
   }
 ];
 
@@ -352,6 +377,10 @@ export class Weapon {
     this.swapDuration = 0.52;
     this.swapCooldownT = 0;
     this.hotbarOrder = [];
+    this.inventoryMode = 'standard';
+    this.tacticalPrimary = null;
+    this.tacticalSecondary = 0;
+    this.tacticalGrenade = null;
     this.aimSightParts = [];
     this.bulletHoles = [];
     this.showGrenadeTrajectory = true;
@@ -376,6 +405,7 @@ this.shotgunPump = null;
     this.iceWalls = [];
 
     this.presets = PRESETS;
+    this.upgradeLevels = Array(PRESETS.length).fill(0);
   this.state = PRESETS.map(p => ({
   ammo: p.mag,
   reloadT: 0,
@@ -511,7 +541,6 @@ window.addEventListener('blur', () => {
     });
 
 window.addEventListener('pointerup', e => {
-  // Only LMB release should stop firing.
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   this.endTrigger(e.pointerId);
 });
@@ -553,12 +582,19 @@ window.addEventListener('pointercancel', e => {
   ensureHotbarSlots() {
     const existing = [...document.querySelectorAll('.slot')];
     if (!existing.length) return;
+    existing.forEach((el, i) => {
+      if (!el.dataset.boundWeaponIndex) {
+        const base = Number(el.dataset.weaponIndex ?? el.dataset.slot ?? i);
+        el.dataset.boundWeaponIndex = String(Number.isInteger(base) ? base : i);
+      }
+    });
     const parent = existing[0].parentElement;
     for (let i = existing.length; i < PRESETS.length; i++) {
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'slot';
       el.dataset.weaponIndex = String(i);
+      el.dataset.boundWeaponIndex = String(i);
       el.innerHTML = `${i + 1}<small>${PRESETS[i]?.name || 'ARMA'}</small>`;
       el.dataset.slot = String(i);
       el.dataset.weaponIndex = String(i);
@@ -567,6 +603,32 @@ window.addEventListener('pointercancel', e => {
         'border:1px solid #ffffff55;border-radius:6px;background:#101820cc;' +
         'color:#fff;font:800 12px system-ui,sans-serif;';
       parent.appendChild(el);
+    }
+  }
+
+  setInventoryMode(mode = 'standard') {
+    this.inventoryMode = mode === 'tactical' ? 'tactical' : 'standard';
+    this.refreshHotbar();
+  }
+
+  setTacticalPrimary(index) {
+    if (Number.isInteger(index) && PRESETS[index] && !PRESETS[index].throwable && index !== 0) {
+      this.tacticalPrimary = index;
+      this.refreshHotbar();
+    }
+  }
+
+  setTacticalSecondary(index) {
+    if (Number.isInteger(index) && PRESETS[index] && !PRESETS[index].throwable) {
+      this.tacticalSecondary = index;
+      this.refreshHotbar();
+    }
+  }
+
+  setTacticalGrenade(index) {
+    if (Number.isInteger(index) && PRESETS[index]?.throwable) {
+      this.tacticalGrenade = index;
+      this.refreshHotbar();
     }
   }
 
@@ -587,38 +649,80 @@ window.addEventListener('pointercancel', e => {
     const buttons = [...document.querySelectorAll('.slot')];
     if (!buttons.length) return;
     const parent = buttons[0].parentElement;
-    const indexOf = el => Number(el.dataset.weaponIndex ?? el.dataset.slot ?? -1);
-    const byIndex = new Map(buttons.map(el => [indexOf(el), el]));
     const allowed = this.allowed === null
       ? PRESETS.slice(0, 6).map((_, i) => i)
       : [...this.allowed].filter(i => Number.isInteger(i) && PRESETS[i]);
+
+    if (this.inventoryMode === 'tactical') {
+      const firearms = allowed.filter(i => !PRESETS[i].throwable);
+      const primaries = firearms.filter(i => i !== 0 && !PRESETS[i].secondary);
+      const secondaries = firearms.filter(i => i === 0 || PRESETS[i].secondary);
+      const grenades = allowed.filter(i => PRESETS[i].throwable);
+      if (!primaries.includes(this.tacticalPrimary)) this.tacticalPrimary = primaries[0] ?? null;
+      if (!secondaries.includes(this.tacticalSecondary)) this.tacticalSecondary = secondaries.includes(0) ? 0 : (secondaries[0] ?? null);
+      if (!grenades.includes(this.tacticalGrenade)) this.tacticalGrenade = grenades[0] ?? null;
+
+      const slots = [
+        { index: this.tacticalPrimary, category: 'PRIMÁRIA' },
+        { index: this.tacticalSecondary, category: 'SECUNDÁRIA' },
+        { index: this.tacticalGrenade, category: 'GRANADA' }
+      ];
+      this.hotbarOrder = slots.map(slot => Number.isInteger(slot.index) ? slot.index : -1);
+      buttons.forEach((el, i) => {
+        if (i >= 3) {
+          el.style.display = 'none';
+          el.disabled = true;
+          el.setAttribute('aria-hidden', 'true');
+          return;
+        }
+        const slot = slots[i];
+        const idx = Number.isInteger(slot.index) ? slot.index : -1;
+        const preset = idx >= 0 ? PRESETS[idx] : null;
+        el.style.display = '';
+        el.dataset.weaponIndex = String(idx);
+        el.dataset.slot = String(i);
+        el.disabled = idx < 0;
+        el.setAttribute('aria-hidden', 'false');
+        el.setAttribute('aria-pressed', String(idx === this.index));
+        el.classList.toggle('on', idx === this.index);
+        el.innerHTML = `${i + 1}<small>${preset ? preset.name : slot.category + ' · VAZIO'}</small>`;
+        el.title = preset ? `${slot.category} · ${preset.name}` : `${slot.category} vazia`;
+        el.style.opacity = idx < 0 ? '0.45' : '1';
+        el.style.boxShadow = idx === this.index ? '0 0 0 2px #ffd34d88, 0 0 12px #ffd34d66' : '';
+      });
+      this.updateModelVisibility();
+      return;
+    }
+
     const firearmOrder = allowed.filter(i => !PRESETS[i].throwable).sort((a, b) => a - b);
     const utilityOrder = allowed.filter(i => PRESETS[i].throwable).sort((a, b) => {
       const order = { he: 0, flash: 1, smoke: 2, molotov: 3 };
       return (order[PRESETS[a].utilityType] ?? 9) - (order[PRESETS[b].utilityType] ?? 9);
     });
     this.hotbarOrder = [...firearmOrder, ...utilityOrder];
+    const byIndex = new Map(buttons.map(el => [Number(el.dataset.boundWeaponIndex ?? el.dataset.weaponIndex ?? el.dataset.slot ?? -1), el]));
     const visible = this.hotbarOrder.map(i => byIndex.get(i)).filter(Boolean);
     const hidden = buttons.filter(el => !visible.includes(el));
     [...visible, ...hidden].forEach(el => parent.appendChild(el));
     visible.forEach((el, position) => {
-      const i = indexOf(el);
-      const p = PRESETS[i];
+      const i = Number(el.dataset.boundWeaponIndex ?? el.dataset.weaponIndex ?? el.dataset.slot ?? -1);
+      const preset = PRESETS[i];
       el.style.display = '';
+      el.disabled = false;
       el.setAttribute('aria-hidden', 'false');
       el.setAttribute('aria-pressed', String(i === this.index));
       el.classList.toggle('on', i === this.index);
       el.style.boxShadow = i === this.index ? '0 0 0 2px #ffd34d88, 0 0 12px #ffd34d66' : '';
       el.dataset.weaponIndex = String(i);
       el.dataset.slot = String(i);
-      const small = el.querySelector('small');
-      const label = p?.name || 'ARMA';
+      const label = preset?.name || 'ARMA';
       const short = label === 'ESPINGARDA' ? 'ESPING.' : label === 'SUBMETRALHADORA' ? 'SMG' : label.replace('GRANADA ', '');
       el.innerHTML = `${position + 1}<small>${short}</small>`;
       el.title = `${position + 1} · ${label}`;
     });
     hidden.forEach(el => {
       el.style.display = 'none';
+      el.disabled = true;
       el.setAttribute('aria-hidden', 'true');
       el.setAttribute('aria-pressed', 'false');
     });
@@ -632,7 +736,6 @@ window.addEventListener('pointercancel', e => {
     this.aiming = on;
     this.scoped = on;
     const p = this.preset;
-    // The render update eases the FOV; never snap it on the input event.
     this.camera.updateMatrixWorld(true);
 
     if (this.scopeBtn) {
@@ -806,7 +909,9 @@ window.addEventListener('pointercancel', e => {
 
     const hotbarPosition = this.hotbarOrder.indexOf(this.index);
     const displayedSlot = hotbarPosition >= 0 ? hotbarPosition + 1 : this.index + 1;
-    const text = `${p.name} ${ammoText} (${displayedSlot})`;
+    const papLevel = this.upgradeLevels?.[this.index] || 0;
+    const weaponName = papLevel > 0 ? `${p.name} · PAP ${papLevel}` : p.name;
+    const text = `${weaponName} ${ammoText} (${displayedSlot})`;
 
     if (text !== this.lastLabel) {
       this.label.textContent = text;
@@ -949,7 +1054,7 @@ createGrenadeMesh(type) {
   }
 
   buildModel(p) {
-    const T = this.THREE; 
+    const T = this.THREE; // Local Three.js alias used by weapon-specific model branches.
     this.flashLight = null;
     this.shotgunPump = null;
     this.heldGrenade = null;
@@ -1487,6 +1592,52 @@ this.model.add(
   }
 
 
+  case 'RAY GUN': {
+    part(0x20272b, 0, 0.015, -0.34, 0.25, 0.24, 0.62);
+    part(0x30463d, 0, 0.02, -0.72, 0.20, 0.18, 0.31);
+    part(0x252a2d, 0, -0.16, 0.02, 0.14, 0.32, 0.22);
+    part(0x4aaf76, 0, 0.17, -0.36, 0.18, 0.10, 0.42);
+    tube(0x171e20, 0, 0.02, -0.96, 0.075, 0.48);
+    const core = new T.Mesh(new T.SphereGeometry(0.105, 8, 6), new T.MeshBasicMaterial({ color: 0x62ff9b }));
+    core.position.set(0, 0.18, -0.38); this.weaponGroup.add(core);
+    this.muzzle.position.set(0, 0.02, -1.22);
+    break;
+  }
+  case 'DOUBLE BARREL': {
+    part(0x795638, 0, 0, 0.24, 0.18, 0.18, 0.55);
+    part(0x22282c, 0, 0.015, -0.22, 0.21, 0.20, 0.43);
+    tube(0x252b30, -0.075, 0.045, -0.94, 0.052, 1.10);
+    tube(0x252b30, 0.075, 0.045, -0.94, 0.052, 1.10);
+    part(0x805c38, 0, -0.12, -0.66, 0.22, 0.16, 0.42);
+    part(rubber, 0, -0.18, -0.03, 0.13, 0.27, 0.17);
+    part(0x20262b, 0, 0.14, -0.40, 0.18, 0.04, 0.26);
+    this.muzzle.position.set(0, 0.045, -1.52);
+    break;
+  }
+  case 'LEFAUCHEUX M1854': {
+    part(0x343a3c, 0, 0.02, -0.18, 0.16, 0.18, 0.43);
+    part(0x795b38, 0, -0.16, 0.04, 0.14, 0.28, 0.19);
+    tube(0x252a2d, 0, 0.045, -0.62, 0.043, 0.55);
+    const cylinder = new T.Mesh(new T.CylinderGeometry(0.105,0.105,0.20,8), this.gunMat(0x454b4c));
+    cylinder.rotation.x = Math.PI / 2; cylinder.position.set(0,0.035,-0.27); this.weaponGroup.add(cylinder);
+    part(0x999078, 0, 0.14, -0.29, 0.04, 0.10, 0.22);
+    part(0x171c20, 0, 0.13, -0.84, 0.10, 0.045, 0.06);
+    this.muzzle.position.set(0, 0.045, -0.92);
+    break;
+  }
+  case 'FN FAL': {
+    part(0x76563a, 0, 0.005, 0.34, 0.18, 0.18, 0.60);
+    part(0x242a2c, 0, 0.02, -0.22, 0.20, 0.19, 0.48);
+    part(0x725337, 0, 0.015, -0.66, 0.18, 0.16, 0.43);
+    tube(0x252b30, 0, 0.025, -1.20, 0.034, 0.68);
+    tube(0x171c20, 0, 0.025, -1.57, 0.05, 0.10);
+    part(0x1d2327, 0, -0.23, -0.24, 0.13, 0.34, 0.18);
+    part(0x1a2024, 0, 0.16, -0.42, 0.11, 0.045, 0.82);
+    part(rubber, 0, -0.18, 0.0, 0.13, 0.28, 0.18);
+    this.muzzle.position.set(0, 0.025, -1.64);
+    break;
+  }
+
   default: {
 
     part(body, 0, 0, -0.25, 0.16, 0.15, 0.48);
@@ -1575,6 +1726,11 @@ part(
 
     this.index = i;
     this.preset = PRESETS[i];
+    if (this.inventoryMode === 'tactical') {
+      if (this.preset.throwable) this.tacticalGrenade = i;
+      else if (i === 0 || this.preset.secondary) this.tacticalSecondary = i;
+      else this.tacticalPrimary = i;
+    }
 
     this.ammo = this.state[i].ammo;
     this.reloadT = this.state[i].reloadT;
@@ -1755,9 +1911,11 @@ if (this.reloadT > 0) {
 }
 
     const p = this.preset;
+    const papMultiplier = 1 + (this.upgradeLevels?.[this.index] || 0) * 0.65;
+    const upgradedPreset = papMultiplier > 1 ? { ...p, damage: p.damage * papMultiplier } : p;
     const shotPreset = p.name === 'SNIPER' && this.aiming
-      ? { ...p, damage: 100, spread: 0, moveSpread: 0 }
-      : p;
+      ? { ...upgradedPreset, damage: 100 * papMultiplier, spread: 0, moveSpread: 0 }
+      : upgradedPreset;
 
     if (p.name === 'ESPINGARDA') {
   this.pumpT = this.pumpDuration;
@@ -1778,7 +1936,6 @@ if (this.reloadT > 0) {
     this.shotYaw = (Math.random() - 0.5) * 0.10;
     this.shotRoll = (Math.random() - 0.5) * 0.075;
 
-    // A recoil pattern supplies weapon character; random horizontal variation prevents identical shots.
     if (p.pattern && p.pattern.length) {
       const k = Math.min(this.shotIndex, p.pattern.length - 1);
       const step = p.pattern[k];
@@ -2306,7 +2463,7 @@ updateIce(dt) {
       ? hit.point.clone()
       : origin.clone().add(dir.clone().multiplyScalar(wallT));
 
-    this.drawBeam(muzzle, end, p.pellets > 1 ? 0.03 : 0.06);
+    this.drawBeam(muzzle, end, p.pellets > 1 ? 0.03 : 0.06, p.tracerColor || (p.incendiary ? 0xff8a32 : 0xb87955));
 
     if (!hit) {
       if (wallT < p.range) {
@@ -2334,8 +2491,10 @@ updateIce(dt) {
       const wasAlive = zombie.alive;
       const multiplier = hit.object === zombie.headHitbox ? 2.5 : 1;
       this.zombies.applyHit(hit.object, p.damage);
+      if (p.incendiary) this.zombies.ignite?.(zombie, Math.max(8, p.damage * 0.22));
+      if (p.rayGun) this.zombies.damageArea?.(hit.point.x, hit.point.z, 2.3, 48);
       const killed = wasAlive && !zombie.alive;
-      this.spawnParticles(hit.point, 0x8eab58, 9, 3, 0.42);
+      this.spawnParticles(hit.point, p.rayGun ? 0x72ff9d : p.incendiary ? 0xff712b : 0x8eab58, 9, 3, 0.42);
       this.showDamageIndicator(hit.point, p.damage * multiplier, killed);
       hitSound();
       return false;
@@ -2957,6 +3116,7 @@ this.recoilYaw -= backY;
       }
     }
 
+    // Molotov fire keeps burning and deals damage in small time-based ticks.
     for (let i = this.fireZones.length - 1; i >= 0; i--) {
       const f = this.fireZones[i];
       f.life -= dt;

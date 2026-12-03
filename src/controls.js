@@ -223,7 +223,6 @@ this.recoilCurrentYaw = 0;
           this.pendingPointerLock = true;
         });
       }
-
       return true;
     } catch (err) {
       this.lockRequestInFlight = false;
@@ -245,19 +244,26 @@ this.recoilCurrentYaw = 0;
 
   rotate(dx, dy) {
     this.yaw -= dx * 0.002 * this.sensitivity;
-    this.pitch -= dy * 0.002 * this.sensitivity;
-
-    this.pitch = Math.max(
-      -Math.PI / 2 + 0.01,
-      Math.min(Math.PI / 2 - 0.01, this.pitch)
-    );
-
+    const pitchDelta = -dy * 0.002 * this.sensitivity;
+    let remaining = pitchDelta;
+    if (pitchDelta < 0) {
+      const cancel = Math.min(-pitchDelta, Math.max(this.recoilCurrentPitch, this.recoilTargetPitch));
+      this.recoilCurrentPitch = Math.max(0, this.recoilCurrentPitch - cancel);
+      this.recoilTargetPitch = Math.max(0, this.recoilTargetPitch - cancel);
+      this.recoilTargetPitch = Math.min(this.recoilTargetPitch, this.recoilCurrentPitch);
+      remaining += cancel;
+    }
+    this.pitch += remaining;
+    const verticalLimit = Math.PI / 2 - 0.01;
+    this.pitch = Math.max(-verticalLimit, Math.min(verticalLimit, this.pitch));
     this.apply();
   }
 
   // Recuo da arma: sobe a mira e volta devagar (padrão previsível do CS)
 recoil(pitchKick, yawKick = 0) {
-  this.recoilTargetPitch = Math.max(0, this.recoilTargetPitch + pitchKick);
+  const verticalLimit = Math.PI / 2 - 0.01;
+  const availableUp = Math.max(0, verticalLimit - this.pitch);
+  this.recoilTargetPitch = Math.max(0, Math.min(availableUp, this.recoilTargetPitch + pitchKick));
 
   this.recoilTargetYaw = Math.max(
     -0.25,
@@ -276,9 +282,11 @@ recover(pitchBack, yawBack = 0) {
 
 apply() {
   this.camera.rotation.order = 'YXZ';
-
   this.camera.rotation.y = this.yaw + this.recoilCurrentYaw;
   const verticalLimit = Math.PI / 2 - 0.01;
+  const availableUp = Math.max(0, verticalLimit - this.pitch);
+  this.recoilTargetPitch = Math.max(0, Math.min(this.recoilTargetPitch, availableUp));
+  this.recoilCurrentPitch = Math.max(0, Math.min(this.recoilCurrentPitch, availableUp));
   this.camera.rotation.x = Math.max(-verticalLimit, Math.min(verticalLimit, this.pitch + this.recoilCurrentPitch));
 }
 

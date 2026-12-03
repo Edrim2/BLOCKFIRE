@@ -1,3 +1,6 @@
+// Shared navigation/steering core used by hostile AI in Survival, CS, Squad and Zombies.
+// It is intentionally independent of a specific character rig or game mode.
+
 export class AIPathing {
   static blocked(x, z, colliders, radius = 0.38, feetY = 0, height = 1.8) {
     for (const c of colliders || []) {
@@ -44,6 +47,102 @@ export class AIPathing {
     }
 
     return best || { x: dx / length, z: dz / length };
+  }
+
+
+  static findPath(position, target, colliders, options = {}) {
+    const cell = Math.max(0.8, options.cellSize ?? 1.35);
+    const radius = options.radius ?? 0.38;
+    const feetY = options.feetY ?? 0;
+    const height = options.height ?? 1.8;
+    const bounds = options.bounds || {
+      minX: Math.min(position.x, target.x) - 12,
+      maxX: Math.max(position.x, target.x) + 12,
+      minZ: Math.min(position.z, target.z) - 12,
+      maxZ: Math.max(position.z, target.z) + 12
+    };
+    const minX = Math.floor(bounds.minX / cell) * cell;
+    const minZ = Math.floor(bounds.minZ / cell) * cell;
+    const toGrid = (x, z) => ({ x: Math.round((x - minX) / cell), z: Math.round((z - minZ) / cell) });
+    const toWorld = (node) => ({ x: minX + node.x * cell, z: minZ + node.z * cell });
+    const start = toGrid(position.x, position.z);
+    let goal = toGrid(target.x, target.z);
+    const maxX = Math.ceil((bounds.maxX - minX) / cell);
+    const maxZ = Math.ceil((bounds.maxZ - minZ) / cell);
+    const key = (n) => `${n.x},${n.z}`;
+    const inside = (n) => n.x >= 0 && n.z >= 0 && n.x <= maxX && n.z <= maxZ;
+    const isBlocked = (n) => {
+      const p = toWorld(n);
+      return this.blocked(p.x, p.z, colliders, radius, feetY, height);
+    };
+
+    if (!inside(goal) || isBlocked(goal)) {
+      let replacement = null;
+      for (let r = 1; r <= 5 && !replacement; r++) {
+        for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          const candidate = { x: goal.x + dx, z: goal.z + dz };
+          if (!inside(candidate) && !isBlocked(candidate)) continue;
+          if (inside(candidate) && !isBlocked(candidate)) {
+            replacement = candidate;
+            break;
+          }
+        }
+      }
+      if (replacement) goal = replacement;
+      else return null;
+    }
+
+    const directions = [
+      [1,0,1],[-1,0,1],[0,1,1],[0,-1,1],
+      [1,1,1.414],[-1,1,1.414],[1,-1,1.414],[-1,-1,1.414]
+    ];
+    const heuristic = (a,b) => {
+      const dx=Math.abs(a.x-b.x), dz=Math.abs(a.z-b.z);
+      return Math.max(dx,dz)+(Math.SQRT2-1)*Math.min(dx,dz);
+    };
+    const startKey = key(start), goalKey = key(goal);
+    const open = [{ node: start, g: 0, f: heuristic(start, goal) }];
+    const cameFrom = new Map();
+    const gScore = new Map([[startKey, 0]]);
+    const closed = new Set();
+    let found = false;
+    let iterations = 0;
+
+    while (open.length && iterations++ < 1500) {
+      open.sort((a,b) => a.f - b.f);
+      const current = open.shift();
+      const currentKey = key(current.node);
+      if (closed.has(currentKey)) continue;
+      if (currentKey === goalKey) { found = true; break; }
+      closed.add(currentKey);
+
+      for (const [dx,dz,cost] of directions) {
+        const next = { x: current.node.x + dx, z: current.node.z + dz };
+        if (!inside(next) || closed.has(key(next))) continue;
+        if (isBlocked(next)) continue;
+        if (dx && dz && (isBlocked({x:current.node.x+dx,z:current.node.z}) || isBlocked({x:current.node.x,z:current.node.z+dz}))) continue;
+        const nextKey = key(next);
+        const tentative = current.g + cost;
+        if (tentative >= (gScore.get(nextKey) ?? Infinity)) continue;
+        cameFrom.set(nextKey, current.node);
+        gScore.set(nextKey, tentative);
+        open.push({ node: next, g: tentative, f: tentative + heuristic(next, goal) });
+      }
+    }
+    if (!found) return null;
+    const path = [goal];
+    let cursor = goal;
+    while (key(cursor) !== startKey) {
+      cursor = cameFrom.get(key(cursor));
+      if (!cursor) return null;
+      path.push(cursor);
+    }
+    path.reverse();
+    const result = path.map(toWorld);
+    result[0] = { x: position.x, z: position.z };
+    result[result.length - 1] = { x: target.x, z: target.z };
+    return result;
   }
 
   static moveTowards(position, target, distance, colliders, options = {}) {
