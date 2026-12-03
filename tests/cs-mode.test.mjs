@@ -154,6 +154,19 @@ class El {
     this.height = 150;
     this.disabled = false;
   }
+
+  setAttribute(name, value) {
+  this[name] = String(value);
+}
+
+getAttribute(name) {
+  return this[name] ?? null;
+}
+
+removeAttribute(name) {
+  delete this[name];
+}
+
   appendChild(c) { this.children.push(c); return c; }
   addEventListener(name, fn) { (this.listeners[name] ||= []).push(fn); }
   querySelector(sel) {
