@@ -351,6 +351,12 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   const animationName=()=>$('#bfw-action').value;
   const animPart=()=>$('#bfw-anim-part').value||'weapon';
   const actionEdit=()=>ensureWeapon(currentIndex()).animation;
+  const currentActionDuration=()=>{
+    const stored=Number(actionEdit().durations?.[animationName()]);
+    return Number.isFinite(stored) && stored >= 0.1
+      ? Math.min(5, stored)
+      : 1;
+  };
   function rebuildAnimationPreview(){
     $('#bfw-action-duration').value=currentActionDuration();
     if(animModel){animViewport.scene.remove(animModel);disposePreviewModel(animModel);}

@@ -40,7 +40,7 @@ const renderer = new THREE.WebGLRenderer({
 
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.autoUpdate = true;
 renderer.shadowMap.type = THREE.BasicShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -109,10 +109,9 @@ function applySettings(s) {
   world.sky.scale.setScalar((view * 0.88) / 190);
 
   renderer.setPixelRatio(Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
-  // Keep shadows, but use smaller maps on lower quality presets to reduce GPU work.
   const shadowSize = s.quality === 'baixo' ? 1024 : s.quality === 'medio' ? 1536 : 2048;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.autoUpdate = true;
   renderer.shadowMap.type = THREE.BasicShadowMap;
   sun.castShadow = true;
   if (sun.shadow.mapSize.x !== shadowSize || sun.shadow.mapSize.y !== shadowSize) {
@@ -259,7 +258,6 @@ let started = false;
 let paused = false;
 let ignorePointerUnlockUntil = 0;
 let last = performance.now();
-let shadowFrame = 0;
 
 const startButton = document.querySelector('#start');
 const message = document.querySelector('#message');
@@ -733,15 +731,6 @@ camOffset.y = Math.sin(bobPhase) * 0.04 * bobBlend;
 
   // Mantém o domo celeste centrado mesmo ao mudar para o mapa Squad.
   world.sky.position.copy(camera.position);
-  // Shadow light and orthographic camera remain fixed at the active map anchor.
-  // Refresh the directional shadow atlas at a lower cadence than the main
-  // frame loop. Static geometry keeps its last map between refreshes.
-  if (started && !paused) {
-    shadowFrame++;
-    const refreshEvery = settings.quality === 'alto' ? 12 : settings.quality === 'medio' ? 16 : 20;
-    if (shadowFrame % refreshEvery === 0) renderer.shadowMap.needsUpdate = true;
-  }
-
   updateHud();
   updateDownedHud();
   renderer.render(scene, camera);
