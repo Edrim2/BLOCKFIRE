@@ -359,7 +359,34 @@ export function createMenu({ onPlay, onSettings, THREE, getMapPreviewGroup = nul
       </div>
     </div>`;
   document.body.appendChild(root);
-  const workshop = createWorkshop({ THREE, getMapPreviewGroup, onClose: () => { root.style.display = 'flex'; showView('home'); } });
+  root.style.display = 'none';
+
+  let workshop = null;
+  const openWorkshop = () => {
+    root.style.display = 'none';
+    try {
+      if (!workshop) {
+        workshop = createWorkshop({
+          THREE,
+          getMapPreviewGroup,
+          onClose: () => { root.style.display = 'flex'; showView('home'); }
+        });
+      }
+      workshop.show();
+    } catch (error) {
+      console.error('Workshop initialization failed:', error);
+      root.style.display = 'flex';
+      showView('home');
+      let notice = root.querySelector('#bf-workshop-error');
+      if (!notice) {
+        notice = document.createElement('p');
+        notice.id = 'bf-workshop-error';
+        notice.style.cssText = 'position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:90%;padding:8px 12px;border-radius:6px;background:#702d2d;color:white;font:700 12px system-ui;z-index:5;';
+        root.appendChild(notice);
+      }
+      notice.textContent = `Workshop não pôde ser iniciado: ${error?.message || error}`;
+    }
+  };
 
   const home = root.querySelector('#bf-home');
   const modes = root.querySelector('#bf-modes');
@@ -385,32 +412,60 @@ export function createMenu({ onPlay, onSettings, THREE, getMapPreviewGroup = nul
 
   const armoryGrid = root.querySelector('#bf-armory-grid');
   const PREVIEW_INDEX = { pistol:0, rifle:1, shotgun:2, he:3, smg:4, sniper:5, molotov:6, flash:7, smoke:8, raygun:9, doublebarrel:10, lefaucheux:11, fnfal:12, m59:13 };
-  for (const [title, kind, damage, magazine, range, reload, rate] of ARMORY_ITEMS) {
-    const card = document.createElement('article');
-    card.className = 'bf-weapon-card';
-    const preview = document.createElement('canvas');
-    preview.setAttribute('aria-label', `Modelo rotacionável: ${title}`);
-    const heading = document.createElement('h3');
-    heading.textContent = title;
-    const stats = document.createElement('div');
-    stats.className = 'bf-weapon-stats';
-    const grenadeStats = {
-      he: [['DANO EM ÁREA', damage], ['RAIO DA EXPLOSÃO', range], ['CARGAS', magazine], ['TEMPO DE RECARGA', rate], ['REPOSIÇÃO', reload]],
-      molotov: [['DANO POR SEGUNDO', damage], ['RAIO DE FOGO', range], ['FRASCOS', magazine], ['TEMPO DE IGNIÇÃO', rate], ['DURAÇÃO', reload]],
-      flash: [['EFEITO', damage], ['RAIO DO CLARÃO', range], ['UNIDADES', magazine], ['TEMPO DO FUSÍVEL', rate], ['REPOSIÇÃO', reload]],
-      smoke: [['COBERTURA', damage], ['RAIO DA FUMAÇA', range], ['UNIDADES', magazine], ['TEMPO DO FUSÍVEL', rate], ['DURAÇÃO', reload]]
-    };
-    const values = grenadeStats[kind] || [['DANO',damage],['CARREGADOR',magazine],['ALCANCE',range],['RECARGA',reload],['INTERVALO',rate]];
-    for (const [label, value] of values) {
-      const item = document.createElement('span');
-      item.innerHTML = `<b>${label}</b><br>${value}`;
-      stats.appendChild(item);
+  let armoryBuilt = false;
+  let armoryRenderToken = 0;
+  const buildArmory = () => {
+    if (armoryBuilt) return;
+    armoryBuilt = true;
+    const previewJobs = [];
+    for (const [title, kind, damage, magazine, range, reload, rate] of ARMORY_ITEMS) {
+      const card = document.createElement('article');
+      card.className = 'bf-weapon-card';
+      const preview = document.createElement('canvas');
+      preview.setAttribute('aria-label', `Modelo rotacionável: ${title}`);
+      preview.width = 320;
+      preview.height = 140;
+      const heading = document.createElement('h3');
+      heading.textContent = title;
+      const stats = document.createElement('div');
+      stats.className = 'bf-weapon-stats';
+      const grenadeStats = {
+        he: [['DANO EM ÁREA', damage], ['RAIO DA EXPLOSÃO', range], ['CARGAS', magazine], ['TEMPO DE RECARGA', rate], ['REPOSIÇÃO', reload]],
+        molotov: [['DANO POR SEGUNDO', damage], ['RAIO DE FOGO', range], ['FRASCOS', magazine], ['TEMPO DE IGNIÇÃO', rate], ['DURAÇÃO', reload]],
+        flash: [['EFEITO', damage], ['RAIO DO CLARÃO', range], ['UNIDADES', magazine], ['TEMPO DO FUSÍVEL', rate], ['REPOSIÇÃO', reload]],
+        smoke: [['COBERTURA', damage], ['RAIO DA FUMAÇA', range], ['UNIDADES', magazine], ['TEMPO DO FUSÍVEL', rate], ['DURAÇÃO', reload]]
+      };
+      const values = grenadeStats[kind] || [['DANO',damage],['CARREGADOR',magazine],['ALCANCE',range],['RECARGA',reload],['INTERVALO',rate]];
+      for (const [label, value] of values) {
+        const item = document.createElement('span');
+        item.innerHTML = `<b>${label}</b><br>${value}`;
+        stats.appendChild(item);
+      }
+      card.append(heading, preview, stats);
+      armoryGrid.appendChild(card);
+      previewJobs.push({ preview, index: PREVIEW_INDEX[kind], title });
     }
-    card.append(heading, preview, stats);
-    armoryGrid.appendChild(card);
-    const model = createWeaponPreviewModel(THREE, PREVIEW_INDEX[kind]);
-    mountRotatablePreview(preview, model, THREE);
-  }
+
+    const token = ++armoryRenderToken;
+    let cursor = 0;
+    const renderNext = () => {
+      if (token !== armoryRenderToken || cursor >= previewJobs.length) return;
+      const job = previewJobs[cursor++];
+      try {
+        const model = createWeaponPreviewModel(THREE, job.index);
+        mountRotatablePreview(job.preview, model, THREE);
+      } catch (error) {
+        console.warn(`Weapon preview failed (${job.title}):`, error);
+        const ctx = job.preview.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#0c151b'; ctx.fillRect(0, 0, job.preview.width, job.preview.height);
+          ctx.fillStyle = '#d7e0e4'; ctx.font = '12px system-ui'; ctx.fillText('Preview unavailable', 12, 24);
+        }
+      }
+      if (cursor < previewJobs.length) requestAnimationFrame(renderNext);
+    };
+    requestAnimationFrame(renderNext);
+  };
 
   const nameInput = root.querySelector('#bf-name');
   const initial = root.querySelector('#bf-initial');
@@ -466,8 +521,8 @@ export function createMenu({ onPlay, onSettings, THREE, getMapPreviewGroup = nul
   mapMode.addEventListener('change', refreshMapChoices);
   root.querySelector('#bf-map-back').addEventListener('click', () => showView('home'));
   root.querySelector('#bf-cfg').addEventListener('click', () => onSettings());
-  root.querySelector('#bf-guns').addEventListener('click', () => showView('armory'));
-  root.querySelector('#bf-workshop').addEventListener('click', () => { root.style.display = 'none'; workshop.show(); });
+  root.querySelector('#bf-guns').addEventListener('click', () => { showView('armory'); buildArmory(); });
+  root.querySelector('#bf-workshop').addEventListener('click', openWorkshop);
   root.querySelector('#bf-armory-back').addEventListener('click', () => showView('home'));
 
   // Dificuldade escolhida (inimigos e seu time), salva no navegador

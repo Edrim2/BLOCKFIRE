@@ -8,13 +8,13 @@ export function showLogin(onLogged) {
 
   const root = document.createElement('div');
   root.style.cssText =
-    'position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;' +
+    'position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;pointer-events:auto;' +
     'background:radial-gradient(circle at 75% 15%,#34566a 0%,#17242e 55%,#0c1419 100%);' +
     'font-family:system-ui,Arial,sans-serif;color:#fff;';
 
   const box = document.createElement('div');
   box.style.cssText =
-    'width:min(340px,92vw);background:#0b1218e6;border-radius:12px;padding:20px;' +
+    'width:min(340px,92vw);background:#0b1218e6;border-radius:12px;padding:20px;pointer-events:auto;' +
     'box-shadow:0 8px 24px #0008;';
 
   const input = (placeholder, extra = '') =>

@@ -426,12 +426,13 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   // ───────────────────────────── Map Studio ──────────────────────────────────
   const mapViewport=makeViewport(THREE,$('#bfw-map-stage'),{perspective:false,map:true});
   let mapBase=null,mapProps=new THREE.Group(),mapBaseCache=new Map(),mapTool='select',mapSelected=-1,map3D=false,mapYaw=.78,mapPitch=.55,mapDistance=1,mapDrag=null;
-  let mapFitHalf=220, mapEditRange=330;
+  let mapFitHalf=220, mapEditRange=330, mapPreviewReady=false;
   const mapTarget=new THREE.Vector3(0,0,0);
   const mapRaycaster=new THREE.Raycaster(),mapPointer=new THREE.Vector2(),mapGround=new THREE.Plane(new THREE.Vector3(0,1,0),0);
   let mapGroundPoint=new THREE.Vector3();
   function currentMapParts(){const [mode,id]=currentMapKey().split(':');return {mode,id};}
   function buildMapPreview(){
+    mapPreviewReady=true;
     if(mapBase){mapViewport.scene.remove(mapBase);mapBase.traverse?.(()=>{});mapBase=null;}
     mapViewport.scene.remove(mapProps);mapProps=new THREE.Group();
     const {mode,id}=currentMapParts();
@@ -518,7 +519,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   const showTab=name=>{
     root.querySelectorAll('.bfw-tab').forEach(button=>button.classList.toggle('active',button.dataset.tab===name));
     root.querySelectorAll('.bfw-view').forEach(view=>view.classList.toggle('active',view.dataset.view===name));
-    if(name==='maps'){mapViewport.resize();buildMapPreview();}else if(name==='animation'){animViewport.resize();rebuildAnimationPreview();}else if(name==='weapons'){weaponViewport.resize();renderWeapon();}
+    if(name==='maps'){mapViewport.resize();if(!mapPreviewReady)buildMapPreview();else renderMap();}else if(name==='animation'){animViewport.resize();rebuildAnimationPreview();}else if(name==='weapons'){weaponViewport.resize();renderWeapon();}
   };
   root.querySelectorAll('.bfw-tab').forEach(btn=>btn.addEventListener('click',()=>showTab(btn.dataset.tab)));
   const refreshExport=()=>{$('#bfw-code').value=exportWorkshopModule(data);showTab('export');};
@@ -526,7 +527,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   $('#bfw-download').addEventListener('click',()=>{const blob=new Blob([$('#bfw-code').value],{type:'text/javascript;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='blockfire-workshop-export.js';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   $('#bfw-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#bfw-code').value);status('Code copied.');}catch(error){$('#bfw-code').select();status('Select the code and press Ctrl+C.');}});
   $('#bfw-close').addEventListener('click',()=>{animPlay=false;cancelAnimationFrame(animFrame);root.style.display='none';onClose();});
-  refreshWeapon();buildMapPreview();
+  refreshWeapon();
   return {
     show(){root.style.display='flex';refreshWeapon();showTab('weapons');},
     hide(){animPlay=false;cancelAnimationFrame(animFrame);root.style.display='none';},
