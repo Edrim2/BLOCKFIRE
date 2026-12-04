@@ -1,4 +1,5 @@
 import { createWeaponPreviewModel } from './weapons.js';
+import { createWorkshop } from './workshop.js';
 
 // Menu principal do BLOCKFIRE: início, escolha de modo e estatísticas.
 // Modos: sobrevivência (inimigos que voltam a nascer) e treino de tiro (alvos que reaparecem).
@@ -67,17 +68,18 @@ const CSS = `
 .bf-stat b{color:#b7ff8a;}
 .bf-view{flex:1;min-width:0;display:none;}
 .bf-view.on{display:block;}
-.bf-grid{height:100%;display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;}
+.bf-grid{height:100%;display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;gap:12px;}
 .bf-tile{border:0;border-radius:12px;color:#fff;text-align:left;padding:14px;cursor:pointer;
   font-family:inherit;display:flex;flex-direction:column;justify-content:flex-end;position:relative;overflow:hidden;}
 .bf-tile small{font-size:12px;opacity:.8;letter-spacing:1px;margin-top:4px;}
 .bf-tile strong{font-size:clamp(18px,3.4vw,30px);font-weight:900;letter-spacing:2px;}
-.bf-play{grid-row:1 / span 2;background:linear-gradient(135deg,#2fa35a,#1b6b3b);}
+.bf-play{grid-row:1 / span 3;background:linear-gradient(135deg,#2fa35a,#1b6b3b);}
 .bf-play strong{font-size:clamp(34px,7vw,64px);}
 .bf-guns{background:linear-gradient(135deg,#c2662a,#7a3d18);}
 .bf-zombies{background:linear-gradient(135deg,#557b45,#273a2b);}
 .bf-cfg{background:linear-gradient(135deg,#4b5c69,#2a3640);}
-.bf-map{background:linear-gradient(135deg,#3f6fa8,#24466e);grid-column:2 / span 2;}
+.bf-map{background:linear-gradient(135deg,#3f6fa8,#24466e);grid-column:2 / span 2;grid-row:2;}
+.bf-workshop{background:linear-gradient(135deg,#7553a8,#392d5c);grid-column:2 / span 2;grid-row:3;}
 .bf-mapview,.bf-armory{height:100%;overflow:auto;background:#0b1218aa;border-radius:12px;padding:16px;box-sizing:border-box;}
 .bf-mapbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 18px;}
 .bf-mapbar select{padding:10px;border-radius:7px;border:1px solid #ffffff33;background:#182731;color:#fff;font:700 14px system-ui;}
@@ -112,7 +114,7 @@ const CSS = `
   .bf-side .bf-card{flex:1;}
   .bf-grid{grid-template-columns:1fr 1fr;grid-template-rows:auto;}
   .bf-play{grid-column:1 / span 2;grid-row:auto;min-height:110px;}
-  .bf-map{grid-column:1 / span 2;}
+  .bf-map,.bf-workshop{grid-column:1 / span 2;grid-row:auto;}
   .bf-modes{grid-template-columns:1fr;}
   .bf-back{grid-column:auto;}
 }
@@ -253,6 +255,10 @@ export function createMenu({ onPlay, onSettings, THREE }) {
             <strong>MAPAS</strong>
             <small>Escolha o mapa de cada modo de jogo</small>
           </button>
+          <button class="bf-tile bf-workshop" id="bf-workshop">
+            <strong>WORKSHOP</strong>
+            <small>Edite modelos, animações e mapas · Exporte para JavaScript</small>
+          </button>
         </div>
       </div>
 
@@ -322,6 +328,7 @@ export function createMenu({ onPlay, onSettings, THREE }) {
       </div>
     </div>`;
   document.body.appendChild(root);
+  const workshop = createWorkshop({ THREE, onClose: () => { root.style.display = 'flex'; showView('home'); } });
 
   const home = root.querySelector('#bf-home');
   const modes = root.querySelector('#bf-modes');
@@ -429,6 +436,7 @@ export function createMenu({ onPlay, onSettings, THREE }) {
   root.querySelector('#bf-map-back').addEventListener('click', () => showView('home'));
   root.querySelector('#bf-cfg').addEventListener('click', () => onSettings());
   root.querySelector('#bf-guns').addEventListener('click', () => showView('armory'));
+  root.querySelector('#bf-workshop').addEventListener('click', () => { root.style.display = 'none'; workshop.show(); });
   root.querySelector('#bf-armory-back').addEventListener('click', () => showView('home'));
 
   // Dificuldade escolhida (inimigos e seu time), salva no navegador

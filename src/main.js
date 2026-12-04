@@ -12,6 +12,7 @@ import { createCS } from './cs.js';
 import { loadProgress, saveProgress } from './save.js';
 import { showLogin } from './login.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
+import { applyWorkshopMapEdits } from './workshop-data.js';
 
 // Física (escombros). Se o CDN falhar, o jogo continua sem física.
 let CANNON = null;
@@ -39,7 +40,8 @@ const renderer = new THREE.WebGLRenderer({
 
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 game.appendChild(renderer.domElement);
@@ -49,13 +51,13 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x59616a, 1.05));
 const sun = new THREE.DirectionalLight(0xfff3df, 2.0);
 sun.position.set(-30, 55, 30);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.camera.left = -90;
-sun.shadow.camera.right = 90;
-sun.shadow.camera.top = 90;
-sun.shadow.camera.bottom = -90;
+sun.shadow.mapSize.set(512, 512);
+sun.shadow.camera.left = -48;
+sun.shadow.camera.right = 48;
+sun.shadow.camera.top = 48;
+sun.shadow.camera.bottom = -48;
 sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 220;
+sun.shadow.camera.far = 140;
 sun.shadow.bias = -0.00018;
 sun.shadow.normalBias = 0.025;
 sun.target.position.set(0, 0, 0);
@@ -90,6 +92,16 @@ function applySettings(s) {
   world.sky.scale.setScalar((view * 0.88) / 190);
 
   renderer.setPixelRatio(Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
+  const shadowSize = s.quality === 'baixo' ? 256 : s.quality === 'medio' ? 384 : 512;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  sun.castShadow = true;
+  if (sun.shadow.mapSize.x !== shadowSize || sun.shadow.mapSize.y !== shadowSize) {
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
+    sun.shadow.map?.dispose?.(); sun.shadow.map = null;
+  }
+  renderer.shadowMap.needsUpdate = true;
   if (weapon) weapon.showGrenadeTrajectory = s.grenadeTrajectory !== false;
 }
 
@@ -98,6 +110,8 @@ const player = new Player(THREE, camera);
 const controls = new Controls(renderer.domElement, camera, player);
 const enemies = new Enemies(THREE, scene, state, world.colliders);
 const zombies = new Zombies(THREE, scene, state, world.colliders);
+zombies.renderer = renderer;
+zombies.camera = camera;
 const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, enemies);
 weapon.zombies = zombies;
 
@@ -227,6 +241,7 @@ let started = false;
 let paused = false;
 let ignorePointerUnlockUntil = 0;
 let last = performance.now();
+let shadowFrame = 0;
 
 const startButton = document.querySelector('#start');
 const message = document.querySelector('#message');
@@ -262,9 +277,6 @@ const settingsMenu = createSettings({
   onClose: event => {
     paused = false;
     if (started && !controls.isTouch) {
-      // A close-button click is a fresh browser gesture and can relock immediately.
-      // Escape itself is not a valid pointer-lock gesture; in that case the next
-      // click on the game canvas acquires the lock through Controls' pending handler.
       controls.activate({ requestLock: false });
       if (event?.type === 'click') controls.requestLock();
       else if (event?.type === 'keydown') message.textContent = 'CLIQUE NA TELA PARA RETOMAR A MIRA';
@@ -297,6 +309,7 @@ const mainMenu = createMenu({
 
 // Modo atual: 'sobrevivencia' (inimigos) ou 'treino' (só alvos)
 let mode = 'sobrevivencia';
+let workshopMapResult = null;
 let enemiesSpawned = false;
 let matchStart = 0;
 
@@ -305,7 +318,16 @@ mainMenu.hide();
 showLogin(() => mainMenu.show());
 
 function startGame(chosen, diff, mapId = null) {
+  if (workshopMapResult) {
+    if (workshopMapResult.group) {
+      scene.remove(workshopMapResult.group);
+      workshopMapResult.group.traverse(obj => { if (obj.isMesh) { obj.geometry?.dispose?.(); obj.material?.dispose?.(); } });
+    }
+    for (const collider of workshopMapResult.colliders || []) { const i = world.colliders.indexOf(collider); if (i >= 0) world.colliders.splice(i, 1); }
+    workshopMapResult = null;
+  }
   mode = chosen || 'sobrevivencia';
+  weapon.applyWorkshopSettings?.();
   weapon.setFaction?.(mode === 'cs' ? 'T' : 'neutral');
   world.exitDeveloperMap?.();
   if (mode !== 'squad') squad.exit();
@@ -342,6 +364,7 @@ function startGame(chosen, diff, mapId = null) {
     weapon.state[0] = { ammo: weapon.presets[0].mag, reloadT: 0, shotgunReloading: false };
     weapon.reserveAmmo[0] = weapon.presets[0].mag * 4;
     if (weapon.index !== 0) weapon.select(0);
+    // Spawn with the pistol immediately ready; no leftover equip lock from the previous mode.
     weapon.swapCooldownT = 0; weapon.equipLockT = 0; weapon.swapT = 0;
     weapon.ammo = weapon.presets[0].mag;
     weapon.reloadT = 0;
@@ -354,6 +377,8 @@ function startGame(chosen, diff, mapId = null) {
     zombies.clear();
   }
   if (mode === 'treino') {
+    // Training mode intentionally exposes the complete sandbox arsenal, including
+    // CS-only and Zombies-exclusive weapons/utilities.
     weapon.setInventoryMode?.('standard');
     weapon.limitReserve = false;
     weapon.setAllowedWeapons?.(weapon.presets.map((_, index) => index), true);
@@ -387,8 +412,17 @@ function startGame(chosen, diff, mapId = null) {
     }
     enemiesSpawned = true;
   }
+  const workshopOrigin = mode === 'zombies'
+    ? (mapId === 'barn' || mapId === 'skyline' ? { x: 1450, z: 1120 } : { x: 900, z: 900 })
+    : mode === 'squad' ? { x: 600, z: 600 }
+    : mode === 'treino' && mapId === 'dev' ? { x: -1000, z: -1000 }
+    : mode === 'cs' ? { x: camera.position.x, z: camera.position.z }
+    : { x: 0, z: 0 };
+  workshopMapResult = applyWorkshopMapEdits(THREE, scene, mode, mapId || 'default', workshopOrigin);
+  for (const collider of workshopMapResult.colliders || []) world.colliders.push(collider);
   started = true;
   paused = false;
+  renderer.shadowMap.needsUpdate = true;
   message.textContent = '';
   mainMenu.hide();
   controls.activate();
@@ -668,9 +702,14 @@ camOffset.y = Math.sin(bobPhase) * 0.04 * bobBlend;
   // Mantém o domo celeste centrado mesmo ao mudar para o mapa Squad.
   world.sky.position.copy(camera.position);
   // Sombras direcionais seguem a área de jogo, cobrindo a cidade e o mapa Squad.
-  sun.position.set(camera.position.x - 32, camera.position.y + 58, camera.position.z + 28);
+  sun.position.set(camera.position.x - 24, camera.position.y + 42, camera.position.z + 22);
   sun.target.position.set(camera.position.x, 0, camera.position.z);
   sun.target.updateMatrixWorld();
+  if (started && !paused) {
+    shadowFrame++;
+    const refreshEvery = settings.quality === 'alto' ? 3 : 5;
+    if (shadowFrame % refreshEvery === 0) renderer.shadowMap.needsUpdate = true;
+  }
 
   updateHud();
   updateDownedHud();

@@ -1,0 +1,150 @@
+// Shared persistence and runtime hooks for the in-game Workshop.
+const STORAGE_KEY = 'blockfire-workshop-v1';
+
+export function readWorkshopData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const data = raw ? JSON.parse(raw) : null;
+    return data && typeof data === 'object'
+      ? { version: 1, weapons: {}, maps: {}, ...data }
+      : { version: 1, weapons: {}, maps: {} };
+  } catch (error) {
+    return { version: 1, weapons: {}, maps: {} };
+  }
+}
+
+export function writeWorkshopData(data) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, ...data }));
+    return true;
+  } catch (error) {
+    console.warn('Workshop: could not save edits', error);
+    return false;
+  }
+}
+
+export function getWeaponWorkshopSettings(index) {
+  const entry = readWorkshopData().weapons?.[String(index)];
+  if (!entry || typeof entry !== 'object') return null;
+  return entry;
+}
+
+export function applyWorkshopMapEdits(THREE, scene, mode, mapId, origin = { x: 0, z: 0 }) {
+  const key = `${mode}:${mapId || 'default'}`;
+  const entries = readWorkshopData().maps?.[key];
+  if (!Array.isArray(entries) || !entries.length) return { group: null, colliders: [] };
+
+  const group = new THREE.Group();
+  group.name = `WorkshopMap_${key}`;
+  const colliders = [];
+  const palette = {
+    crate: 0x795b3c,
+    wall: 0x66727a,
+    cover: 0x415866,
+    platform: 0x858b8d
+  };
+
+  for (const item of entries) {
+    if (!item || !['crate', 'wall', 'cover', 'platform'].includes(item.type)) continue;
+    const width = Math.max(0.5, Math.min(30, Number(item.w) || 2));
+    const height = Math.max(0.5, Math.min(20, Number(item.h) || 2));
+    const depth = Math.max(0.5, Math.min(30, Number(item.d) || 2));
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(width, height, depth),
+      new THREE.MeshLambertMaterial({ color: palette[item.type] || 0x66727a })
+    );
+    const elevation = Math.max(0, Math.min(60, Number(item.y) || 0));
+    mesh.position.set(origin.x + (Number(item.x) || 0), elevation + height / 2, origin.z + (Number(item.z) || 0));
+    mesh.rotation.y = Number(item.rotation) || 0;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.userData.noBulletHole = true;
+    group.add(mesh);
+
+    const halfW = width / 2;
+    const halfD = depth / 2;
+    const cos = Math.abs(Math.cos(mesh.rotation.y));
+    const sin = Math.abs(Math.sin(mesh.rotation.y));
+    const extX = halfW * cos + halfD * sin;
+    const extZ = halfW * sin + halfD * cos;
+    colliders.push({
+      minX: mesh.position.x - extX, maxX: mesh.position.x + extX,
+      minY: elevation, maxY: elevation + height, bottom: elevation, top: elevation + height,
+      minZ: mesh.position.z - extZ, maxZ: mesh.position.z + extZ,
+      workshop: true
+    });
+  }
+
+  scene.add(group);
+  return { group, colliders };
+}
+
+export function exportWorkshopModule(data) {
+  const json = JSON.stringify({ version: 1, ...data }, null, 2);
+  return `// BLOCKFIRE Workshop export. Copy this file into src/workshop-custom.js.
+` +
+`export const BLOCKFIRE_WORKSHOP_DATA = ${json};
+
+` +
+`export function applyWeaponEdits(weapon, index = weapon.index) {
+` +
+`  const edit = BLOCKFIRE_WORKSHOP_DATA.weapons?.[String(index)];
+` +
+`  if (!edit) return false;
+` +
+`  weapon.workshopOverride = edit;
+` +
+`  weapon.swapDuration = Math.max(0.2, Math.min(1.4, Number(edit.animation?.equipDuration) || 0.52));
+` +
+`  if (weapon.preset && typeof weapon.buildModel === 'function') weapon.buildModel(weapon.preset);
+` +
+`  weapon.updateModel?.();
+` +
+`  return true;
+` +
+`}
+
+` +
+`export function buildWorkshopMap(THREE, scene, key, origin = { x: 0, z: 0 }) {
+` +
+`  const items = BLOCKFIRE_WORKSHOP_DATA.maps?.[key] || [];
+` +
+`  const root = new THREE.Group();
+` +
+`  const colliders = [];
+` +
+`  const colors = { crate: 0x795b3c, wall: 0x66727a, cover: 0x415866, platform: 0x858b8d };
+` +
+`  for (const item of items) {
+` +
+`    if (!item || !['crate', 'wall', 'cover', 'platform'].includes(item.type)) continue;
+` +
+`    const w = Math.max(0.5, Math.min(30, Number(item.w) || 2));
+` +
+`    const h = Math.max(0.5, Math.min(20, Number(item.h) || 2));
+` +
+`    const d = Math.max(0.5, Math.min(30, Number(item.d) || 2));
+` +
+`    const y = Math.max(0, Math.min(60, Number(item.y) || 0));
+` +
+`    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: colors[item.type] || 0x66727a }));
+` +
+`    mesh.position.set(origin.x + (Number(item.x) || 0), y + h / 2, origin.z + (Number(item.z) || 0));
+` +
+`    mesh.rotation.y = Number(item.rotation) || 0; mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.noBulletHole = true; root.add(mesh);
+` +
+`    const c = Math.abs(Math.cos(mesh.rotation.y)), s = Math.abs(Math.sin(mesh.rotation.y));
+` +
+`    const ex = w / 2 * c + d / 2 * s, ez = w / 2 * s + d / 2 * c;
+` +
+`    colliders.push({ minX: mesh.position.x - ex, maxX: mesh.position.x + ex, minY: y, maxY: y + h, bottom: y, top: y + h, minZ: mesh.position.z - ez, maxZ: mesh.position.z + ez, workshop: true });
+` +
+`  }
+` +
+`  scene.add(root);
+` +
+`  return { group: root, colliders };
+` +
+`}
+`;
+}

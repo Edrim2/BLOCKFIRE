@@ -21,6 +21,11 @@ export class Zombies {
     this.mapColliders = [];
     this.mapLights = [];
     this.powerups = [];
+    this.powerupPool = [];
+    this.powerupAssets = null;
+    this.powerupsCompiled = false;
+    this.renderer = null;
+    this.camera = null;
     this.doublePointsT = 0;
     this.fireSaleT = 0;
     this.powerupHud = null;
@@ -108,18 +113,41 @@ export class Zombies {
     return this.fireSaleT > 0 ? Math.max(1, Math.round(base * 0.7)) : base;
   }
 
-  makePowerupIcon(group, type) {
+  getPowerupAssets() {
+    if (this.powerupAssets) return this.powerupAssets;
     const T = this.THREE;
+    this.powerupAssets = {
+      geometry: {
+        box: new T.BoxGeometry(1, 1, 1),
+        orb: new T.SphereGeometry(0.58, 12, 8),
+        core: new T.SphereGeometry(0.43, 10, 7),
+        skull: new T.SphereGeometry(0.23, 9, 7),
+        eye: new T.SphereGeometry(0.055, 6, 5),
+        ring: new T.TorusGeometry(0.64, 0.035, 5, 16),
+        bagHandle: new T.TorusGeometry(0.14, 0.035, 5, 10, Math.PI)
+      },
+      material: {
+        gold: new T.MeshBasicMaterial({ color: 0xffe58a }),
+        dark: new T.MeshBasicMaterial({ color: 0x4a3512 }),
+        accent: new T.MeshBasicMaterial({ color: 0xffbd32 }),
+        orb: new T.MeshBasicMaterial({ color: 0xffd52e, transparent: true, opacity: 0.22, depthWrite: false, blending: T.AdditiveBlending }),
+        core: new T.MeshBasicMaterial({ color: 0xffc928, transparent: true, opacity: 0.11, depthWrite: false }),
+        ring: new T.MeshBasicMaterial({ color: 0xffdf63, transparent: true, opacity: 0.68 })
+      }
+    };
+    return this.powerupAssets;
+  }
+
+  makePowerupIcon(group, type) {
+    const A = this.getPowerupAssets();
     const addBox = (material, x, y, z, sx, sy, sz) => {
-      const mesh = new T.Mesh(new T.BoxGeometry(sx, sy, sz), material);
+      const mesh = new this.THREE.Mesh(A.geometry.box, material);
       mesh.position.set(x, y, z);
-      mesh.castShadow = true;
+      mesh.scale.set(sx, sy, sz);
       group.add(mesh);
       return mesh;
     };
-    const gold = new T.MeshBasicMaterial({ color: 0xffe58a });
-    const dark = new T.MeshBasicMaterial({ color: 0x4a3512 });
-    const accent = new T.MeshBasicMaterial({ color: 0xffbd32 });
+    const { gold, dark, accent } = A.material;
     if (type === 'maxAmmo') {
       addBox(accent, 0, 0, 0, 0.52, 0.42, 0.36);
       addBox(gold, 0, 0.23, 0, 0.56, 0.08, 0.40);
@@ -127,11 +155,13 @@ export class Zombies {
       addBox(dark, 0.13, 0.03, 0.19, 0.06, 0.16, 0.02);
       addBox(dark, 0, -0.07, 0.19, 0.25, 0.045, 0.02);
     } else if (type === 'instaKill') {
-      const skull = new T.Mesh(new T.SphereGeometry(0.23, 10, 8), gold);
+      const skull = new this.THREE.Mesh(A.geometry.skull, gold);
       skull.scale.set(1, 0.9, 0.75); skull.position.y = 0.06; group.add(skull);
       addBox(gold, 0, -0.20, 0, 0.25, 0.15, 0.22);
-      const eyeGeo = new T.SphereGeometry(0.055, 7, 6);
-      for (const x of [-0.09, 0.09]) { const eye = new T.Mesh(eyeGeo, dark); eye.position.set(x, 0.08, 0.16); group.add(eye); }
+      for (const x of [-0.09, 0.09]) {
+        const eye = new this.THREE.Mesh(A.geometry.eye, dark);
+        eye.position.set(x, 0.08, 0.16); group.add(eye);
+      }
       addBox(dark, 0, -0.19, 0.12, 0.14, 0.035, 0.035);
     } else if (type === 'doublePoints') {
       addBox(gold, 0, 0.22, 0, 0.42, 0.075, 0.10);
@@ -142,40 +172,67 @@ export class Zombies {
     } else if (type === 'fireSale') {
       addBox(accent, 0, -0.02, 0, 0.42, 0.50, 0.28);
       addBox(gold, 0, 0.21, 0.02, 0.48, 0.08, 0.32);
-      const handle = new T.Mesh(new T.TorusGeometry(0.14, 0.035, 6, 12, Math.PI), gold);
+      const handle = new this.THREE.Mesh(A.geometry.bagHandle, gold);
       handle.position.set(0, 0.25, 0); handle.rotation.z = Math.PI; group.add(handle);
       addBox(dark, 0, -0.05, 0.15, 0.18, 0.15, 0.025);
     }
   }
 
+  preparePowerupPool() {
+    if (!this.mapGroup) return;
+    const T = this.THREE;
+    const A = this.getPowerupAssets();
+    this.powerupPool = [];
+    for (const type of ['maxAmmo', 'instaKill', 'doublePoints', 'fireSale']) {
+      for (let copy = 0; copy < 2; copy++) {
+        const group = new T.Group();
+        group.userData.powerupType = type;
+        const orb = new T.Mesh(A.geometry.orb, A.material.orb);
+        const core = new T.Mesh(A.geometry.core, A.material.core);
+        const icon = new T.Group();
+        this.makePowerupIcon(icon, type);
+        icon.position.y = 0.03;
+        const ring = new T.Mesh(A.geometry.ring, A.material.ring);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = -0.46;
+        group.add(orb, core, icon, ring);
+        group.visible = false;
+        group.position.set(0, -1000, 0);
+        this.mapGroup.add(group);
+        this.powerupPool.push({ type, group });
+      }
+    }
+    if (!this.powerupsCompiled && this.renderer?.compile && this.camera) {
+      const warmScene = new T.Scene();
+      try {
+        for (const entry of this.powerupPool) {
+          entry.group.visible = true;
+          warmScene.add(entry.group);
+        }
+        this.renderer.compile(warmScene, this.camera);
+        this.powerupsCompiled = true;
+      } catch (error) {
+        console.warn('Zombies: power-up shader warmup skipped', error);
+      } finally {
+        for (const entry of this.powerupPool) {
+          entry.group.visible = false;
+          entry.group.position.set(0, -1000, 0);
+          this.mapGroup.add(entry.group);
+        }
+      }
+    }
+  }
+
   spawnPowerup(x, y, z) {
     if (!this.mapGroup || this.powerups.length >= 4 || Math.random() > 0.17) return null;
-    const T = this.THREE;
     const types = ['maxAmmo', 'instaKill', 'doublePoints', 'fireSale'];
     const type = types[Math.floor(Math.random() * types.length)];
-    const group = new T.Group();
-    const orb = new T.Mesh(new T.SphereGeometry(0.58, 16, 12), new T.MeshBasicMaterial({
-      color: 0xffd52e, transparent: true, opacity: 0.24, depthWrite: false,
-      blending: T.AdditiveBlending
-    }));
-    group.add(orb);
-    const core = new T.Mesh(new T.SphereGeometry(0.43, 12, 9), new T.MeshBasicMaterial({
-      color: 0xffc928, transparent: true, opacity: 0.12, depthWrite: false
-    }));
-    group.add(core);
-    const icon = new T.Group();
-    this.makePowerupIcon(icon, type);
-    icon.position.y = 0.03;
-    group.add(icon);
-    const ring = new T.Mesh(new T.TorusGeometry(0.64, 0.035, 6, 20), new T.MeshBasicMaterial({ color: 0xffdf63, transparent: true, opacity: 0.72 }));
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = -0.46;
-    group.add(ring);
-    const light = new T.PointLight(0xffcf40, 0.65, 5, 2);
-    light.position.y = 0.2;
-    group.add(light);
+    const poolIndex = this.powerupPool.findIndex(entry => entry.type === type);
+    if (poolIndex < 0) return null;
+    const [{ group }] = this.powerupPool.splice(poolIndex, 1);
+    group.visible = true;
     group.position.set(x, Math.max(0.75, y || 0.75), z);
-    this.mapGroup.add(group);
+    group.rotation.set(0, 0, 0);
     const drop = { type, group, baseY: group.position.y, ttl: 20 + Math.random() * 15, phase: Math.random() * Math.PI * 2 };
     this.powerups.push(drop);
     return drop;
@@ -185,12 +242,12 @@ export class Zombies {
     const i = this.powerups.indexOf(drop);
     if (i >= 0) this.powerups.splice(i, 1);
     if (!drop?.group) return;
-    drop.group.parent?.remove(drop.group);
-    drop.group.traverse(obj => {
-      obj.geometry?.dispose?.();
-      if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose?.());
-      else obj.material?.dispose?.();
-    });
+    drop.group.visible = false;
+    drop.group.position.set(0, -1000, 0);
+    drop.group.rotation.set(0, 0, 0);
+    if (this.mapGroup && drop.group.parent === this.mapGroup && this.powerupPool.length < 8) {
+      this.powerupPool.push({ type: drop.type, group: drop.group });
+    }
   }
 
   applyPowerup(type) {
@@ -669,6 +726,7 @@ export class Zombies {
     this.clear();
     const isBarn = mapId === 'barn' || mapId === 'skyline';
     const spawn = isBarn ? this.buildBarnMap() : this.buildWarehouseMap();
+    this.preparePowerupPool();
     this.active = true;
     this.wave = 0;
     this.state.points = 500;
@@ -737,6 +795,7 @@ export class Zombies {
       const rafterR = this.addBox(ox+6.0, 8.82, oz+z, 0.22, 0.24, 0.34, darkWood, false).mesh;
       rafterR.rotation.z = -roofAngle;
     }
+
     for (const x of [-20.6,-14,-7,0,7,14,20.6]) {
       for (const z of [-16.5,16.5]) this.addBox(ox+x, 3.55, oz+z, 0.30, 7.0, 0.34, darkWood, false);
     }
@@ -767,7 +826,6 @@ export class Zombies {
       const step = this.addBox(ox-11.0, (i+1)*0.38-0.19, oz+8.4-i*0.92, 3.25, 0.38, 0.90, paleWood, true);
       this.stairSteps.push(step);
     }
-
     const crateItems=[];
     for (const [x,y,z,sx,sy,sz,c] of [
       [-12.0,0.62,8.0,1.6,1.2,1.55,0x68492e],[-10.5,0.55,8.15,1.4,1.05,1.4,0x755536],[-11.0,1.55,8.0,1.25,0.9,1.2,0x5d422b]
@@ -1124,10 +1182,12 @@ export class Zombies {
     zombie.alive = false;
     this.mapGroup?.remove(zombie.group);
     this.disposeZombie(zombie);
-    const ownHitboxes = this.hitboxes.filter(h => this.hitboxMap.get(h) === zombie);
-    for (const h of ownHitboxes) this.hitboxMap.delete(h);
-    const ownSet = new Set(ownHitboxes);
-    this.hitboxes = this.hitboxes.filter(h => !ownSet.has(h));
+    for (let i = this.hitboxes.length - 1; i >= 0; i--) {
+      const hitbox = this.hitboxes[i];
+      if (this.hitboxMap.get(hitbox) !== zombie) continue;
+      this.hitboxMap.delete(hitbox);
+      this.hitboxes.splice(i, 1);
+    }
     this.state.kills = (this.state.kills || 0) + 1;
     this.addPoints(60);
     if (!options.suppressDrop) this.spawnPowerup(dropPos.x, 0.82, dropPos.z);
@@ -1530,11 +1590,13 @@ export class Zombies {
     this.mapColliders = [];
     if (this.mapGroup) {
       this.scene.remove(this.mapGroup);
+      const sharedGeometry = new Set(Object.values(this.powerupAssets?.geometry || {}));
+      const sharedMaterial = new Set(Object.values(this.powerupAssets?.material || {}));
       this.mapGroup.traverse(obj => {
         if (obj.isMesh) {
-          obj.geometry?.dispose?.();
-          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
-          else obj.material?.dispose?.();
+          if (obj.geometry && !sharedGeometry.has(obj.geometry)) obj.geometry.dispose?.();
+          if (Array.isArray(obj.material)) obj.material.forEach(m => { if (!sharedMaterial.has(m)) m.dispose?.(); });
+          else if (obj.material && !sharedMaterial.has(obj.material)) obj.material.dispose?.();
         }
       });
     }
@@ -1550,6 +1612,7 @@ export class Zombies {
     this.spawnPoints = [];
     this.mapLights = [];
     this.powerups = [];
+    this.powerupPool = [];
     this.doublePointsT = 0;
     this.fireSaleT = 0;
     this.room = null;

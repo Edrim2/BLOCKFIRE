@@ -1,3 +1,6 @@
+// Shared navigation/steering core used by hostile AI in Survival, CS, Squad and Zombies.
+// It is intentionally independent of a specific character rig or game mode.
+
 export class AIPathing {
   static blocked(x, z, colliders, radius = 0.38, feetY = 0, height = 1.8) {
     for (const c of colliders || []) {
@@ -47,6 +50,8 @@ export class AIPathing {
   }
 
 
+  // A* route search for agents that are boxed in by walls or need to take an alternate corridor.
+  // It is used on demand (not every frame) by agents with a route cache.
   static findPath(position, target, colliders, options = {}) {
     const cell = Math.max(0.8, options.cellSize ?? 1.35);
     const radius = options.radius ?? 0.38;
@@ -73,6 +78,7 @@ export class AIPathing {
       return this.blocked(p.x, p.z, colliders, radius, feetY, height);
     };
 
+    // If the target is embedded in a collider, select the closest reachable cell around it.
     if (!inside(goal) || isBlocked(goal)) {
       let replacement = null;
       for (let r = 1; r <= 5 && !replacement; r++) {

@@ -1,3 +1,5 @@
+import { getWeaponWorkshopSettings } from './workshop-data.js';
+
 
 // Armas do BLOCKFIRE
 // Sistema reconstruído: seis armas, troca independente, disparo multitouch,
@@ -322,7 +324,7 @@ const PRESETS = [
     name: 'KONGSBERG M59', damage: 92, auto: false,
     fireRate: 1.25, pellets: 1, spread: 0.012, moveSpread: 0.075, range: 155,
     mag: 5, reload: 3.1, reserve: 3, recoil: 0.29, pull: 0.09,
-    barrel: 1.12, body: 0x66543b, scope: true, scopeFov: 28, aimFov: 28,
+    barrel: 1.12, body: 0x66543b, scope: false, aimFov: 46,
     pattern: [[0.11,0]], sound: sniperSound
   }
 ];
@@ -390,6 +392,10 @@ export class Weapon {
     this.tacticalGrenade = null;
     this.aimSightParts = [];
     this.bulletHoles = [];
+    this._raycastObjects = [];
+    this._rayHits = [];
+    this.bulletHoleGeometry = new THREE.CircleGeometry(0.038, 8);
+    this.maxBulletHoles = 120;
     this.showGrenadeTrajectory = true;
     this.trajectoryLine = null;
     this.trajectoryMaterial = new THREE.LineBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.9, depthTest: true });
@@ -413,6 +419,7 @@ this.shotgunPump = null;
 
     this.presets = PRESETS;
     this.upgradeLevels = Array(PRESETS.length).fill(0);
+    this.workshopOverride = null;
   this.state = PRESETS.map(p => ({
   ammo: p.mag,
   reloadT: 0,
@@ -517,7 +524,6 @@ this.shotgunReloading = false;
   this.beginAim(e.pointerId);
 });
 
-// Mouse buttons are handled independently so holding RMB and pressing LMB works.
 window.addEventListener('mousedown', e => {
   if (e.button !== 2 || e.target?.closest?.('button')) return;
   e.preventDefault();
@@ -1072,7 +1078,9 @@ createGrenadeMesh(type) {
   }
 
   buildModel(p) {
-    const T = this.THREE; // Local Three.js alias used by weapon-specific model branches.
+    const T = this.THREE; 
+    const weaponIndex = PRESETS.indexOf(p);
+    if (weaponIndex >= 0) this.workshopOverride = getWeaponWorkshopSettings(weaponIndex) || this.workshopOverride || null;
     this.flashLight = null;
     this.shotgunPump = null;
     this.heldGrenade = null;
@@ -1526,7 +1534,13 @@ this.model.add(
     part(0x171d20, 0, 0.12, -0.18, 0.14, 0.055, 0.38);
     tube(metal, 0, 0.025, -1.22, 0.043, 1.5);
     part(0x242a2d, 0, 0.18, -0.36, 0.12, 0.08, 0.52);
-    tube(0x171d20, 0, 0.30, -0.34, 0.072, 0.56);
+    // Compact conventional optic with short mounts; aiming keeps the regular HUD crosshair.
+    tube(0x171d20, 0, 0.30, -0.34, 0.064, 0.56);
+    tube(0x30383a, 0, 0.30, -0.08, 0.083, 0.07);
+    tube(0x30383a, 0, 0.30, -0.60, 0.083, 0.07);
+    part(0x20272a, 0, 0.235, -0.34, 0.13, 0.055, 0.40);
+    const opticLens = new T.Mesh(new T.CircleGeometry(0.052, 12), new T.MeshBasicMaterial({ color: 0x6d8b8d, transparent: true, opacity: 0.55 }));
+    opticLens.position.set(0, 0.30, -0.055); this.weaponGroup.add(opticLens);
     part(0x30383a, 0, 0.21, -0.08, 0.12, 0.10, 0.10);
     part(0x70563a, 0, -0.22, 0.34, 0.16, 0.24, 0.36);
     part(0x242a2d, 0.13, 0.02, -0.28, 0.22, 0.045, 0.08);
@@ -1724,6 +1738,15 @@ part(
     this.muzzle.add(this.flash);
     this.flashLight = new this.THREE.PointLight(0xffb45a, 0, 3.5);
     this.muzzle.add(this.flashLight);
+    this.model.traverse(obj => {
+      if (obj.isMesh) { obj.castShadow = false; obj.receiveShadow = false; }
+    });
+  }
+
+  applyWorkshopSettings() {
+    this.workshopOverride = getWeaponWorkshopSettings(this.index) || null;
+    this.swapDuration = Math.max(0.2, Math.min(1.4, Number(this.workshopOverride?.animation?.equipDuration) || 0.52));
+    if (this.preset) { this.buildModel(this.preset); this.updateModel(); }
   }
 
   select(i) {
@@ -1758,6 +1781,8 @@ part(
 
     this.index = i;
     this.preset = PRESETS[i];
+    this.workshopOverride = getWeaponWorkshopSettings(i) || null;
+    this.swapDuration = Math.max(0.2, Math.min(1.4, Number(this.workshopOverride?.animation?.equipDuration) || 0.52));
     if (this.inventoryMode === 'tactical') {
       if (this.preset.throwable) this.tacticalGrenade = i;
       else if (i === 0 || this.preset.secondary) this.tacticalSecondary = i;
@@ -1818,10 +1843,10 @@ startReload() {
   ) return;
 
   this.shotgunReloading = p.name === 'ESPINGARDA';
-
+  const reloadMultiplier = Math.max(0.5, Math.min(1.8, Number(this.workshopOverride?.animation?.reloadDuration) || 1));
   this.reloadT = this.shotgunReloading
-    ? (p.shellReload || 0.62)
-    : p.reload;
+    ? (p.shellReload || 0.62) * reloadMultiplier
+    : p.reload * reloadMultiplier;
 
   reloadStartSound();
   this.updateLabel();
@@ -1961,9 +1986,10 @@ if (this.reloadT > 0) {
 
     this.ammo--;
     this.cooldown = p.fireRate;
-    this.kick = p.recoil;
+    const workshopRecoil = Math.max(0.3, Math.min(2.5, Number(this.workshopOverride?.animation?.recoilScale) || 1));
+    this.kick = p.recoil * workshopRecoil;
     this.pull = p.pull;
-    this.shotKick = Math.min(0.42, this.shotKick + (p.name === 'SNIPER' ? 0.16 : 0.045) + p.recoil * (p.name === 'SNIPER' ? 0.65 : 0.38));
+    this.shotKick = Math.min(0.42, this.shotKick + ((p.name === 'SNIPER' ? 0.16 : 0.045) + p.recoil * (p.name === 'SNIPER' ? 0.65 : 0.38)) * workshopRecoil);
     if (p.name === 'SNIPER') this.sniperBoltT = 0.42;
     this.shotYaw = (Math.random() - 0.5) * 0.10;
     this.shotRoll = (Math.random() - 0.5) * 0.075;
@@ -1972,7 +1998,7 @@ if (this.reloadT > 0) {
       const k = Math.min(this.shotIndex, p.pattern.length - 1);
       const step = p.pattern[k];
       const crouchMul = this.crouching ? 0.78 : 1;
-      const kickY = (step[0] + p.recoil * 0.35) * crouchMul;
+      const kickY = (step[0] + p.recoil * 0.35) * crouchMul * workshopRecoil;
       const kickX = step[1] + (Math.random() - 0.5) * 0.018;
       if (this.onRecoil) this.onRecoil(kickY, kickX);
       this.recoilPitch += kickY;
@@ -1980,7 +2006,7 @@ if (this.reloadT > 0) {
       this.recoilHold = 0.2;
       this.shotIndex++;
     } else if (this.onRecoil) {
-      const kickY = p.recoil;
+      const kickY = p.recoil * workshopRecoil;
       const kickX = (Math.random() - 0.5) * 0.04;
       this.onRecoil(kickY, kickX);
       this.recoilPitch += kickY;
@@ -2356,29 +2382,35 @@ updateIce(dt) {
       Number.isFinite(c.minY) ? c.minY : 0;
     const maxY = Number.isFinite(c.top) ? c.top :
       Number.isFinite(c.maxY) ? c.maxY : Infinity;
-    const axes = [
-      [o.x, d.x, c.minX, c.maxX],
-      [o.y, d.y, minY, maxY],
-      [o.z, d.z, c.minZ, c.maxZ]
-    ];
-    let near = 0;
+    let near = -Infinity;
     let far = range;
+    let a, b;
 
-    for (const [origin, direction, min, max] of axes) {
-      if (Math.abs(direction) < 1e-9) {
-        if (origin < min || origin > max) return null;
-        continue;
-      }
-      let a = (min - origin) / direction;
-      let b = (max - origin) / direction;
-      if (a > b) [a, b] = [b, a];
-      near = Math.max(near, a);
-      far = Math.min(far, b);
+    if (Math.abs(d.x) < 1e-9) { if (o.x < c.minX || o.x > c.maxX) return null; }
+    else {
+      a = (c.minX - o.x) / d.x; b = (c.maxX - o.x) / d.x;
+      if (a > b) { const swap = a; a = b; b = swap; }
+      near = Math.max(near, a); far = Math.min(far, b);
+      if (near > far) return null;
+    }
+    if (Math.abs(d.y) < 1e-9) { if (o.y < minY || o.y > maxY) return null; }
+    else {
+      a = (minY - o.y) / d.y; b = (maxY - o.y) / d.y;
+      if (a > b) { const swap = a; a = b; b = swap; }
+      near = Math.max(near, a); far = Math.min(far, b);
+      if (near > far) return null;
+    }
+    if (Math.abs(d.z) < 1e-9) { if (o.z < c.minZ || o.z > c.maxZ) return null; }
+    else {
+      a = (c.minZ - o.z) / d.z; b = (c.maxZ - o.z) / d.z;
+      if (a > b) { const swap = a; a = b; b = swap; }
+      near = Math.max(near, a); far = Math.min(far, b);
       if (near > far) return null;
     }
 
     if (far < 0 || near > range) return null;
-    return Math.max(0, near);
+    if (near >= 0) return near;
+    return far >= 0 && far <= range ? far : null;
   }
 
   colliderNormal(point, collider, direction) {
@@ -2398,12 +2430,18 @@ updateIce(dt) {
 
   spawnBulletHole(point, normal) {
     const T = this.THREE;
+    if (point.distanceToSquared(this.camera.position) < 0.09) return;
     normal = normal.clone().normalize();
+    while (this.bulletHoles.length >= this.maxBulletHoles) {
+      const oldest = this.bulletHoles.shift();
+      this.scene.remove(oldest.mesh);
+      oldest.mesh.material?.dispose?.();
+    }
     const material = new T.MeshBasicMaterial({
       color: 0x191817, transparent: true, opacity: 0.82,
       depthTest: true, depthWrite: false, side: T.DoubleSide
     });
-    const mesh = new T.Mesh(new T.CircleGeometry(0.038, 8), material);
+    const mesh = new T.Mesh(this.bulletHoleGeometry, material);
     mesh.position.copy(point).addScaledVector(normal, 0.012);
     mesh.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), normal);
     mesh.renderOrder = 2;
@@ -2465,27 +2503,39 @@ updateIce(dt) {
     }, 800);
   }
 
+  pointInsideCollider(point, collider, margin = 0.015) {
+    if (!point || !collider || collider.glass || collider.noBlockViewmodel) return false;
+    const minY = Number.isFinite(collider.bottom) ? collider.bottom : collider.minY;
+    const maxY = Number.isFinite(collider.top) ? collider.top : collider.maxY;
+    if (![collider.minX, collider.maxX, collider.minZ, collider.maxZ, minY, maxY].every(Number.isFinite)) return false;
+    return point.x > collider.minX + margin && point.x < collider.maxX - margin &&
+      point.y > minY + margin && point.y < maxY - margin &&
+      point.z > collider.minZ + margin && point.z < collider.maxZ - margin;
+  }
+
   shootRay(origin, dir, muzzle, p) {
+    const colliders = this.enemies?.colliders || this.zombies?.colliders || [];
+    for (const collider of colliders) {
+      if (this.pointInsideCollider(muzzle, collider) || this.pointInsideCollider(origin, collider)) {
+        return false;
+      }
+    }
+
     this.raycaster.set(origin, dir);
     this.raycaster.far = p.range;
 
     const wallHit = this.wallDistance(origin, dir, p.range);
     const wallT = wallHit.distance;
 
-    const visibleTargets = this.targets.filter(t => t.visible);
-    const visibleGlass = this.windows
-      .filter(w => w.mesh.visible)
-      .map(w => w.mesh);
-
-    const hitboxes = [
-      ...(this.enemies?.hitboxes || []),
-      ...(this.zombies?.hitboxes || [])
-    ];
-
-    const hits = this.raycaster.intersectObjects(
-      [...visibleTargets, ...visibleGlass, ...hitboxes],
-      false
-    );
+    const rayObjects = this._raycastObjects;
+    rayObjects.length = 0;
+    for (const target of this.targets) if (target.visible) rayObjects.push(target);
+    for (const window of this.windows) if (window.mesh?.visible) rayObjects.push(window.mesh);
+    for (const hitbox of this.enemies?.hitboxes || []) rayObjects.push(hitbox);
+    for (const hitbox of this.zombies?.hitboxes || []) rayObjects.push(hitbox);
+    const hits = this._rayHits;
+    hits.length = 0;
+    this.raycaster.intersectObjects(rayObjects, false, hits);
 
     const hit = hits.length && hits[0].distance < wallT
       ? hits[0]
@@ -2494,6 +2544,12 @@ updateIce(dt) {
     const end = hit
       ? hit.point.clone()
       : origin.clone().add(dir.clone().multiplyScalar(wallT));
+
+    if (!hit && wallT < 0.30) {
+      if (this.zombies?.damageBarricade?.(wallHit.collider, p.damage, end)) return false;
+      if (this.damageIceWall(wallHit.collider, p.damage, end)) return false;
+      return false;
+    }
 
     this.drawBeam(muzzle, end, p.pellets > 1 ? 0.03 : 0.06, p.tracerColor || (p.incendiary ? 0xff8a32 : 0xb87955));
 
@@ -2689,16 +2745,16 @@ updateModel() {
     return t * t * (3 - 2 * t);
   };
 
-  const reloadDuration = this.shotgunReloading
-    ? (p.shellReload || 0.62)
-    : (p.reload || 1);
+  const workshopAnim = this.workshopOverride?.animation || {};
+  const reloadMultiplier = Math.max(0.5, Math.min(1.8, Number(workshopAnim.reloadDuration) || 1));
+  const reloadLift = Math.max(0.3, Math.min(2, Number(workshopAnim.reloadLift) || 1));
+  const recoilScale = Math.max(0.3, Math.min(2.5, Number(workshopAnim.recoilScale) || 1));
+  const reloadDuration = (this.shotgunReloading ? (p.shellReload || 0.62) : (p.reload || 1)) * reloadMultiplier;
 
   const reloadProg = this.reloadT > 0 && reloadDuration > 0
     ? T.MathUtils.clamp(1 - this.reloadT / reloadDuration, 0, 1)
     : 0;
 
-  // Non-shotgun reload: lift the weapon, pull the support hand back,
-  // lower and hold for the magazine exchange, then lift and settle into aim.
   const standardReload = this.reloadT > 0 && !this.shotgunReloading && !p.throwable;
   const pistolReload = standardReload && p.name === 'PISTOLA';
   const raiseFirst = standardReload
@@ -2721,7 +2777,6 @@ updateModel() {
     ? smoothstep(pistolReload ? 0.69 : 0.76, pistolReload ? 0.80 : 0.84, reloadProg) * (1 - smoothstep(pistolReload ? 0.88 : 0.90, 0.97, reloadProg))
     : 0;
 
-  // Shotgun: repeated reach-and-insert motion for each shell.
   const shellReach = this.reloadT > 0 && this.shotgunReloading
     ? Math.sin(reloadProg * Math.PI)
     : 0;
@@ -2778,9 +2833,9 @@ updateModel() {
     )
   );
 
-  const recoilPitch = p.name === 'ESPINGARDA'
+  const recoilPitch = (p.name === 'ESPINGARDA'
     ? this.kick * 0.14 + this.shotKick * 0.12
-    : this.kick + this.shotKick * 0.9;
+    : this.kick + this.shotKick * 0.9) * recoilScale;
   const kickQ = new T.Quaternion().setFromEuler(
     new T.Euler(
       recoilPitch - throwSwing,
@@ -2805,7 +2860,7 @@ updateModel() {
 
   this.weaponGroup.position.set(
     0,
-    0.015 * aim + reloadRaise * 0.15 - reloadLower * 0.035 - removeMag * 0.025 + insertMag * 0.035,
+    0.015 * aim + reloadRaise * 0.15 * reloadLift - reloadLower * 0.035 - removeMag * 0.025 + insertMag * 0.035,
     (p.name === 'ESPINGARDA' ? 0.12 : 0) - reloadRaise * 0.05 + reloadLower * 0.045 - removeMag * 0.015 + insertMag * 0.025
   );
 
@@ -2819,12 +2874,11 @@ updateModel() {
   }
   if (this.sniperBolt) {
     const boltP = this.sniperBoltT > 0 ? 1 - this.sniperBoltT / 0.42 : 1;
-    const boltOut = Math.sin(Math.min(1, boltP * 2.1) * Math.PI * 0.5) * (1 - smoothstep(0.48, 0.62, boltP));
+    const boltOut = Math.sin(Math.min(1, boltP * 2.1) * Math.PI * 0.5) * (1 - smoothstep(0.48, 0.62, boltP)) * (Number(workshopAnim.boltTravel) || 1);
     this.sniperBolt.position.set(boltOut * 0.10, boltOut * 0.025, boltOut * 0.17);
     this.sniperBolt.rotation.z = -boltOut * 0.16;
   }
 
-  // Shotgun recoil translates rearward instead of pitching the muzzle down.
   if (p.name === 'ESPINGARDA') {
     this.weaponGroup.position.z += this.shotKick * 1.30;
   }
@@ -2847,7 +2901,7 @@ updateModel() {
     ? pumpStroke
     : 0;
 
-  const pumpOffset = pumpAmount * 0.20;
+  const pumpOffset = pumpAmount * 0.20 * (Number(workshopAnim.pumpTravel) || 1);
 
   if (this.shotgunPump) {
     // Move the fore-end slightly toward the receiver so the support hand closes around it.
@@ -2865,6 +2919,15 @@ updateModel() {
     0,
     -this.walkLean * 0.45 + removeMag * 0.24 - insertMag * 0.20 + pumpAmount * 0.25
   );
+
+  const workshopModel = this.workshopOverride?.model || {};
+  this.weaponGroup.position.x += Number(workshopModel.x) || 0;
+  this.weaponGroup.position.y += Number(workshopModel.y) || 0;
+  this.weaponGroup.position.z += Number(workshopModel.z) || 0;
+  this.weaponGroup.rotation.x += Number(workshopModel.rx) || 0;
+  this.weaponGroup.rotation.y += Number(workshopModel.ry) || 0;
+  this.weaponGroup.rotation.z += Number(workshopModel.rz) || 0;
+  this.weaponGroup.scale.setScalar(Math.max(0.55, Math.min(1.8, Number(workshopModel.scale) || 1)));
 
   if (p.throwable) {
     this.rightHandGroup.position.set(-0.015, 0.015 - grenadeReloadPose * 0.07, 0);
@@ -2984,7 +3047,7 @@ this.pumpT = Math.max(0, this.pumpT - dt);
 
       if (canInsertAnother) {
         // Start the next individual shell insertion.
-        this.reloadT = p.shellReload || 0.62;
+        this.reloadT = (p.shellReload || 0.62) * Math.max(0.5, Math.min(1.8, Number(this.workshopOverride?.animation?.reloadDuration) || 1));
       } else {
         this.shotgunReloading = false;
       }
@@ -3056,14 +3119,12 @@ this.recoilYaw -= backY;
     this.updateCrosshair();
     this.updateLabel();
 
-    // Bullet holes persist for 30 seconds and then clean up their own GPU resources.
     for (let i = this.bulletHoles.length - 1; i >= 0; i--) {
       const hole = this.bulletHoles[i];
       hole.life -= dt;
       hole.mesh.material.opacity = 0.82 * Math.min(1, hole.life / 1.5);
       if (hole.life <= 0) {
         this.scene.remove(hole.mesh);
-        hole.mesh.geometry.dispose();
         hole.mesh.material.dispose();
         this.bulletHoles.splice(i, 1);
       }
@@ -3224,12 +3285,30 @@ export function createWeaponPreviewModel(THREE, index, faction = 'neutral') {
   builder.buildModel(preset);
   const source = preset.throwable ? builder.heldGrenade : builder.weaponGroup;
   const preview = source ? source.clone(true) : new THREE.Group();
+  const previewGeometries = new Set();
+  const previewMaterials = new Set();
   preview.traverse(obj => {
     if (obj.isMesh) {
       obj.castShadow = false;
       obj.receiveShadow = false;
-      if (obj.material?.clone) obj.material = obj.material.clone();
+      if (obj.geometry) obj.geometry = obj.geometry.clone();
+      if (Array.isArray(obj.material)) obj.material = obj.material.map(material => material?.clone?.() || material);
+      else if (obj.material?.clone) obj.material = obj.material.clone();
+      if (obj.geometry) previewGeometries.add(obj.geometry);
+      const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const material of materials) if (material) previewMaterials.add(material);
     }
   });
+  const sourceGeometries = new Set();
+  const sourceMaterials = new Set();
+  builder.model.traverse(obj => {
+    if (obj.geometry) sourceGeometries.add(obj.geometry);
+    const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const material of materials) if (material && material !== builder.flashMat) sourceMaterials.add(material);
+  });
+  if (builder.gunBox) sourceGeometries.add(builder.gunBox);
+  for (const geometry of sourceGeometries) geometry.dispose?.();
+  for (const material of sourceMaterials) material.dispose?.();
+  builder.flashMat?.dispose?.();
   return preview;
 }
