@@ -183,6 +183,7 @@ export class Zombies {
     const T = this.THREE;
     const A = this.getPowerupAssets();
     this.powerupPool = [];
+
     for (const type of ['maxAmmo', 'instaKill', 'doublePoints', 'fireSale']) {
       for (let copy = 0; copy < 2; copy++) {
         const group = new T.Group();
@@ -202,6 +203,7 @@ export class Zombies {
         this.powerupPool.push({ type, group });
       }
     }
+
     if (!this.powerupsCompiled && this.renderer?.compile && this.camera) {
       const warmScene = new T.Scene();
       try {
@@ -227,6 +229,7 @@ export class Zombies {
     if (!this.mapGroup || this.powerups.length >= 4 || Math.random() > 0.17) return null;
     const types = ['maxAmmo', 'instaKill', 'doublePoints', 'fireSale'];
     const type = types[Math.floor(Math.random() * types.length)];
+
     const poolIndex = this.powerupPool.findIndex(entry => entry.type === type);
     if (poolIndex < 0) return null;
     const [{ group }] = this.powerupPool.splice(poolIndex, 1);
@@ -242,6 +245,7 @@ export class Zombies {
     const i = this.powerups.indexOf(drop);
     if (i >= 0) this.powerups.splice(i, 1);
     if (!drop?.group) return;
+
     drop.group.visible = false;
     drop.group.position.set(0, -1000, 0);
     drop.group.rotation.set(0, 0, 0);
@@ -335,6 +339,7 @@ export class Zombies {
   }
 
   addWallRun(axis, fixed, start, end, windowCenter, windowWidth, floorY, wallHeight, color) {
+
     const alongOrigin = axis === 'x' ? this.origin.x : this.origin.z;
     const aStart = alongOrigin + start;
     const aEnd = alongOrigin + end;
@@ -354,6 +359,7 @@ export class Zombies {
     addRun(aStart, leftEnd);
     addRun(rightStart, aEnd);
 
+    // Sill and lintel remain in place after the boards are destroyed.
     const sillH = 0.72;
     const lintelBottom = 4.22;
     if (axis === 'x') {
@@ -542,6 +548,7 @@ export class Zombies {
     }
 
     this.addBox(ox + 12.7, 3.70, oz - 4.2, 14.5, 0.20, 13.0, 0x555c5d, true);
+
     this.stairSteps = [];
     const stairRise = 0.45;
     for (let i = 0; i < 8; i++) {
@@ -550,6 +557,7 @@ export class Zombies {
         3.25, stairRise, 1.04, i % 2 ? 0x666a68 : 0x77766d, true);
       this.stairSteps.push(step);
     }
+
     this.addBox(ox + 12.7, 4.28, oz - 10.45, 14.5, 1.15, 0.22, beam, true);
     this.addBox(ox + 19.75, 4.28, oz - 4.2, 0.22, 1.15, 13.0, beam, true);
     this.addBox(ox + 12.7, 7.1, oz - 4.2, 14.5, 0.18, 13.0, beam, false);
@@ -566,6 +574,7 @@ export class Zombies {
       const crateGroup = new T.Group();
       this.mapGroup.add(crateGroup);
       const item = this.addBox(ox + x, y, oz + z, sx, sy, sz, color, true, { parent: crateGroup });
+
       this.addBox(ox + x, y + sy * 0.2, oz + z - sz / 2 - 0.012,
         sx * 0.76, 0.07, 0.025, 0x3c3021, false, { parent: crateGroup });
       crateSet.push({ mesh: crateGroup, collider: item.collider });
@@ -617,6 +626,7 @@ export class Zombies {
         new T.MeshLambertMaterial({ color: 0x343a38 }));
       stock.position.set(spec.panelX + sideDir * 0.14, spec.upper ? 4.28 : 1.87, spec.z + 0.12);
       this.mapGroup.add(stock);
+
       const displayGun = new T.Group();
       const gunMetal = new T.MeshLambertMaterial({ color: 0x252b30 });
       const gunWood = new T.MeshLambertMaterial({ color: spec.index === 2 ? 0x765437 : 0x414a42 });
@@ -643,6 +653,7 @@ export class Zombies {
       } else {
         const rail = new T.Mesh(new T.BoxGeometry(0.12,0.055,0.46),gunMetal); rail.position.set(0,0.13,-0.04); displayGun.add(rail);
       }
+
       displayGun.rotation.y = spec.side === 'east' ? Math.PI : 0;
       this.mapGroup.add(displayGun);
       this.wallWeapons.push({ ...spec, mesh: panel.mesh, displayGun });
@@ -714,6 +725,34 @@ export class Zombies {
     return { x: ox, y: 1.7, z: oz + 4.2 };
   }
 
+  createWorkshopPreviewGroup(mapId = 'warehouse') {
+    this.workshopPreviewCache ||= new Map();
+    const key = mapId === 'barn' || mapId === 'skyline' ? 'barn' : 'warehouse';
+    if (this.workshopPreviewCache.has(key)) return this.workshopPreviewCache.get(key);
+    const fields = ['scene','colliders','mapGroup','mapColliders','windows','wallWeapons','mysteryBox','packMachine','packProgress','unlockables','spawnPoints','secondFloorUnlocked','room','origin','stairSteps','mapLights','powerups','powerupPool','powerupAssets','powerupsCompiled'];
+    const saved = Object.fromEntries(fields.map(name => [name, this[name]]));
+    try {
+      this.scene = new this.THREE.Scene();
+      this.colliders = [];
+      if (key === 'barn') this.buildBarnMap(); else this.buildWarehouseMap();
+      const source = this.mapGroup;
+      const preview = source.clone(true);
+      preview.position.set(-this.origin.x, 0, -this.origin.z);
+      preview.traverse(object => {
+        if (!object.isMesh) return;
+        object.geometry = object.geometry?.clone?.() || object.geometry;
+        if (Array.isArray(object.material)) object.material = object.material.map(material => material?.clone?.() || material);
+        else object.material = object.material?.clone?.() || object.material;
+        object.castShadow = false; object.receiveShadow = false;
+      });
+      preview.userData.mapOrigin = { ...this.origin };
+      this.workshopPreviewCache.set(key, preview);
+      return preview;
+    } finally {
+      for (const name of fields) this[name] = saved[name];
+    }
+  }
+
   buildNachtMap() {
     return this.buildWarehouseMap();
   }
@@ -763,6 +802,7 @@ export class Zombies {
     const wood = 0x68452b, darkWood = 0x3e2b1d, paleWood = 0x98704a;
     const siding = 0x77462e, roof = 0x42484a;
     this.addBox(ox, -0.16, oz, 78, 0.32, 72, 0x574d3f, false);
+
     for (let z=-15; z<=15; z+=1.5) this.addBox(ox, 0.018, oz+z, 42, 0.025, 0.035, 0x8a765b, false);
     this.addBox(ox, 0.035, oz+1.5, 5.6, 0.025, 31, 0x9c805a, false);
 

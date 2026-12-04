@@ -86,8 +86,9 @@ export function createSquad(THREE, scene, world, state, camera) {
     items.push({ x: OX + x, y, z: OZ + z, sx, sy, sz, color });
   };
 
-  deco(0, -0.12, 0, 100, 0.24, 100, 0x344333);
-  deco(0, -0.015, 0, 58, 0.035, 58, 0x46513a); 
+  // ---------- Mapa: Floresta ----------
+  deco(0, -0.12, 0, 100, 0.24, 100, 0x344333); 
+  deco(0, -0.015, 0, 58, 0.035, 58, 0x46513a);
 
   for (let i = 0; i < 6; i++) {
     const x = -27 + i * 2.15;
@@ -144,6 +145,7 @@ export function createSquad(THREE, scene, world, state, camera) {
   mesh.receiveShadow = true;
   scene.add(mesh);
 
+  // Tree trunks have compact collision footprints; crowns and bushes visually conceal players.
   for (const tree of treeSpots) {
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(tree.r * 0.82, tree.r, tree.h, 7),
       new THREE.MeshLambertMaterial({ color: 0x51402d }));
@@ -1030,10 +1032,30 @@ export function createSquad(THREE, scene, world, state, camera) {
     resetPlayerUnit();
   };
 
+  const createWorkshopPreviewGroup = () => {
+    const preview = new THREE.Group();
+    preview.name = 'WorkshopForestPreview';
+    const addClone = object => {
+      const clone = object.clone(true);
+      clone.traverse(child => { if (child.isMesh) {
+        child.geometry = child.geometry?.clone?.() || child.geometry;
+        if (Array.isArray(child.material)) child.material = child.material.map(m => m?.clone?.() || m);
+        else child.material = child.material?.clone?.() || child.material;
+        child.castShadow = false; child.receiveShadow = false;
+      } });
+      preview.add(clone);
+    };
+    addClone(mesh);
+    for (const object of forestMeshes) addClone(object);
+    preview.position.set(-OX, 0, -OZ);
+    return preview;
+  };
+
   return {
     enter,
     exit,
     update,
+    createWorkshopPreviewGroup,
     getScore,
     getPlayerDown,
     isPlayerIncapacitated,

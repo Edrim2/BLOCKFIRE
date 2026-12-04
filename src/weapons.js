@@ -564,6 +564,7 @@ window.addEventListener('blur', () => {
     });
 
 window.addEventListener('pointerup', e => {
+  // Only LMB release should stop firing.
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   this.endTrigger(e.pointerId);
 });
@@ -1095,10 +1096,13 @@ createGrenadeMesh(type) {
     }
 
 this.weaponGroup = new this.THREE.Group();
+this.weaponGroup.name = 'weapon';
 
 this.handGroup = new this.THREE.Group();
+this.handGroup.name = 'leftHand';
 
 this.rightHandGroup = new this.THREE.Group();
+this.rightHandGroup.name = 'rightHand';
 
 const tube = (
   color, x, y, z, radius, length,
@@ -1214,8 +1218,8 @@ this.model.add(
       part(dark, -0.085, -0.09 - i * 0.045, -0.025, 0.01, 0.014, 0.105);
     }
 
-    // Detachable magazine nested in the grip.
     this.magazineGroup = new this.THREE.Group();
+    this.magazineGroup.name = 'magazine';
     this.weaponGroup.add(this.magazineGroup);
     part(0x20262b, 0, -0.245, -0.025, 0.105, 0.19, 0.13, this.magazineGroup);
     part(0x11161a, 0, -0.345, -0.025, 0.125, 0.035, 0.15, this.magazineGroup);
@@ -1301,6 +1305,7 @@ this.model.add(
 
     // Detachable curved magazine.
     this.magazineGroup = new this.THREE.Group();
+    this.magazineGroup.name = 'magazine';
     this.weaponGroup.add(this.magazineGroup);
     part(0x202629, 0, -0.205, -0.28, 0.15, 0.31, 0.18, this.magazineGroup);
     part(0x151a1e, 0, -0.365, -0.28, 0.17, 0.035, 0.19, this.magazineGroup);
@@ -1387,6 +1392,7 @@ this.model.add(
 
     // Pump assembly.
     this.shotgunPump = new this.THREE.Group();
+    this.shotgunPump.name = 'pump';
     this.weaponGroup.add(this.shotgunPump);
 
     // Fore-end handguard.
@@ -1500,6 +1506,7 @@ this.model.add(
 
     // Detachable compact magazine.
     this.magazineGroup = new this.THREE.Group();
+    this.magazineGroup.name = 'magazine';
     this.weaponGroup.add(this.magazineGroup);
     part(0x20262b, 0, -0.22, -0.035, 0.12, 0.27, 0.15, this.magazineGroup);
     part(0x151a1f, 0, -0.36, -0.035, 0.14, 0.035, 0.17, this.magazineGroup);
@@ -1507,21 +1514,16 @@ this.model.add(
       part(0x464d52, 0, -0.14 - i * 0.04, -0.118, 0.09, 0.012, 0.012, this.magazineGroup);
     }
 
-    // Grip panels.
     part(rubber, 0.075, -0.15, -0.02, 0.018, 0.21, 0.13);
     part(rubber, -0.075, -0.15, -0.02, 0.018, 0.21, 0.13);
 
-    // Trigger guard.
     part(metal, 0, -0.115, -0.18, 0.105, 0.035, 0.14);
     part(dark, 0, -0.085, -0.20, 0.025, 0.065, 0.025);
 
-    // Charging handle.
     part(trim, 0.11, 0.06, -0.31, 0.055, 0.045, 0.07);
 
-    // Selector switch.
     part(0x8c969d, 0.105, 0.005, -0.08, 0.025, 0.055, 0.065);
 
-    // Front sling attachment.
     part(0x8c969d, -0.095, -0.025, -0.56, 0.035, 0.07, 0.055);
 
     this.muzzle.position.set(0, 0.025, -1.08);
@@ -1534,7 +1536,7 @@ this.model.add(
     part(0x171d20, 0, 0.12, -0.18, 0.14, 0.055, 0.38);
     tube(metal, 0, 0.025, -1.22, 0.043, 1.5);
     part(0x242a2d, 0, 0.18, -0.36, 0.12, 0.08, 0.52);
-    // Compact conventional optic with short mounts; aiming keeps the regular HUD crosshair.
+
     tube(0x171d20, 0, 0.30, -0.34, 0.064, 0.56);
     tube(0x30383a, 0, 0.30, -0.08, 0.083, 0.07);
     tube(0x30383a, 0, 0.30, -0.60, 0.083, 0.07);
@@ -1580,7 +1582,6 @@ this.model.add(
 
     part(dark, 0, 0.16, -0.40, 0.12, 0.035, 0.65);
 
-    // Two solid risers overlap both the rail and scope tube.
     part(0x252b30, 0, 0.205, -0.23, 0.13, 0.105, 0.095);
     part(0x252b30, 0, 0.205, -0.59, 0.13, 0.105, 0.095);
 
@@ -1598,6 +1599,7 @@ this.model.add(
     part(0x252b30, 0.11, 0.30, -0.52, 0.045, 0.06, 0.075);
 
     this.sniperBolt = new T.Group();
+    this.sniperBolt.name = 'bolt';
     this.weaponGroup.add(this.sniperBolt);
     part(0x8c969d, 0.13, 0.015, -0.16, 0.09, 0.04, 0.045, this.sniperBolt);
     part(0x171c20, 0.17, 0.015, -0.16, 0.045, 0.065, 0.06, this.sniperBolt);
@@ -1721,6 +1723,77 @@ part(
   this.handGroup
 ).rotation.y = 0.12;
 
+    const nameMeshes = (group, prefix) => {
+      let index = 0;
+      group.traverse(object => {
+        if (!object.isMesh) return;
+        object.name = `${prefix}Part_${index++}`;
+        object.userData.workshopPart = true;
+      });
+    };
+    nameMeshes(this.weaponGroup, 'weapon_');
+    nameMeshes(this.handGroup, 'leftHand_');
+    nameMeshes(this.rightHandGroup, 'rightHand_');
+
+    const modelEdit = this.workshopOverride?.model || {};
+    const partEdits = modelEdit.parts || {};
+    const hiddenParts = new Set(modelEdit.hiddenParts || []);
+    for (const group of [this.weaponGroup, this.handGroup, this.rightHandGroup]) {
+      group.traverse(object => {
+        if (!object.isMesh) return;
+        object.userData.workshopBase = { pos: object.position.toArray(), rot: [object.rotation.x, object.rotation.y, object.rotation.z], scale: object.scale.toArray() };
+        if (hiddenParts.has(object.name)) { object.visible = false; return; }
+        const edit = partEdits[object.name];
+        if (!edit) return;
+        if (edit.color != null) {
+          const color = Number(edit.color);
+          if (Number.isFinite(color)) {
+            const cloneMaterial = material => material?.clone ? material.clone() : material;
+            object.material = Array.isArray(object.material)
+              ? object.material.map(cloneMaterial)
+              : cloneMaterial(object.material);
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            for (const material of materials) material?.color?.setHex?.(color);
+          }
+        }
+        const pos = edit.pos || [0, 0, 0];
+        const rot = edit.rot || [0, 0, 0];
+        const scale = edit.scale || [1, 1, 1];
+        object.position.add(new T.Vector3(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0));
+        object.rotation.x += Number(rot[0]) || 0;
+        object.rotation.y += Number(rot[1]) || 0;
+        object.rotation.z += Number(rot[2]) || 0;
+        object.scale.multiply(new T.Vector3(
+          Math.max(0.05, Number(scale[0]) || 1),
+          Math.max(0.05, Number(scale[1]) || 1),
+          Math.max(0.05, Number(scale[2]) || 1)
+        ));
+      });
+    }
+
+    const primitiveEdits = Array.isArray(modelEdit.added) ? modelEdit.added : [];
+    for (const item of primitiveEdits) {
+      if (!item || !['cube', 'cylinder', 'sphere'].includes(item.type)) continue;
+      const w = Math.max(0.025, Math.min(2, Number(item.w) || 0.2));
+      const h = Math.max(0.025, Math.min(2, Number(item.h) || 0.2));
+      const d = Math.max(0.025, Math.min(2, Number(item.d) || 0.2));
+      let geometry;
+      if (item.type === 'cylinder') geometry = new T.CylinderGeometry(w * 0.5, w * 0.5, h, 12);
+      else if (item.type === 'sphere') geometry = new T.SphereGeometry(Math.max(w, h, d) * 0.5, 12, 8);
+      else geometry = new T.BoxGeometry(w, h, d);
+      const color = Number.isFinite(Number(item.color)) ? Number(item.color) : 0x687780;
+      const material = new T.MeshStandardMaterial({ color, metalness: 0.24, roughness: 0.68 });
+      const mesh = new T.Mesh(geometry, material);
+      mesh.name = String(item.id || `custom_${primitiveEdits.indexOf(item)}`);
+      mesh.position.set(Number(item.x) || 0, Number(item.y) || 0, Number(item.z) || 0);
+      mesh.rotation.set(Number(item.rx) || 0, Number(item.ry) || 0, Number(item.rz) || 0);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.userData.workshopCustom = true;
+      mesh.userData.workshopBaseSize = [w, h, d];
+      this.weaponGroup.add(mesh);
+    }
+
     this.flash = new this.THREE.Group();
     const a = new this.THREE.Mesh(this.gunBox, this.flashMat);
     a.scale.set(0.52, 0.08, 0.08);
@@ -1745,7 +1818,7 @@ part(
 
   applyWorkshopSettings() {
     this.workshopOverride = getWeaponWorkshopSettings(this.index) || null;
-    this.swapDuration = Math.max(0.2, Math.min(1.4, Number(this.workshopOverride?.animation?.equipDuration) || 0.52));
+    this.swapDuration = Math.max(0.2, Math.min(5, Number(this.workshopOverride?.animation?.durations?.equip) || Number(this.workshopOverride?.animation?.equipDuration) || 0.52));
     if (this.preset) { this.buildModel(this.preset); this.updateModel(); }
   }
 
@@ -1782,7 +1855,7 @@ part(
     this.index = i;
     this.preset = PRESETS[i];
     this.workshopOverride = getWeaponWorkshopSettings(i) || null;
-    this.swapDuration = Math.max(0.2, Math.min(1.4, Number(this.workshopOverride?.animation?.equipDuration) || 0.52));
+    this.swapDuration = Math.max(0.2, Math.min(5, Number(this.workshopOverride?.animation?.durations?.equip) || Number(this.workshopOverride?.animation?.equipDuration) || 0.52));
     if (this.inventoryMode === 'tactical') {
       if (this.preset.throwable) this.tacticalGrenade = i;
       else if (i === 0 || this.preset.secondary) this.tacticalSecondary = i;
@@ -1799,6 +1872,9 @@ part(
 
     this.swapT = this.preset && previousIndex !== undefined ? this.swapDuration : 0;
     this.equipLockT = this.swapT;
+    this.workshopAnimActive = this.swapT > 0 ? 'equip' : '';
+    this.workshopAnimClock = 0;
+    this.workshopAnimDuration = Math.max(0.2, Math.min(5, Number(this.workshopOverride?.animation?.durations?.equip) || this.swapDuration || 0.52));
     this.swapCooldownT = this.swapT;
     this.cooldown = 0;
 
@@ -1847,6 +1923,9 @@ startReload() {
   this.reloadT = this.shotgunReloading
     ? (p.shellReload || 0.62) * reloadMultiplier
     : p.reload * reloadMultiplier;
+  this.workshopAnimActive = 'reload';
+  this.workshopAnimClock = 0;
+  this.workshopAnimDuration = Math.max(0.25, Math.min(5, Number(this.workshopOverride?.animation?.durations?.reload) || this.reloadT));
 
   reloadStartSound();
   this.updateLabel();
@@ -1986,6 +2065,9 @@ if (this.reloadT > 0) {
 
     this.ammo--;
     this.cooldown = p.fireRate;
+    this.workshopAnimActive = p.throwable ? 'special' : 'shoot';
+    this.workshopAnimClock = 0;
+    this.workshopAnimDuration = Math.max(0.1, Math.min(5, Number(this.workshopOverride?.animation?.durations?.[p.throwable ? 'special' : 'shoot']) || (p.throwable ? 0.45 : Math.max(0.12, p.fireRate * 1.25))));
     const workshopRecoil = Math.max(0.3, Math.min(2.5, Number(this.workshopOverride?.animation?.recoilScale) || 1));
     this.kick = p.recoil * workshopRecoil;
     this.pull = p.pull;
@@ -2430,6 +2512,7 @@ updateIce(dt) {
 
   spawnBulletHole(point, normal) {
     const T = this.THREE;
+
     if (point.distanceToSquared(this.camera.position) < 0.09) return;
     normal = normal.clone().normalize();
     while (this.bulletHoles.length >= this.maxBulletHoles) {
@@ -2514,6 +2597,7 @@ updateIce(dt) {
   }
 
   shootRay(origin, dir, muzzle, p) {
+
     const colliders = this.enemies?.colliders || this.zombies?.colliders || [];
     for (const collider of colliders) {
       if (this.pointInsideCollider(muzzle, collider) || this.pointInsideCollider(origin, collider)) {
@@ -2548,6 +2632,7 @@ updateIce(dt) {
     if (!hit && wallT < 0.30) {
       if (this.zombies?.damageBarricade?.(wallHit.collider, p.damage, end)) return false;
       if (this.damageIceWall(wallHit.collider, p.damage, end)) return false;
+
       return false;
     }
 
@@ -2904,7 +2989,6 @@ updateModel() {
   const pumpOffset = pumpAmount * 0.20 * (Number(workshopAnim.pumpTravel) || 1);
 
   if (this.shotgunPump) {
-    // Move the fore-end slightly toward the receiver so the support hand closes around it.
     this.shotgunPump.position.z = 0.12 + pumpOffset;
   }
 
@@ -2937,6 +3021,43 @@ updateModel() {
     this.rightHandGroup.position.set(0, reloadRaise * 0.10 - reloadLower * 0.035, p.name === 'ESPINGARDA' ? this.shotKick * 0.55 : 0);
     this.rightHandGroup.rotation.set(-reloadRaise * 0.20 + reloadLower * 0.08, 0, 0);
   }
+  this.handGroup.scale.set(1,1,1);
+  this.rightHandGroup.scale.set(1,1,1);
+
+  const groupEdits = this.workshopOverride?.model?.groups || {};
+  for (const [group,name] of [[this.weaponGroup,'weapon'],[this.handGroup,'leftHand'],[this.rightHandGroup,'rightHand']]) {
+    const edit = groupEdits[name]; if (!edit) continue;
+    const pos=edit.pos||[0,0,0],rot=edit.rot||[0,0,0],scale=edit.scale||[1,1,1];
+    group.position.add(new T.Vector3(Number(pos[0])||0,Number(pos[1])||0,Number(pos[2])||0));
+    group.rotation.x+=Number(rot[0])||0;group.rotation.y+=Number(rot[1])||0;group.rotation.z+=Number(rot[2])||0;
+    group.scale.multiply(new T.Vector3(Number(scale[0])||1,Number(scale[1])||1,Number(scale[2])||1));
+  }
+
+  const customAction = this.workshopAnimActive;
+  const customTracks = customAction && this.workshopOverride?.animation?.tracks?.[customAction];
+  if (customTracks && typeof customTracks === 'object') {
+    const t = T.MathUtils.clamp((this.workshopAnimClock || 0) / Math.max(0.001, this.workshopAnimDuration || 1), 0, 1);
+    const sample = keys => {
+      if (!Array.isArray(keys) || !keys.length) return null;
+      const sorted = [...keys].sort((a,b)=>a.t-b.t);
+      let a=sorted[0], b=sorted[sorted.length-1];
+      if (t <= a.t) b=a;
+      else if (t >= b.t) a=b;
+      else for (let i=0;i<sorted.length-1;i++) if(t>=sorted[i].t&&t<=sorted[i+1].t){a=sorted[i];b=sorted[i+1];break;}
+      const span=Math.max(0.0001,b.t-a.t),f=(t-a.t)/span;
+      const mix=(x,y,d)=>Number(x??d)*(1-f)+Number(y??d)*f;
+      const ap=a.pos||[0,0,0],bp=b.pos||[0,0,0],ar=a.rot||[0,0,0],br=b.rot||[0,0,0],as=a.scale||[1,1,1],bs=b.scale||[1,1,1];
+      return {pos:[0,1,2].map(i=>mix(ap[i],bp[i],0)),rot:[0,1,2].map(i=>mix(ar[i],br[i],0)),scale:[0,1,2].map(i=>mix(as[i],bs[i],1))};
+    };
+    for (const [partName, track] of Object.entries(customTracks)) {
+      const target = this.model.getObjectByName(partName) || this.weaponGroup.getObjectByName(partName) || this.handGroup.getObjectByName(partName) || this.rightHandGroup.getObjectByName(partName);
+      const value = sample(track?.keys);
+      if (!target || !value) continue;
+      target.position.add(new T.Vector3(...value.pos));
+      target.rotation.x += value.rot[0]; target.rotation.y += value.rot[1]; target.rotation.z += value.rot[2];
+      target.scale.multiply(new T.Vector3(...value.scale));
+    }
+  }
 
   this.model.updateMatrixWorld(true);
 }
@@ -2945,6 +3066,10 @@ updateModel() {
 
   update(dt) {
     this.cooldown = Math.max(0, this.cooldown - dt);
+    if (this.workshopAnimActive) {
+      this.workshopAnimClock = (this.workshopAnimClock || 0) + dt;
+      if (this.workshopAnimClock >= (this.workshopAnimDuration || 1)) this.workshopAnimActive = '';
+    }
     this.sniperBoltT = Math.max(0, this.sniperBoltT - dt);
     this.equipLockT = Math.max(0, this.equipLockT - dt);
     this.swapCooldownT = Math.max(0, this.swapCooldownT - dt);
@@ -2982,7 +3107,6 @@ updateModel() {
       } else this.footstepT = Math.min(this.footstepT, 0.08);
     }
 
-    // Camera-turn lag: the weapon gently trails the camera instead of snapping with it.
     const yawDelta = Math.atan2(
       Math.sin(this.camera.rotation.y - this.lastCamYaw),
       Math.cos(this.camera.rotation.y - this.lastCamYaw)
@@ -3046,7 +3170,6 @@ this.pumpT = Math.max(0, this.pumpT - dt);
         );
 
       if (canInsertAnother) {
-        // Start the next individual shell insertion.
         this.reloadT = (p.shellReload || 0.62) * Math.max(0.5, Math.min(1.8, Number(this.workshopOverride?.animation?.reloadDuration) || 1));
       } else {
         this.shotgunReloading = false;
@@ -3210,7 +3333,6 @@ this.recoilYaw -= backY;
       }
     }
 
-    // Molotov fire keeps burning and deals damage in small time-based ticks.
     for (let i = this.fireZones.length - 1; i >= 0; i--) {
       const f = this.fireZones[i];
       f.life -= dt;
@@ -3269,22 +3391,35 @@ this.recoilYaw -= backY;
 }
 
 
-// Builds a preview from the exact same geometry/material branches used by the live viewmodel.
-// The isolated builder intentionally omits the hands and muzzle flash from the returned model.
-export function createWeaponPreviewModel(THREE, index, faction = 'neutral') {
+export function createWeaponPreviewModel(THREE, index, faction = 'neutral', options = {}) {
   const preset = PRESETS[index];
   if (!preset) throw new RangeError(`Unknown weapon preview index: ${index}`);
   const builder = Object.create(Weapon.prototype);
   builder.THREE = THREE;
   builder.faction = faction;
+  builder.workshopOverride = getWeaponWorkshopSettings(index) || null;
   builder.gunBox = new THREE.BoxGeometry(1, 1, 1);
   builder.gunMats = new Map();
   builder.model = new THREE.Group();
   builder.flashMat = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.95, depthTest: false });
   builder.createTrajectoryLine = () => {};
   builder.buildModel(preset);
-  const source = preset.throwable ? builder.heldGrenade : builder.weaponGroup;
-  const preview = source ? source.clone(true) : new THREE.Group();
+
+  const preview = new THREE.Group();
+  const source = preset.throwable ? builder.rightHandGroup : builder.weaponGroup;
+  const gunClone = source ? source.clone(true) : new THREE.Group();
+  gunClone.name = 'weapon';
+  preview.add(gunClone);
+
+  if (options.includeHands) {
+    if (!preset.throwable && builder.handGroup) {
+      const left = builder.handGroup.clone(true); left.name = 'leftHand'; preview.add(left);
+    }
+    if (!preset.throwable && builder.rightHandGroup) {
+      const right = builder.rightHandGroup.clone(true); right.name = 'rightHand'; preview.add(right);
+    }
+  }
+
   const previewGeometries = new Set();
   const previewMaterials = new Set();
   preview.traverse(obj => {
@@ -3294,11 +3429,24 @@ export function createWeaponPreviewModel(THREE, index, faction = 'neutral') {
       if (obj.geometry) obj.geometry = obj.geometry.clone();
       if (Array.isArray(obj.material)) obj.material = obj.material.map(material => material?.clone?.() || material);
       else if (obj.material?.clone) obj.material = obj.material.clone();
+      const solidMaterials = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const material of solidMaterials) {
+        if (!material) continue;
+        material.wireframe = false;
+        material.transparent = false;
+        material.opacity = 1;
+        material.depthWrite = true;
+        material.depthTest = true;
+        if ('side' in material) material.side = THREE.FrontSide;
+        material.needsUpdate = true;
+      }
       if (obj.geometry) previewGeometries.add(obj.geometry);
       const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const material of materials) if (material) previewMaterials.add(material);
     }
   });
+
+  // The preview owns cloned resources; dispose the isolated builder immediately.
   const sourceGeometries = new Set();
   const sourceMaterials = new Set();
   builder.model.traverse(obj => {
@@ -3306,9 +3454,12 @@ export function createWeaponPreviewModel(THREE, index, faction = 'neutral') {
     const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const material of materials) if (material && material !== builder.flashMat) sourceMaterials.add(material);
   });
-  if (builder.gunBox) sourceGeometries.add(builder.gunBox);
   for (const geometry of sourceGeometries) geometry.dispose?.();
   for (const material of sourceMaterials) material.dispose?.();
-  builder.flashMat?.dispose?.();
+  builder.flashMat.dispose?.();
+  builder.gunMats?.forEach?.(material => material.dispose?.());
+  builder.gunBox?.dispose?.();
+
+  preview.userData.previewOwnedResources = { geometries: previewGeometries, materials: previewMaterials };
   return preview;
 }

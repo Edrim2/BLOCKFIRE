@@ -125,8 +125,8 @@ function drawWeaponPreview(canvas, model, THREE, yaw = -0.55) {
   if (!ctx || !model) return;
   const w = canvas.width = 480;
   const h = canvas.height = 210;
-  ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = '#0c151b'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#0c151b';
+  ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = '#25343d'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(18, 174); ctx.lineTo(462, 174); ctx.stroke();
 
@@ -142,13 +142,14 @@ function drawWeaponPreview(canvas, model, THREE, yaw = -0.55) {
   const up = new THREE.Vector3().crossVectors(view, right).normalize();
   const light = new THREE.Vector3(-0.35, 0.82, 0.46).normalize();
   const faces = [];
-  const pos = new THREE.Vector3();
+  const vertex = new THREE.Vector3();
 
   const project = p => {
-    const depth = 3.25 + p.dot(view);
+    const depth = Math.max(0.35, 3.25 - p.dot(view));
     const focal = 310;
-    return [240 + p.dot(right) * focal / depth, 103 - p.dot(up) * focal / depth];
+    return { x: 240 + p.dot(right) * focal / depth, y: 103 - p.dot(up) * focal / depth, depth: p.dot(view) };
   };
+  const edge = (ax, ay, bx, by, px, py) => (px - ax) * (by - ay) - (py - ay) * (bx - ax);
 
   model.traverse(mesh => {
     if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
@@ -159,33 +160,63 @@ function drawWeaponPreview(canvas, model, THREE, yaw = -0.55) {
     const index = geometry.index;
     const count = index ? index.count : attr.count;
     const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-    const baseColor = material?.color ? `#${material.color.getHexString()}` : '#657078';
+    const baseColor = material?.color ? material.color.getHex() : 0x657078;
     const readVertex = i => {
       const vi = index ? index.getX(i) : i;
-      pos.fromBufferAttribute(attr, vi).applyMatrix4(mesh.matrixWorld).sub(center).multiplyScalar(fit).applyMatrix4(rotation);
-      return pos.clone();
+      vertex.fromBufferAttribute(attr, vi).applyMatrix4(mesh.matrixWorld).sub(center).multiplyScalar(fit).applyMatrix4(rotation);
+      return vertex.clone();
     };
     for (let i = 0; i + 2 < count; i += 3) {
       const a = readVertex(i), b = readVertex(i + 1), c = readVertex(i + 2);
       const normal = new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize();
-      const shade = Math.max(0.42, Math.min(1.08, 0.58 + Math.abs(normal.dot(light)) * 0.48));
-      faces.push({ points: [a, b, c], depth: (a.dot(view) + b.dot(view) + c.dot(view)) / 3, color: baseColor, shade });
+      const shade = Math.max(0.38, Math.min(1.08, 0.54 + Math.abs(normal.dot(light)) * 0.52));
+      const color = [
+        Math.min(255, Math.round(((baseColor >> 16) & 255) * shade)),
+        Math.min(255, Math.round(((baseColor >> 8) & 255) * shade)),
+        Math.min(255, Math.round((baseColor & 255) * shade))
+      ];
+      faces.push({ points: [project(a), project(b), project(c)], color });
     }
   });
-  faces.sort((a, b) => a.depth - b.depth);
+
+  const image = ctx.createImageData(w, h);
+  const pixels = image.data;
+  const depthBuffer = new Float32Array(w * h);
+  depthBuffer.fill(-Infinity);
   for (const face of faces) {
-    const pts = face.points.map(project);
-    const shade = face.shade;
-    const hex = face.color;
-    const r = parseInt(hex.slice(1, 3), 16) || 0;
-    const g = parseInt(hex.slice(3, 5), 16) || 0;
-    const b = parseInt(hex.slice(5, 7), 16) || 0;
-    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-    ctx.lineTo(pts[1][0], pts[1][1]); ctx.lineTo(pts[2][0], pts[2][1]); ctx.closePath();
-    ctx.fillStyle = `rgb(${Math.min(255, Math.round(r*shade))},${Math.min(255, Math.round(g*shade))},${Math.min(255, Math.round(b*shade))})`;
-    ctx.fill(); ctx.strokeStyle = '#080e12'; ctx.lineWidth = 0.7; ctx.stroke();
+    const [a, b, c] = face.points;
+    if (a.x < -w || a.x > w * 2 || a.y < -h || a.y > h * 2 ||
+        b.x < -w || b.x > w * 2 || b.y < -h || b.y > h * 2 ||
+        c.x < -w || c.x > w * 2 || c.y < -h || c.y > h * 2) continue;
+    const area = edge(a.x, a.y, b.x, b.y, c.x, c.y);
+    if (Math.abs(area) < 0.0001) continue;
+    const minX = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x)));
+    const maxX = Math.min(w - 1, Math.ceil(Math.max(a.x, b.x, c.x)));
+    const minY = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y)));
+    const maxY = Math.min(h - 1, Math.ceil(Math.max(a.y, b.y, c.y)));
+    if (minX > maxX || minY > maxY) continue;
+    const invArea = 1 / area;
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const px = x + 0.5, py = y + 0.5;
+        const wa = edge(b.x, b.y, c.x, c.y, px, py) * invArea;
+        const wb = edge(c.x, c.y, a.x, a.y, px, py) * invArea;
+        const wc = 1 - wa - wb;
+        if (wa < -0.0005 || wb < -0.0005 || wc < -0.0005) continue;
+        const depth = wa * a.depth + wb * b.depth + wc * c.depth;
+        const offset = y * w + x;
+        if (depth <= depthBuffer[offset]) continue;
+        depthBuffer[offset] = depth;
+        const pixel = offset * 4;
+        pixels[pixel] = face.color[0];
+        pixels[pixel + 1] = face.color[1];
+        pixels[pixel + 2] = face.color[2];
+        pixels[pixel + 3] = 255;
+      }
+    }
   }
-  ctx.fillStyle = '#b7c5cb'; ctx.font = '11px system-ui'; ctx.fillText('ARRASTE PARA GIRAR', 14, 18);
+  ctx.putImageData(image, 0, 0);
+  ctx.fillStyle = '#b7c5cb'; ctx.font = '11px system-ui'; ctx.fillText('DRAG TO ROTATE', 14, 18);
 }
 
 function mountRotatablePreview(canvas, model, THREE) {
@@ -215,7 +246,7 @@ const ARMORY_ITEMS = [
   ['KONGSBERG M59','m59','92 por tiro','5','155 m','3,1 s','1,25 s']
 ];
 
-export function createMenu({ onPlay, onSettings, THREE }) {
+export function createMenu({ onPlay, onSettings, THREE, getMapPreviewGroup = null }) {
   if (!document.querySelector('#bf-menu-style')) {
     const style = document.createElement('style');
     style.id = 'bf-menu-style';
@@ -328,7 +359,7 @@ export function createMenu({ onPlay, onSettings, THREE }) {
       </div>
     </div>`;
   document.body.appendChild(root);
-  const workshop = createWorkshop({ THREE, onClose: () => { root.style.display = 'flex'; showView('home'); } });
+  const workshop = createWorkshop({ THREE, getMapPreviewGroup, onClose: () => { root.style.display = 'flex'; showView('home'); } });
 
   const home = root.querySelector('#bf-home');
   const modes = root.querySelector('#bf-modes');

@@ -1,3 +1,5 @@
+import { getMap as getCSMap, MATERIALS as CS_MATERIALS } from './cs-maps.js';
+
 // Mapa do BLOCKFIRE v5: 400 x 400 com cidade em grade. Todos os prédios e
 // barracos têm interior com porta, paredes e mobília. Exporta createWorld e
 // retorna { colliders, targets, windows, spawns, sky }.
@@ -806,8 +808,50 @@ export function createWorld(THREE, scene) {
     for (const object of baseMapObjects) object.visible = !!visible;
   };
 
+  const createMapPreviewGroup = (mode = 'sobrevivencia', mapId = 'cidade') => {
+    const preview = new THREE.Group();
+    preview.name = `WorkshopMapPreview_${mode}_${mapId}`;
+    if (mode === 'cs') {
+      const map = getCSMap(mapId);
+      const [groundW, groundD] = map.ground || [140, 180];
+      const ground = new THREE.Mesh(new THREE.BoxGeometry(groundW, .25, groundD), new THREE.MeshLambertMaterial({ color: 0x68645a }));
+      ground.position.y = -.14; preview.add(ground);
+      for (const block of map.blocks || []) {
+        const [x,z,w,h,d,material='concreto'] = block;
+        const color = CS_MATERIALS[material] || 0x8a8a83;
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshLambertMaterial({ color }));
+        mesh.position.set(x,h/2,z); preview.add(mesh);
+      }
+      return preview;
+    }
+    if ((mode === 'treino' && mapId === 'dev') || mapId === 'dev') {
+      const box = (x, y, z, sx, sy, sz, color) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshLambertMaterial({ color }));
+        mesh.position.set(x, y, z);
+        mesh.castShadow = false; mesh.receiveShadow = false; preview.add(mesh);
+      };
+      const gray = 0x777b7d, floor = 0x606568, trim = 0x969b9d;
+      box(0, -0.12, 0, 46, 0.24, 42, floor);
+      box(0, 3, -21, 46, 6, 0.6, gray); box(0, 3, 21, 46, 6, 0.6, gray);
+      box(-23, 3, 0, 0.6, 6, 42, gray); box(23, 3, 0, 0.6, 6, 42, gray);
+      box(0, 6.15, 0, 46, 0.3, 42, gray);
+      for (let x=-20;x<=20;x+=4) box(x,0.012,0,.035,.018,40,trim);
+      for (let z=-18;z<=18;z+=4) box(0,.013,z,44,.018,.035,trim);
+      for (const [x,z,h] of [[-14,-8,1.2],[-7,-8,2.2],[0,-8,3.2],[7,-8,2.2],[14,-8,1.2],[-14,9,1.2],[14,9,1.2]]) box(x,h/2,z,2,h,2,gray);
+      return preview;
+    }
+    for (const object of baseMapObjects) {
+      if (object === sky) continue;
+      const clone = object.clone(true);
+      clone.traverse(child => { if (child.isMesh) { child.castShadow = false; child.receiveShadow = false; } });
+      preview.add(clone);
+    }
+    preview.userData.mode = mode; preview.userData.mapId = mapId;
+    return preview;
+  };
+
   return {
     colliders, targets, windows, spawns, sky, explode, devSpawns,
-    enterDeveloperMap, exitDeveloperMap, setBaseMapVisible
+    enterDeveloperMap, exitDeveloperMap, setBaseMapVisible, createMapPreviewGroup
   };
 }

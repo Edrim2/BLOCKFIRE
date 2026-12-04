@@ -37,22 +37,19 @@ export function applyWorkshopMapEdits(THREE, scene, mode, mapId, origin = { x: 0
   const group = new THREE.Group();
   group.name = `WorkshopMap_${key}`;
   const colliders = [];
-  const palette = {
-    crate: 0x795b3c,
-    wall: 0x66727a,
-    cover: 0x415866,
-    platform: 0x858b8d
-  };
+  const palette = { crate: 0x795b3c, wall: 0x66727a, cover: 0x415866, platform: 0x858b8d, cube: 0x77838b, cylinder: 0x77838b, sphere: 0x77838b };
 
   for (const item of entries) {
-    if (!item || !['crate', 'wall', 'cover', 'platform'].includes(item.type)) continue;
+    if (!item || !['crate', 'wall', 'cover', 'platform', 'cube', 'cylinder', 'sphere'].includes(item.type)) continue;
     const width = Math.max(0.5, Math.min(30, Number(item.w) || 2));
     const height = Math.max(0.5, Math.min(20, Number(item.h) || 2));
     const depth = Math.max(0.5, Math.min(30, Number(item.d) || 2));
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(width, height, depth),
-      new THREE.MeshLambertMaterial({ color: palette[item.type] || 0x66727a })
-    );
+    const geometry = item.type === 'cylinder'
+      ? new THREE.CylinderGeometry(width / 2, width / 2, height, 16)
+      : item.type === 'sphere'
+        ? new THREE.SphereGeometry(Math.max(width, height, depth) / 2, 16, 12)
+        : new THREE.BoxGeometry(width, height, depth);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: Number(item.color) || palette[item.type] || 0x66727a }));
     const elevation = Math.max(0, Math.min(60, Number(item.y) || 0));
     mesh.position.set(origin.x + (Number(item.x) || 0), elevation + height / 2, origin.z + (Number(item.z) || 0));
     mesh.rotation.y = Number(item.rotation) || 0;
@@ -113,11 +110,11 @@ export function exportWorkshopModule(data) {
 ` +
 `  const colliders = [];
 ` +
-`  const colors = { crate: 0x795b3c, wall: 0x66727a, cover: 0x415866, platform: 0x858b8d };
+`  const colors = { crate: 0x795b3c, wall: 0x66727a, cover: 0x415866, platform: 0x858b8d, cube: 0x77838b, cylinder: 0x77838b, sphere: 0x77838b };
 ` +
 `  for (const item of items) {
 ` +
-`    if (!item || !['crate', 'wall', 'cover', 'platform'].includes(item.type)) continue;
+`    if (!item || !['crate', 'wall', 'cover', 'platform', 'cube', 'cylinder', 'sphere'].includes(item.type)) continue;
 ` +
 `    const w = Math.max(0.5, Math.min(30, Number(item.w) || 2));
 ` +
@@ -127,7 +124,8 @@ export function exportWorkshopModule(data) {
 ` +
 `    const y = Math.max(0, Math.min(60, Number(item.y) || 0));
 ` +
-`    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: colors[item.type] || 0x66727a }));
+`    const geo = item.type === 'cylinder' ? new THREE.CylinderGeometry(w/2,w/2,h,16) : item.type === 'sphere' ? new THREE.SphereGeometry(Math.max(w,h,d)/2,16,12) : new THREE.BoxGeometry(w,h,d);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: Number(item.color) || colors[item.type] || 0x66727a }));
 ` +
 `    mesh.position.set(origin.x + (Number(item.x) || 0), y + h / 2, origin.z + (Number(item.z) || 0));
 ` +

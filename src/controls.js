@@ -17,9 +17,12 @@ export class Controls {
     this._pendingLockHandler = event => {
       if (!this.pendingPointerLock || !this.active || this.isTouch) return;
       const target = event?.target;
+      // Accept the next gameplay click even when it lands on a non-interactive HUD
+      // element layered above the canvas. Never steal clicks from real UI controls.
       if (target?.closest?.('button, input, select, textarea, a, [data-no-pointer-lock], .bf-menu')) return;
       this.requestLock();
     };
+    // Browsers require a new pointer gesture after Escape exits pointer lock.
     document.addEventListener('pointerdown', this._pendingLockHandler, true);
     document.addEventListener('pointerlockchange', () => {
       this.lockRequestInFlight = false;
@@ -223,6 +226,7 @@ this.recoilCurrentYaw = 0;
           this.pendingPointerLock = true;
         });
       }
+      // Older implementations return void; pointerlockchange/error settles the request.
       return true;
     } catch (err) {
       this.lockRequestInFlight = false;
@@ -245,6 +249,7 @@ this.recoilCurrentYaw = 0;
   rotate(dx, dy) {
     this.yaw -= dx * 0.002 * this.sensitivity;
     const pitchDelta = -dy * 0.002 * this.sensitivity;
+    // Looking down cancels upward recoil first, so recoil cannot pin the camera.
     let remaining = pitchDelta;
     if (pitchDelta < 0) {
       const cancel = Math.min(-pitchDelta, Math.max(this.recoilCurrentPitch, this.recoilTargetPitch));
@@ -262,6 +267,7 @@ this.recoilCurrentYaw = 0;
 
   // Recuo da arma: sobe a mira e volta devagar (padrão previsível do CS)
 recoil(pitchKick, yawKick = 0) {
+  // No arbitrary weapon cap: available vertical camera travel is the only ceiling.
   const verticalLimit = Math.PI / 2 - 0.01;
   const availableUp = Math.max(0, verticalLimit - this.pitch);
   this.recoilTargetPitch = Math.max(0, Math.min(availableUp, this.recoilTargetPitch + pitchKick));
@@ -286,6 +292,8 @@ apply() {
   this.camera.rotation.y = this.yaw + this.recoilCurrentYaw;
   const verticalLimit = Math.PI / 2 - 0.01;
   const availableUp = Math.max(0, verticalLimit - this.pitch);
+  // Discard recoil that cannot be seen at the camera's upper limit. This keeps
+  // downward mouse input responsive instead of storing a hidden recoil debt.
   this.recoilTargetPitch = Math.max(0, Math.min(this.recoilTargetPitch, availableUp));
   this.recoilCurrentPitch = Math.max(0, Math.min(this.recoilCurrentPitch, availableUp));
   this.camera.rotation.x = Math.max(-verticalLimit, Math.min(verticalLimit, this.pitch + this.recoilCurrentPitch));

@@ -41,7 +41,7 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.BasicShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 game.appendChild(renderer.domElement);
@@ -49,20 +49,37 @@ game.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x59616a, 1.05));
 
 const sun = new THREE.DirectionalLight(0xfff3df, 2.0);
-sun.position.set(-30, 55, 30);
+sun.position.set(0, 84, 0);
+sun.up.set(0, 0, -1); // World Z is the shadow camera's stable up axis.
 sun.castShadow = true;
-sun.shadow.mapSize.set(512, 512);
-sun.shadow.camera.left = -48;
-sun.shadow.camera.right = 48;
-sun.shadow.camera.top = 48;
-sun.shadow.camera.bottom = -48;
-sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 140;
-sun.shadow.bias = -0.00018;
-sun.shadow.normalBias = 0.025;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -72;
+sun.shadow.camera.right = 72;
+sun.shadow.camera.top = 72;
+sun.shadow.camera.bottom = -72;
+sun.shadow.camera.near = 0.5;
+sun.shadow.camera.far = 220;
+sun.shadow.bias = -0.00012;
+sun.shadow.normalBias = 0.006;
+sun.shadow.radius = 0;
 sun.target.position.set(0, 0, 0);
 scene.add(sun.target);
 scene.add(sun);
+
+// The shadow camera is anchored once per map, never to the player's live camera.
+// A single horizontal light axis avoids diagonal-looking cube shadows.
+const shadowAnchor = new THREE.Vector3(0, 0, 0);
+function setShadowAnchor(x = 0, z = 0) {
+  shadowAnchor.set(Number(x) || 0, 0, Number(z) || 0);
+  // Directly overhead: keeps box-shaped shadows aligned with the map grid.
+  sun.position.set(shadowAnchor.x, 84, shadowAnchor.z);
+  sun.target.position.copy(shadowAnchor);
+  sun.updateMatrixWorld(true);
+  sun.target.updateMatrixWorld(true);
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.camera.updateMatrixWorld(true);
+  renderer.shadowMap.needsUpdate = true;
+}
 
 const state = { hp: 100, kills: 0 };
 
@@ -92,10 +109,11 @@ function applySettings(s) {
   world.sky.scale.setScalar((view * 0.88) / 190);
 
   renderer.setPixelRatio(Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
-  const shadowSize = s.quality === 'baixo' ? 256 : s.quality === 'medio' ? 384 : 512;
+  // Keep shadows, but use smaller maps on lower quality presets to reduce GPU work.
+  const shadowSize = s.quality === 'baixo' ? 1024 : s.quality === 'medio' ? 1536 : 2048;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.BasicShadowMap;
   sun.castShadow = true;
   if (sun.shadow.mapSize.x !== shadowSize || sun.shadow.mapSize.y !== shadowSize) {
     sun.shadow.mapSize.set(shadowSize, shadowSize);
@@ -277,6 +295,9 @@ const settingsMenu = createSettings({
   onClose: event => {
     paused = false;
     if (started && !controls.isTouch) {
+      // A close-button click is a fresh browser gesture and can relock immediately.
+      // Escape itself is not a valid pointer-lock gesture; in that case the next
+      // click on the game canvas acquires the lock through Controls' pending handler.
       controls.activate({ requestLock: false });
       if (event?.type === 'click') controls.requestLock();
       else if (event?.type === 'keydown') message.textContent = 'CLIQUE NA TELA PARA RETOMAR A MIRA';
@@ -300,10 +321,17 @@ document.addEventListener('keydown', e => {
   else settingsMenu.show();
 }, true);
 
+// Pointer-lock loss is tracked by Controls only. It must not open settings;
+// doing so races with Escape and was the cause of the two-press bug.
 
 const mainMenu = createMenu({
   onPlay: (mode, diff, mapId) => startGame(mode, diff, mapId),
   onSettings: () => settingsMenu.show(),
+  getMapPreviewGroup: (previewMode, previewMapId) => {
+    if (previewMode === 'zombies') return zombies.createWorkshopPreviewGroup(previewMapId);
+    if (previewMode === 'squad') return squad.createWorkshopPreviewGroup();
+    return world.createMapPreviewGroup(previewMode, previewMapId);
+  },
   THREE
 });
 
@@ -331,7 +359,10 @@ function startGame(chosen, diff, mapId = null) {
   weapon.setFaction?.(mode === 'cs' ? 'T' : 'neutral');
   world.exitDeveloperMap?.();
   if (mode !== 'squad') squad.exit();
+  // Tear down CS geometry/state before constructing another mode's scene.
+  // This prevents abandoned map props from remaining visible at the horizon.
   if (mode !== 'cs') csMode.exit();
+  // Pack-a-Punch upgrades are run-local and must never leak into another mode.
   weapon.upgradeLevels?.fill(0);
   if (mode !== 'cs') {
     weapon.allowed = null;
@@ -416,8 +447,9 @@ function startGame(chosen, diff, mapId = null) {
     ? (mapId === 'barn' || mapId === 'skyline' ? { x: 1450, z: 1120 } : { x: 900, z: 900 })
     : mode === 'squad' ? { x: 600, z: 600 }
     : mode === 'treino' && mapId === 'dev' ? { x: -1000, z: -1000 }
-    : mode === 'cs' ? { x: camera.position.x, z: camera.position.z }
+    : mode === 'cs' ? { x: 0, z: 0 }
     : { x: 0, z: 0 };
+  setShadowAnchor(workshopOrigin.x, workshopOrigin.z);
   workshopMapResult = applyWorkshopMapEdits(THREE, scene, mode, mapId || 'default', workshopOrigin);
   for (const collider of workshopMapResult.colliders || []) world.colliders.push(collider);
   started = true;
@@ -701,13 +733,12 @@ camOffset.y = Math.sin(bobPhase) * 0.04 * bobBlend;
 
   // Mantém o domo celeste centrado mesmo ao mudar para o mapa Squad.
   world.sky.position.copy(camera.position);
-  // Sombras direcionais seguem a área de jogo, cobrindo a cidade e o mapa Squad.
-  sun.position.set(camera.position.x - 24, camera.position.y + 42, camera.position.z + 22);
-  sun.target.position.set(camera.position.x, 0, camera.position.z);
-  sun.target.updateMatrixWorld();
+  // Shadow light and orthographic camera remain fixed at the active map anchor.
+  // Refresh the directional shadow atlas at a lower cadence than the main
+  // frame loop. Static geometry keeps its last map between refreshes.
   if (started && !paused) {
     shadowFrame++;
-    const refreshEvery = settings.quality === 'alto' ? 3 : 5;
+    const refreshEvery = settings.quality === 'alto' ? 12 : settings.quality === 'medio' ? 16 : 20;
     if (shadowFrame % refreshEvery === 0) renderer.shadowMap.needsUpdate = true;
   }
 

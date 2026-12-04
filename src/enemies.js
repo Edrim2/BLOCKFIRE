@@ -167,6 +167,7 @@ export class Enemies {
     this.part(group, skin, 0, 1.85, 0, 0.42, 0.42, 0.42);
     this.part(group, hair, 0, 2.06, 0.02, 0.44, 0.12, 0.44);
     if (isCT) {
+      // Counter-terrorist / police silhouette: combat helmet, dark visor and radio gear.
       this.part(group, headGear, 0, 2.12, 0, 0.48, 0.20, 0.48);
       this.part(group, 0x171f25, 0, 1.90, -0.218, 0.34, 0.14, 0.035);
       this.part(group, 0x242d32, -0.26, 1.86, 0, 0.08, 0.22, 0.16);
@@ -175,6 +176,7 @@ export class Enemies {
       this.part(group, 0x2b3435, -0.22, 1.10, -0.25, 0.14, 0.16, 0.06);
       this.part(group, 0x2b3435, 0.22, 1.10, -0.25, 0.14, 0.16, 0.06);
     } else if (isT) {
+      // Terrorist silhouette: cloth head wrap, face covering and chest webbing.
       this.part(group, headGear, 0, 2.10, 0.02, 0.46, 0.17, 0.46);
       this.part(group, 0x302a23, 0, 1.81, -0.22, 0.34, 0.20, 0.035);
       this.part(group, 0x9b8459, 0, 1.34, -0.25, 0.10, 0.68, 0.05);
