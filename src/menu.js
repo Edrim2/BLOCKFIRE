@@ -289,8 +289,8 @@ export function createMenu({ onPlay, onSettings, THREE, getMapPreviewGroup = nul
             <small>Escolha o mapa de cada modo de jogo</small>
           </button>
           <button class="bf-tile bf-workshop" id="bf-workshop">
-            <strong>WORKSHOP</strong>
-            <small>Edite modelos, animações e mapas · Exporte para JavaScript</small>
+            <strong>DEVELOPER STUDIO</strong>
+            <small>Crie e edite armas, animações e mapas</small>
           </button>
         </div>
       </div>
@@ -380,7 +380,7 @@ export function createMenu({ onPlay, onSettings, THREE, getMapPreviewGroup = nul
       }
       workshop.show();
     } catch (error) {
-      console.error('Workshop initialization failed:', error);
+      console.error('Developer Studio initialization failed:', error);
       root.style.display = 'flex';
       showView('home');
       let notice = root.querySelector('#bf-workshop-error');
@@ -390,7 +390,7 @@ export function createMenu({ onPlay, onSettings, THREE, getMapPreviewGroup = nul
         notice.style.cssText = 'position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:90%;padding:8px 12px;border-radius:6px;background:#702d2d;color:white;font:700 12px system-ui;z-index:5;';
         root.appendChild(notice);
       }
-      notice.textContent = `Workshop não pôde ser iniciado: ${error?.message || error}`;
+      notice.textContent = `Developer Studio não pôde ser iniciado: ${error?.message || error}`;
     }
   };
 
