@@ -1,8 +1,5 @@
 import { AIPathing } from './ai.js';
 
-// Horde mode built around a compact, original Nacht-der-Untoten-inspired bunker:
-// the player starts in the room, the horde spawns outside, breaks boarded windows,
-// and enters through the openings. All props are generated from low-poly geometry.
 export class Zombies {
   constructor(THREE, scene, state, colliders = []) {
     this.THREE = THREE;

@@ -16,7 +16,7 @@ const CSS = `
 .bfw{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;background:#091117;color:#edf3f5;font:13px system-ui,Arial,sans-serif;user-select:none}
 .bfw *{box-sizing:border-box}.bfw-head{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#121e26;border-bottom:1px solid #df902c;gap:10px;flex-shrink:0}
 .bfw-head strong{font-size:17px;letter-spacing:2px}.bfw-head small{opacity:.62}.bfw button,.bfw select,.bfw input{font:inherit}.bfw button{border:1px solid #ffffff2b;background:#263943;color:#fff;border-radius:5px;padding:7px 10px;cursor:pointer}.bfw button:hover{border-color:#e9a34b}.bfw button.active{border-color:#ffad3a;background:#554021}.bfw select{background:#1b2b34;color:#fff;border:1px solid #ffffff35;border-radius:5px;padding:7px;max-width:100%}
-.bfw-main{display:grid;grid-template-columns:205px minmax(0,1fr);gap:10px;padding:10px;min-height:0;flex:1}.bfw-side,.bfw-panel{background:#121e26;border:1px solid #ffffff19;border-radius:7px;min-height:0;overflow:auto}.bfw-side{padding:11px;display:flex;flex-direction:column;gap:8px}.bfw-panel{padding:12px}.bfw-side button{text-align:left}.bfw-field{background:#1a2a33;border-radius:5px;padding:7px;min-width:0}.bfw-field label{display:flex;justify-content:space-between;gap:6px;font-size:10px;opacity:.85;margin-bottom:5px}.bfw-field output{color:#ffc46e;font-variant-numeric:tabular-nums}.bfw-field input{width:100%;margin:0}.bfw-field input[type=number]{background:#0a151b;border:1px solid #ffffff2a;color:#fff;border-radius:4px;padding:5px}.bfw-title{font-weight:900;letter-spacing:1.4px;margin:0 0 4px;font-size:17px}.bfw-hint{opacity:.64;font-size:11px;margin:0 0 10px;line-height:1.4}.bfw-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.bfw-view{display:none}.bfw-view.active{display:block}.bfw-grid2{display:grid;grid-template-columns:minmax(300px,1.25fr) minmax(260px,1fr);gap:10px}.bfw-stage{position:relative;background:radial-gradient(ellipse at 50% 35%,#263c48,#081116 72%);border:1px solid #ffffff25;border-radius:7px;overflow:hidden;min-height:300px;height:min(54vh,540px)}.bfw-stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}.bfw-stage canvas:active{cursor:grabbing}.bfw-stage-label{position:absolute;left:10px;top:8px;z-index:2;color:#dce8ed;background:#071015aa;padding:4px 7px;border-radius:4px;font-size:10px;letter-spacing:1px;pointer-events:none}.bfw-inspector{display:flex;flex-direction:column;gap:8px;min-width:0}.bfw-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.bfw-actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.bfw-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:7px 0}.bfw-row label{font-size:11px;opacity:.78}.bfw-row select{flex:1;min-width:120px}.bfw-check{display:inline-flex;gap:6px;align-items:center;font-size:11px}.bfw-check input{accent-color:#f5a33a}.bfw-zoom{display:flex;align-items:center;gap:8px;margin-top:8px}.bfw-zoom input{flex:1;min-width:100px}.bfw-partlist{max-height:165px;overflow:auto;background:#0b151b;border:1px solid #ffffff1b;border-radius:5px;padding:6px;font:10px ui-monospace,monospace;white-space:normal}.bfw-timeline{display:grid;grid-template-columns:90px 1fr;gap:9px;align-items:center;margin:8px 0}.bfw-timeline input{width:100%}.bfw-maptools{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}.bfw-maptools button{font-size:11px}.bfw-status{min-height:18px;font-size:10px;color:#a7e8a5;line-height:1.4}.bfw-select-outline{pointer-events:none}.bfw-timeline-row{display:flex;align-items:center;gap:6px;margin:3px 0}.bfw-timeline-row span{width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bfw-key-dot{width:10px;height:10px;padding:0;border-radius:50%;background:#ffb347;border:1px solid #fff8;min-width:10px}.bfw-key-dot.active{background:#fff;border-color:#ffb347;box-shadow:0 0 0 2px #ffb347}.bfw-export{width:100%;min-height:220px;background:#071015;color:#b7d5c6;border:1px solid #ffffff2b;border-radius:6px;padding:10px;font:11px ui-monospace,monospace;white-space:pre;overflow:auto}
+.bfw-main{display:grid;grid-template-columns:205px minmax(0,1fr);gap:10px;padding:10px;min-height:0;flex:1}.bfw-side,.bfw-panel{background:#121e26;border:1px solid #ffffff19;border-radius:7px;min-height:0;overflow:auto}.bfw-side{padding:11px;display:flex;flex-direction:column;gap:8px}.bfw-panel{padding:12px}.bfw-side button{text-align:left}.bfw-field{background:#1a2a33;border-radius:5px;padding:7px;min-width:0}.bfw-field label{display:flex;justify-content:space-between;gap:6px;font-size:10px;opacity:.85;margin-bottom:5px}.bfw-field output{color:#ffc46e;font-variant-numeric:tabular-nums}.bfw-field input{width:100%;margin:0}.bfw-field input[type=number]{background:#0a151b;border:1px solid #ffffff2a;color:#fff;border-radius:4px;padding:5px}.bfw-title{font-weight:900;letter-spacing:1.4px;margin:0 0 4px;font-size:17px}.bfw-hint{opacity:.64;font-size:11px;margin:0 0 10px;line-height:1.4}.bfw-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.bfw-view{display:none}.bfw-view.active{display:block}.bfw-grid2{display:grid;grid-template-columns:minmax(300px,1.25fr) minmax(260px,1fr);gap:10px}.bfw-stage{position:relative;background:radial-gradient(ellipse at 50% 35%,#263c48,#081116 72%);border:1px solid #ffffff25;border-radius:7px;overflow:hidden;min-height:300px;height:min(54vh,540px)}.bfw-stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}.bfw-stage canvas:active{cursor:grabbing}.bfw-stage-label{position:absolute;left:10px;top:8px;z-index:2;color:#dce8ed;background:#071015aa;padding:4px 7px;border-radius:4px;font-size:10px;letter-spacing:1px;pointer-events:none}.bfw-inspector{display:flex;flex-direction:column;gap:8px;min-width:0}.bfw-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.bfw-actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.bfw-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:7px 0}.bfw-row label{font-size:11px;opacity:.78}.bfw-row select{flex:1;min-width:120px}.bfw-check{display:inline-flex;gap:6px;align-items:center;font-size:11px}.bfw-check input{accent-color:#f5a33a}.bfw-zoom{display:flex;align-items:center;gap:8px;margin-top:8px}.bfw-zoom input{flex:1;min-width:100px}.bfw-partlist{max-height:165px;overflow:auto;background:#0b151b;border:1px solid #ffffff1b;border-radius:5px;padding:6px;font:10px ui-monospace,monospace;white-space:normal}.bfw-timeline{display:grid;grid-template-columns:90px 1fr;gap:9px;align-items:center;margin:8px 0}.bfw-timeline input{width:100%}.bfw-maptools{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.bfw-tool-group{display:none;gap:5px;flex-wrap:wrap}.bfw-tool-group.active{display:flex}.bfw-maptools button{font-size:11px}.bfw-map-category-tabs{margin:8px 0 4px}.bfw-map-category-tabs button{font-size:11px}.bfw-tool-group button{font-size:11px}.bfw-status{min-height:18px;font-size:10px;color:#a7e8a5;line-height:1.4}.bfw-select-outline{pointer-events:none}.bfw-timeline-row{display:flex;align-items:center;gap:6px;margin:3px 0}.bfw-timeline-row span{width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bfw-key-dot{width:10px;height:10px;padding:0;border-radius:50%;background:#ffb347;border:1px solid #fff8;min-width:10px}.bfw-key-dot.active{background:#fff;border-color:#ffb347;box-shadow:0 0 0 2px #ffb347}.bfw-export{width:100%;min-height:220px;background:#071015;color:#b7d5c6;border:1px solid #ffffff2b;border-radius:6px;padding:10px;font:11px ui-monospace,monospace;white-space:pre;overflow:auto}
 @media(max-width:820px){.bfw-main{grid-template-columns:1fr;overflow:auto}.bfw-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}.bfw-side .bfw-side-title{grid-column:1/-1}.bfw-grid2{grid-template-columns:1fr}.bfw-stage{height:42vh;min-height:240px}.bfw-head small{display:none}}
 `;
 
@@ -80,14 +80,60 @@ function setMeshMaterialPreviewSafe(root) {
 }
 const THREE_SIDE_FRONT = 0;
 
+function createWorkshopGeometry(THREE, type, w, h, d, segments = 16) {
+  const radial = Math.max(3, Math.min(64, Math.round(Number(segments) || 16)));
+  const thickness = Math.max(0.025, Math.min(w, h, d) * 0.14);
+  if (type === 'sphere' || type === 'sandbags') return new THREE.SphereGeometry(Math.max(w, h, d) / 2, 16, 12);
+  if (type === 'cylinder' || type === 'barrel' || type === 'pillar') return new THREE.CylinderGeometry(w / 2, w / 2, h, radial);
+  if (type === 'hollowCylinder' || type === 'pipe') return new THREE.CylinderGeometry(w / 2, w / 2, h, radial, 1, true);
+  if (type === 'cone') return new THREE.ConeGeometry(w / 2, h, radial);
+  if (type === 'pyramid') return new THREE.CylinderGeometry(0, w / 2, h, 4, 1);
+  if (type === 'arch') return new THREE.TorusGeometry(Math.max(w, d) * 0.34, Math.max(0.035, h * 0.10), 8, radial, Math.PI);
+  if (type === 'torus') return new THREE.TorusGeometry(Math.max(w, d) * 0.34, Math.max(0.035, h * 0.10), 8, radial);
+  if (type === 'capsule' || type === 'lamp') return new THREE.CapsuleGeometry(Math.min(w, d) / 2, Math.max(0.01, h - Math.min(w, d)), 6, radial);
+  if (['octahedron','dodecahedron','icosahedron'].includes(type)) {
+    const Constructor = type === 'octahedron' ? THREE.OctahedronGeometry : type === 'dodecahedron' ? THREE.DodecahedronGeometry : THREE.IcosahedronGeometry;
+    const geometry = new Constructor(1, 0); geometry.scale(w / 2, h / 2, d / 2); return geometry;
+  }
+  if (['triangle','rightTriangle','equilateralTriangle','scaleneTriangle','trapezoid','hexagon','pentagon','wedge','ramp','stairs','hollowCube'].includes(type)) {
+    const shape = new THREE.Shape();
+    if (type === 'hollowCube') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w/2, h/2); shape.lineTo(-w/2, h/2); shape.closePath();
+      const hole = new THREE.Path(), iw = Math.max(0.04, w - thickness * 2), ih = Math.max(0.04, h - thickness * 2);
+      hole.moveTo(-iw/2, -ih/2); hole.lineTo(-iw/2, ih/2); hole.lineTo(iw/2, ih/2); hole.lineTo(iw/2, -ih/2); hole.closePath(); shape.holes.push(hole);
+    } else if (type === 'stairs') {
+      const steps = 5, sw = w / steps, sh = h / steps;
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w/2, h/2);
+      for (let i = 1; i <= steps; i++) { const x = w/2 - i*sw; const y = h/2 - (i-1)*sh; shape.lineTo(x, y); shape.lineTo(x, y-sh); }
+      shape.lineTo(-w/2, -h/2); shape.closePath();
+    } else if (type === 'rightTriangle') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w/2, h/2); shape.closePath();
+    } else if (type === 'equilateralTriangle') {
+      shape.moveTo(-w/2, -h/3); shape.lineTo(w/2, -h/3); shape.lineTo(0, 2*h/3); shape.closePath();
+    } else if (type === 'scaleneTriangle') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/3); shape.lineTo(-w/8, h/2); shape.closePath();
+    } else if (type === 'trapezoid') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w*0.29, h/2); shape.lineTo(-w*0.29, h/2); shape.closePath();
+    } else if (type === 'hexagon' || type === 'pentagon') {
+      const sides = type === 'hexagon' ? 6 : 5, radius = Math.min(w,h) * 0.5;
+      for (let i=0;i<sides;i++){const a=-Math.PI/2+i*Math.PI*2/sides,x=Math.cos(a)*radius,y=Math.sin(a)*radius;i===0?shape.moveTo(x,y):shape.lineTo(x,y);} shape.closePath();
+    } else if (type === 'triangle') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(0, h/2); shape.closePath();
+    } else {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w/2, h/2); shape.closePath();
+    }
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 1 });
+    geometry.center(); geometry.computeVertexNormals(); return geometry;
+  }
+  return new THREE.BoxGeometry(w, h, d);
+}
+
 function addPrimitive(THREE, root, item) {
   const w = Math.max(0.05, Number(item.w) || 0.25), h = Math.max(0.05, Number(item.h) || 0.25), d = Math.max(0.05, Number(item.d) || 0.25);
   const type = item.type || 'cube';
   let geometry;
-  if (type === 'cylinder') geometry = new THREE.CylinderGeometry(w / 2, w / 2, h, Math.max(3, Math.min(64, Math.round(Number(item.segments) || 16))));
-  else if (type === 'sphere') geometry = new THREE.SphereGeometry(Math.max(w, h, d) / 2, 16, 12);
-  else geometry = new THREE.BoxGeometry(w, h, d);
-  const material = new THREE.MeshStandardMaterial({ color: Number(item.color) || 0x75828a, metalness: 0.25, roughness: 0.72 });
+  geometry = createWorkshopGeometry(THREE, type, w, h, d, item.segments);
+  const material = new THREE.MeshStandardMaterial({ color: Number(item.color) || 0x75828a, metalness: 0.25, roughness: 0.72, side: ['hollowCube','hollowCylinder','pipe'].includes(type) ? THREE.DoubleSide : THREE.FrontSide });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = item.id || `custom_${Math.random().toString(36).slice(2, 8)}`;
   mesh.position.set(Number(item.x) || 0, Number(item.y) || 0, Number(item.z) || 0);
@@ -116,25 +162,131 @@ function interpolatedKey(keys, time) {
 
 
 function createSelectionGizmo(THREE, scene) {
-  let boxHelper = null; let axes = [];
-  const axisDefs=[[new THREE.Vector3(1,0,0),0xff5555],[new THREE.Vector3(0,1,0),0x62e58b],[new THREE.Vector3(0,0,1),0x559dff]];
+  let boxHelper = null;
+  const axes = [];
+  const axisDefs = [
+    new THREE.Vector3(1,0,0),
+    new THREE.Vector3(0,1,0),
+    new THREE.Vector3(0,0,1)
+  ];
+  const colors = [0xff5555, 0x62e58b, 0x559dff];
   const clear = () => {
     if (boxHelper) { scene.remove(boxHelper); boxHelper.geometry?.dispose?.(); boxHelper.material?.dispose?.(); boxHelper = null; }
-    for (const axis of axes) { scene.remove(axis); axis.line?.material?.dispose?.(); axis.cone?.material?.dispose?.(); }
-    axes=[];
+    for (const arrow of axes) {
+      scene.remove(arrow);
+      arrow.line?.geometry?.dispose?.(); arrow.cone?.geometry?.dispose?.();
+      arrow.line?.material?.dispose?.(); arrow.cone?.material?.dispose?.();
+      arrow.userData.hitTarget?.geometry?.dispose?.(); arrow.userData.hitTarget?.material?.dispose?.();
+    }
+    axes.length = 0;
   };
-  return { update(objects, showAxes = true) {
-    const list=(objects||[]).filter(Boolean);
-    if(!list.length){if(boxHelper)boxHelper.visible=false;for(const axis of axes)axis.visible=false;return;}
-    const bounds=new THREE.Box3();for(const object of list){object.updateMatrixWorld(true);bounds.union(new THREE.Box3().setFromObject(object));}
-    if(bounds.isEmpty()){if(boxHelper)boxHelper.visible=false;for(const axis of axes)axis.visible=false;return;}
-    if(!boxHelper){boxHelper=new THREE.Box3Helper(bounds,0xffc34f);boxHelper.renderOrder=20;scene.add(boxHelper);}else boxHelper.box.copy(bounds);
-    boxHelper.visible=true;boxHelper.updateMatrixWorld(true);
-    const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3()),length=Math.max(.22,Math.max(size.x,size.y,size.z)*.8);
-    if(!axes.length){for(const [dir,color] of axisDefs){const arrow=new THREE.ArrowHelper(dir,center,length,color,length*.18,length*.09);arrow.renderOrder=21;scene.add(arrow);axes.push(arrow);}}
-    axes.forEach((arrow,index)=>{const [dir]=axisDefs[index];arrow.position.copy(center);arrow.setDirection(dir);arrow.setLength(length,length*.18,length*.09);arrow.visible=!!showAxes;});
-  }, clear };
+  const api = {
+    axes,
+    clear,
+    update(objects, showAxes = true) {
+      const list = (objects || []).filter(Boolean);
+      if (!list.length) { if (boxHelper) boxHelper.visible=false; for (const arrow of axes) arrow.visible=false; return; }
+      const bounds = new THREE.Box3();
+      for (const object of list) { object.updateMatrixWorld(true); bounds.union(new THREE.Box3().setFromObject(object)); }
+      if (bounds.isEmpty()) { if (boxHelper) boxHelper.visible=false; for (const arrow of axes) arrow.visible=false; return; }
+      if (!boxHelper) {
+        boxHelper = new THREE.Box3Helper(bounds, 0xffc34f);
+        boxHelper.renderOrder = 10000;
+        boxHelper.material.depthTest = false;
+        boxHelper.material.depthWrite = false;
+        boxHelper.material.transparent = true;
+        boxHelper.material.opacity = 1;
+        boxHelper.frustumCulled = false;
+        scene.add(boxHelper);
+      } else boxHelper.box.copy(bounds);
+      boxHelper.visible = true; boxHelper.updateMatrixWorld(true);
+      const center = bounds.getCenter(new THREE.Vector3());
+      const size = bounds.getSize(new THREE.Vector3());
+      const length = Math.max(.22, Math.max(size.x,size.y,size.z)*.8);
+      while (axes.length < 3) {
+        const i = axes.length;
+        const arrow = new THREE.ArrowHelper(axisDefs[i], center, length, colors[i], length*.18, length*.09);
+        arrow.userData.gizmoAxisIndex = i;
+        const hitTarget = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.13, 0.13, 1, 8, 1, false),
+          new THREE.MeshBasicMaterial({ color: colors[i], transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide })
+        );
+        hitTarget.name = `workshop_axis_hit_${i}`;
+        hitTarget.position.y = length / 2;
+        hitTarget.scale.y = length;
+        hitTarget.userData.gizmoAxisIndex = i;
+        hitTarget.frustumCulled = false;
+        arrow.add(hitTarget);
+        arrow.userData.hitTarget = hitTarget;
+        arrow.renderOrder = 10001;
+        arrow.frustumCulled = false;
+        arrow.line.renderOrder = 10002; arrow.cone.renderOrder = 10002;
+        arrow.line.material.depthTest = false; arrow.line.material.depthWrite = false;
+        arrow.cone.material.depthTest = false; arrow.cone.material.depthWrite = false;
+        arrow.line.material.transparent = false; arrow.cone.material.transparent = false;
+        arrow.line.frustumCulled = false; arrow.cone.frustumCulled = false;
+        arrow.line.userData.gizmoAxisIndex = i; arrow.cone.userData.gizmoAxisIndex = i;
+        scene.add(arrow); axes.push(arrow);
+      }
+      axes.forEach((arrow,index) => {
+        arrow.position.copy(center);
+        arrow.setDirection(axisDefs[index]);
+        arrow.setLength(length, length*.18, length*.09);
+        if (arrow.userData.hitTarget) { arrow.userData.hitTarget.position.y = length / 2; arrow.userData.hitTarget.scale.y = length; }
+        arrow.visible = !!showAxes;
+      });
+    }
+  };
+  return api;
 }
+
+function beginGizmoAxisDrag(THREE, event, viewport, gizmo, objects, host) {
+  if (event.button !== 0 || !gizmo?.axes?.length) return null;
+  const targets = (objects || []).filter(Boolean);
+  if (!targets.length) return null;
+  const canvas = viewport.renderer.domElement;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  const pointer = new THREE.Vector2(((event.clientX-rect.left)/rect.width)*2-1, -((event.clientY-rect.top)/rect.height)*2+1);
+  const raycaster = new THREE.Raycaster();
+  raycaster.params.Line = { threshold: 0.08 };
+  raycaster.setFromCamera(pointer, viewport.camera);
+  const pickables = gizmo.axes.flatMap(arrow => arrow.visible ? [arrow.userData.hitTarget, arrow.cone, arrow.line] : []).filter(object => object?.visible);
+  const hits = raycaster.intersectObjects(pickables, false);
+  if (!hits.length) return null;
+  const axisIndex = hits[0].object.userData.gizmoAxisIndex;
+  if (axisIndex == null) return null;
+  const bounds = new THREE.Box3();
+  for (const object of targets) { object.updateMatrixWorld(true); bounds.union(new THREE.Box3().setFromObject(object)); }
+  const center = bounds.getCenter(new THREE.Vector3());
+  const axis = [new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,1)][axisIndex];
+  viewport.camera.updateMatrixWorld(true);
+  const start = center.clone().project(viewport.camera);
+  const finish = center.clone().add(axis).project(viewport.camera);
+  let vx=(finish.x-start.x)*rect.width*.5, vy=-(finish.y-start.y)*rect.height*.5;
+  let pixelsPerUnit=Math.hypot(vx,vy);
+  if (pixelsPerUnit < 3) {
+    vx=0; vy=-1;
+    if (viewport.camera.isOrthographicCamera) pixelsPerUnit=rect.height/Math.max(.001,viewport.camera.top-viewport.camera.bottom);
+    else {
+      const distance=Math.max(.05,viewport.camera.position.distanceTo(center));
+      pixelsPerUnit=rect.height/(2*Math.tan(THREE.MathUtils.degToRad(viewport.camera.fov||45)/2)*distance);
+    }
+  } else { vx/=pixelsPerUnit; vy/=pixelsPerUnit; }
+  return { axisIndex, axis, lastX:event.clientX, lastY:event.clientY, vx, vy, pixelsPerUnit, total:0, applied:0, moved:false, pointerId:event.pointerId, host };
+}
+
+function updateGizmoAxisDrag(drag, event, shiftStep) {
+  const dx=event.clientX-drag.lastX, dy=event.clientY-drag.lastY;
+  drag.lastX=event.clientX; drag.lastY=event.clientY;
+  if (Math.abs(dx)+Math.abs(dy) > 0.5) drag.moved=true;
+  drag.total += (dx*drag.vx + dy*drag.vy) / Math.max(0.001,drag.pixelsPerUnit);
+  const step=Math.max(0.001,Number(shiftStep)||0.1);
+  const next=event.shiftKey ? Math.round(drag.total/step)*step : drag.total;
+  const delta=next-drag.applied; drag.applied=next;
+  return delta;
+}
+
 function snapToGrid(value, enabled, size) { const step=Math.max(.0001,Number(size)||.1);return enabled?Math.round(Number(value)/step)*step:Number(value); }
 
 export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup = null }) {
@@ -153,13 +305,14 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
         <div style="height:1px;background:#ffffff22;margin:4px 0"></div>
         <label style="font-size:10px;opacity:.7">ARMA</label><select id="bfw-weapon"></select>
         <label style="font-size:10px;opacity:.7;margin-top:4px">MAPA</label><select id="bfw-map"></select>
+        <label style="font-size:10px;opacity:.7;margin-top:4px">PASSO DO MOVIMENTO (CLIQUE / SHIFT + ARRASTE)</label><input id="bfw-shift-step" type="number" min="0.001" max="100" step="0.01" value="0.1" style="width:100%;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px">
         <div class="bfw-status" id="bfw-status">As alterações são salvas automaticamente neste navegador.</div>
       </aside>
       <main class="bfw-panel">
         <section class="bfw-view active" data-view="weapons">
           <h2 class="bfw-title">EDITOR DE GEOMETRIA DAS ARMAS</h2><p class="bfw-hint">A visualização usa o modelo real do jogo. Ctrl + clique seleciona várias peças; os grupos permitem editar conjuntos. Use copiar/colar, nomes, grade e lados do cilindro. Arraste para girar a câmera e use a roda para aproximar.</p>
           <div class="bfw-grid2"><div><div class="bfw-stage" id="bfw-weapon-stage"><div class="bfw-stage-label">MODELO REAL DO JOGO · VISUALIZAÇÃO SÓLIDA</div></div><div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-model-hands" checked> MOSTRAR MÃOS DO JOGADOR</label></div><div class="bfw-zoom"><label>ZOOM</label><input id="bfw-weapon-zoom" type="range" min="0.55" max="3.5" step="0.05" value="1"><output id="bfw-weapon-zoom-out">1.00×</output></div></div>
-          <div class="bfw-inspector"><div class="bfw-row"><label>SELECIONAR PEÇA</label><select id="bfw-part"></select></div><div class="bfw-actions"><button data-add-weapon="cube">+ CUBO</button><button data-add-weapon="cylinder">+ CILINDRO</button><button data-add-weapon="sphere">+ ESFERA</button><button id="bfw-delete-part">EXCLUIR PEÇA</button><button id="bfw-toggle-part-visibility">OCULTAR / EXIBIR</button><button id="bfw-focus-part">FOCAR NA PEÇA</button></div>
+          <div class="bfw-inspector"><div class="bfw-row"><label>SELECIONAR PEÇA</label><select id="bfw-part"></select></div><div class="bfw-actions"><button data-add-weapon="cube">+ CUBO</button><button data-add-weapon="cylinder">+ CILINDRO</button><button data-add-weapon="sphere">+ ESFERA</button><button data-add-weapon="triangle">+ TRIÂNGULO</button><button data-add-weapon="rightTriangle">+ TRIÂNGULO RETO</button><button data-add-weapon="equilateralTriangle">+ TRIÂNGULO EQUILÁTERO</button><button data-add-weapon="scaleneTriangle">+ TRIÂNGULO ESCALENO</button><button data-add-weapon="trapezoid">+ TRAPÉZIO</button><button data-add-weapon="hexagon">+ HEXÁGONO</button><button data-add-weapon="pentagon">+ PENTÁGONO</button><button data-add-weapon="hollowCube">+ CUBO VAZADO</button><button data-add-weapon="hollowCylinder">+ CILINDRO VAZADO</button><button data-add-weapon="cone">+ CONE</button><button data-add-weapon="pyramid">+ PIRÂMIDE</button><button data-add-weapon="torus">+ ANEL</button><button data-add-weapon="wedge">+ CUNHA</button><button data-add-weapon="capsule">+ CÁPSULA</button><button data-add-weapon="octahedron">+ OCTAEDRO</button><button data-add-weapon="dodecahedron">+ DODECAEDRO</button><button data-add-weapon="icosahedron">+ ICOSAEDRO</button><button id="bfw-delete-part">EXCLUIR PEÇA</button><button id="bfw-toggle-part-visibility">OCULTAR / EXIBIR</button><button id="bfw-focus-part">FOCAR NA PEÇA</button></div>
             <div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-axis-visible" checked> MOSTRAR EIXOS X/Y/Z</label><label class="bfw-check"><input type="checkbox" id="bfw-grid-snap"> AJUSTAR À GRADE</label><label>PASSO DA GRADE</label><input id="bfw-grid-size" type="number" min="0.001" max="1" step="0.01" value="0.05" style="width:68px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"></div>
             <div class="bfw-row"><button id="bfw-group-parts">AGRUPAR SELEÇÃO</button><button id="bfw-ungroup-parts">DESAGRUPAR</button><button id="bfw-copy-parts">COPIAR</button><button id="bfw-paste-parts">COLAR</button></div>
             <div class="bfw-row"><label>NOME DA PEÇA</label><input id="bfw-part-name" type="text" maxlength="48" style="flex:1;min-width:90px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"><button id="bfw-rename-part">RENOMEAR</button></div>
@@ -168,12 +321,19 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
         <section class="bfw-view" data-view="animation">
           <h2 class="bfw-title">ESTÚDIO COMPLETO DE ANIMAÇÃO</h2><p class="bfw-hint">Edite as animações reais usadas pelo jogo, por peça e por quadro-chave. Os ajustes são aplicados sobre a pose original. Você pode ocultar as mãos na prévia.</p>
           <div class="bfw-row"><label>AÇÃO</label><select id="bfw-action">${ACTIONS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select><label>DURAÇÃO</label><input id="bfw-action-duration" type="number" min="0.1" max="5" step="0.05" value="1" style="width:64px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"><label>PEÇA</label><select id="bfw-anim-part"></select><label class="bfw-check"><input type="checkbox" id="bfw-hands" checked> MOSTRAR MÃOS</label></div>
-          <div class="bfw-grid2"><div><div class="bfw-stage" id="bfw-animation-stage"><div class="bfw-stage-label">PRÉVIA DA ANIMAÇÃO · ARRASTE PARA GIRAR</div></div><div class="bfw-actions"><button id="bfw-play-animation">▶ REPRODUZIR AÇÃO</button><button id="bfw-stop-animation">PARAR</button><button id="bfw-add-key">ADICIONAR QUADRO</button><button id="bfw-delete-key">EXCLUIR QUADRO</button></div><div class="bfw-timeline"><label>TEMPO / POSIÇÃO</label><input type="range" id="bfw-time" min="0" max="1" step="0.01" value="0"></div><div id="bfw-timeline-dots" class="bfw-partlist" style="min-height:48px"></div><div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-anim-axis-visible" checked> MOSTRAR EIXOS X/Y/Z</label></div><div class="bfw-zoom"><label>ZOOM</label><input id="bfw-anim-zoom" type="range" min="0.55" max="3.5" step="0.05" value="1"><output id="bfw-anim-zoom-out">1.00×</output></div></div><div class="bfw-inspector"><div class="bfw-fields" id="bfw-animation-controls"></div><div class="bfw-partlist" id="bfw-key-list">Nenhum quadro-chave. Adicione um no tempo atual.</div><div class="bfw-hint">A prévia usa os movimentos reais de recarga, troca, disparo, ferrolho, bomba ou granada. Quadros personalizados são aplicados por cima da animação do jogo.</div></div></div>
+          <div class="bfw-grid2"><div><div class="bfw-stage" id="bfw-animation-stage"><div class="bfw-stage-label">PRÉVIA DA ANIMAÇÃO · ARRASTE PARA GIRAR</div></div><div class="bfw-actions"><button id="bfw-play-animation">▶ REPRODUZIR AÇÃO</button><button id="bfw-stop-animation">PARAR</button><button id="bfw-bake-animation">REEXTRAIR QUADROS REAIS</button><button id="bfw-add-key">ADICIONAR QUADRO</button><button id="bfw-delete-key">EXCLUIR QUADRO</button></div><div class="bfw-timeline"><label>TEMPO / POSIÇÃO</label><input type="range" id="bfw-time" min="0" max="1" step="0.01" value="0"></div><div id="bfw-timeline-dots" class="bfw-partlist" style="min-height:48px"></div><div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-anim-axis-visible" checked> MOSTRAR EIXOS X/Y/Z</label><label class="bfw-check"><input type="checkbox" id="bfw-show-muzzle" checked> MARCAR SAÍDA DO DISPARO</label><label class="bfw-check"><input type="checkbox" id="bfw-show-aim-center"> MARCAR CENTRO DA CÂMERA AO MIRAR</label></div><div class="bfw-zoom"><label>ZOOM</label><input id="bfw-anim-zoom" type="range" min="0.55" max="3.5" step="0.05" value="1"><output id="bfw-anim-zoom-out">1.00×</output></div></div><div class="bfw-inspector"><div class="bfw-fields" id="bfw-animation-controls"></div><div class="bfw-partlist" id="bfw-key-list">Nenhum quadro-chave. Adicione um no tempo atual.</div><div class="bfw-hint">A prévia usa os movimentos reais de recarga, troca, disparo, ferrolho, bomba ou granada. Quadros personalizados são aplicados por cima da animação do jogo.</div></div></div>
         </section>
         <section class="bfw-view" data-view="maps">
-          <h2 class="bfw-title">EDITOR DE MAPAS</h2><p class="bfw-hint">Edite a geometria existente do mapa e adicione objetos. Alterne entre a vista superior e a perspectiva 3D. Selecione uma peça para mover, girar, copiar ou redimensionar.</p>
-          <div class="bfw-maptools"><button data-map-tool="select" class="active">SELECIONAR / MOVER</button><button data-map-tool="cube">+ CUBO</button><button data-map-tool="cylinder">+ CILINDRO</button><button data-map-tool="sphere">+ ESFERA</button><button data-map-tool="crate">+ CAIXOTE</button><button data-map-tool="wall">+ PAREDE</button><button data-map-tool="cover">+ COBERTURA</button><button data-map-tool="platform">+ PLATAFORMA</button><button data-map-tool="player-spawn">INÍCIO DO JOGADOR</button><button data-map-tool="npc-spawn">APARECIMENTO DE NPC</button><button data-map-tool="zombie-spawn">APARECIMENTO DE ZUMBI</button><button data-map-tool="weapon-wall">ARMA NA PAREDE</button><button data-map-tool="window">JANELA</button><button data-map-tool="mystery-box">CAIXA MISTERIOSA</button><button data-map-tool="pack-a-punch">MÁQUINA DE MELHORIA</button><button id="bfw-map-delete">OCULTAR / EXCLUIR</button><button id="bfw-map-restore">RESTAURAR GEOMETRIA</button><button id="bfw-map-copy">COPIAR</button><button id="bfw-map-paste">COLAR</button><button id="bfw-map-clear">LIMPAR EDIÇÕES</button></div>
-          <div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-map-axis-visible" checked> MOSTRAR EIXOS</label><label class="bfw-check"><input type="checkbox" id="bfw-map-grid-snap"> AJUSTAR À GRADE</label><label>PASSO DA GRADE</label><input id="bfw-map-grid-size" type="number" min="0.1" max="20" step="0.1" value="1" style="width:65px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"><button id="bfw-map-top" class="active">VISTA SUPERIOR</button><button id="bfw-map-3d">VISTA 3D</button><span class="bfw-hint">Roda = zoom · botão direito = orbitar/pan · botão do meio = pan</span></div>
+          <h2 class="bfw-title">EDITOR DE MAPAS</h2><p class="bfw-hint">Edite a geometria existente do mapa e adicione objetos. Spawns e pontos de lógica padrão aparecem identificados no mapa. Alterne entre a vista superior e a perspectiva 3D. Selecione uma peça para mover, girar, copiar ou redimensionar.</p>
+          <div class="bfw-row bfw-map-category-tabs"><button data-map-category-tab="geometry" class="active">FORMAS</button><button data-map-category-tab="structures">ESTRUTURAS</button><button data-map-category-tab="props">OBJETOS</button><button data-map-category-tab="logic">SPAWNS / LÓGICA</button></div>
+          <div class="bfw-maptools">
+            <div class="bfw-tool-group active" data-map-category="geometry"><button data-map-tool="select" class="active">SELECIONAR / MOVER</button><button data-map-tool="cube">+ CUBO</button><button data-map-tool="cylinder">+ CILINDRO</button><button data-map-tool="sphere">+ ESFERA</button><button data-map-tool="triangle">+ TRIÂNGULO</button><button data-map-tool="rightTriangle">+ TRIÂNGULO RETO</button><button data-map-tool="equilateralTriangle">+ TRIÂNGULO EQUILÁTERO</button><button data-map-tool="scaleneTriangle">+ TRIÂNGULO ESCALENO</button><button data-map-tool="trapezoid">+ TRAPÉZIO</button><button data-map-tool="hexagon">+ HEXÁGONO</button><button data-map-tool="pentagon">+ PENTÁGONO</button><button data-map-tool="hollowCube">+ CUBO VAZADO</button><button data-map-tool="hollowCylinder">+ TUBO VAZADO</button><button data-map-tool="cone">+ CONE</button><button data-map-tool="pyramid">+ PIRÂMIDE</button><button data-map-tool="torus">+ ANEL</button><button data-map-tool="wedge">+ CUNHA</button><button data-map-tool="capsule">+ CÁPSULA</button><button data-map-tool="octahedron">+ OCTAEDRO</button><button data-map-tool="dodecahedron">+ DODECAEDRO</button><button data-map-tool="icosahedron">+ ICOSAEDRO</button></div>
+            <div class="bfw-tool-group" data-map-category="structures"><button data-map-tool="wall">+ PAREDE</button><button data-map-tool="cover">+ COBERTURA</button><button data-map-tool="platform">+ PLATAFORMA</button><button data-map-tool="stairs">+ ESCADA</button><button data-map-tool="ramp">+ RAMPA</button><button data-map-tool="pillar">+ PILAR</button><button data-map-tool="arch">+ ARCO</button><button data-map-tool="bridge">+ PONTE</button><button data-map-tool="fence">+ CERCA</button><button data-map-tool="door">+ PORTA</button></div>
+            <div class="bfw-tool-group" data-map-category="props"><button data-map-tool="crate">+ CAIXOTE</button><button data-map-tool="barrel">+ BARRIL</button><button data-map-tool="sandbags">+ SACOS DE AREIA</button><button data-map-tool="pipe">+ TUBO</button><button data-map-tool="lamp">+ LUMINÁRIA</button><button data-map-tool="barrier">+ BARREIRA</button><button data-map-tool="console">+ CONSOLE</button><button data-map-tool="table">+ MESA</button><button data-map-tool="bench">+ BANCO</button></div>
+            <div class="bfw-tool-group" data-map-category="logic"><button data-map-tool="player-spawn">SPAWN DO JOGADOR</button><button data-map-tool="npc-spawn">SPAWN DE NPC</button><button data-map-tool="zombie-spawn">SPAWN DE ZUMBI</button><button data-map-tool="weapon-wall">PAREDE DE ARMAS</button><button data-map-tool="window">JANELA</button><button data-map-tool="mystery-box">CAIXA MISTERIOSA</button><button data-map-tool="pack-a-punch">PACK-A-PUNCH</button><button data-map-tool="ammo-station">MUNIÇÃO</button><button data-map-tool="objective">OBJETIVO</button></div>
+          </div>
+          <div class="bfw-maptools"><button id="bfw-map-delete">OCULTAR / EXCLUIR</button><button id="bfw-map-restore">RESTAURAR GEOMETRIA ORIGINAL</button><button id="bfw-map-copy">COPIAR</button><button id="bfw-map-paste">COLAR</button><button id="bfw-map-clear">LIMPAR EDIÇÕES</button></div>
+          <div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-map-axis-visible" checked> MOSTRAR EIXOS</label><label class="bfw-check"><input type="checkbox" id="bfw-map-grid-snap"> AJUSTAR À GRADE</label><label>PASSO DA GRADE</label><input id="bfw-map-grid-size" type="number" min="0.1" max="20" step="0.1" value="1" style="width:65px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"><button id="bfw-map-top" class="active">VISTA SUPERIOR</button><button id="bfw-map-3d">VISTA 3D</button><label>LADOS</label><input id="bfw-map-segments" type="number" min="3" max="64" step="1" value="16" style="width:55px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"><span class="bfw-hint">Roda = zoom · botão direito = orbitar/pan · botão do meio = pan</span></div>
           <div class="bfw-grid2"><div><div class="bfw-stage" id="bfw-map-stage"><div class="bfw-stage-label">GEOMETRIA DO MAPA + OBJETOS DO WORKSHOP</div></div><div class="bfw-zoom"><label>ZOOM</label><input id="bfw-map-zoom" type="range" min="0.005" max="100" step="0.05" value="1"><output id="bfw-map-zoom-out">1.00×</output></div></div><div class="bfw-inspector"><div class="bfw-fields" id="bfw-map-controls"></div><div class="bfw-actions"><button id="bfw-export-map">EXPORTAR CÓDIGO DO MAPA</button></div><div class="bfw-partlist" id="bfw-map-info">Escolha uma primitiva e clique no mapa para posicioná-la.</div></div></div>
         </section>
         <section class="bfw-view" data-view="export"><h2 class="bfw-title">EXPORTAR CÓDIGO DO WORKSHOP</h2><p class="bfw-hint">Exporta alterações das armas, geometria adicionada, quadros de animação e objetos do mapa como módulo JavaScript.</p><textarea class="bfw-export" id="bfw-code" spellcheck="false"></textarea><div class="bfw-actions"><button id="bfw-download">BAIXAR .JS</button><button id="bfw-copy">COPIAR CÓDIGO</button><button id="bfw-export-back">VOLTAR AO ESTÚDIO</button></div></section>
@@ -183,6 +343,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   const $ = selector => root.querySelector(selector);
   const data = readWorkshopData(); data.weapons ||= {}; data.maps ||= {};
   const weaponSelect = $('#bfw-weapon'), mapSelect = $('#bfw-map');
+  $('#bfw-shift-step').addEventListener('change',()=>{$('#bfw-shift-step').value=Math.max(.001,Math.min(100,Number($('#bfw-shift-step').value)||.1));});
   for (const [name, index] of WEAPONS) { const option = document.createElement('option'); option.value = String(index); option.textContent = name; weaponSelect.appendChild(option); }
   for (const [key, label] of MAPS) { const option = document.createElement('option'); option.value = key; option.textContent = label; mapSelect.appendChild(option); }
   const ensureWeapon = index => {
@@ -199,6 +360,8 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   const currentMapKey = () => mapSelect.value;
   const mapRecord = () => { let record=data.maps[currentMapKey()]; if(Array.isArray(record)) record={props:record,baseEdits:{}}; if(!record||typeof record!=='object') record={props:[],baseEdits:{}}; record.props ||= []; record.baseEdits ||= {}; record.logic ||= []; record.hiddenBase ||= []; data.maps[currentMapKey()]=record; return record; };
   const mapItems = () => mapRecord().props;
+  const MAP_LOGIC_TYPES = new Set(['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch','ammo-station','objective']);
+  const syncMapLogic = (record=mapRecord()) => { record.logic=record.props.filter(item=>item?.logic||MAP_LOGIC_TYPES.has(item?.type)); return record.logic; };
   const status = message => { $('#bfw-status').textContent = message; };
   const save = () => { const ok = writeWorkshopData(data); status(ok ? `Salvo localmente · ${new Date().toLocaleTimeString()}` : 'Não foi possível salvar: armazenamento do navegador cheio. Exporte o código.'); };
 
@@ -282,7 +445,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     weaponViewport.camera.lookAt(weaponCamState.target);
     weaponViewport.camera.updateProjectionMatrix();
   }
-  function renderWeapon() { if (weaponModel) { updateWeaponCamera(); weaponViewport.renderer.render(weaponViewport.scene, weaponViewport.camera); } }
+  function renderWeapon() { if (weaponModel) { updateWeaponCamera(); weaponGizmo.update([...selectedWeaponParts].map(name=>weaponModel?.getObjectByName(name)),$('#bfw-axis-visible').checked); weaponViewport.renderer.render(weaponViewport.scene, weaponViewport.camera); } }
   function weaponObjectEdit(object) {
     const model = ensureWeapon(currentIndex()).model;
     if (object?.userData?.workshopCustom) return model.added.find(item => item.id === object.name) || null;
@@ -290,6 +453,23 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     if (!object?.isMesh || !object.name) return null;
     return model.parts[object.name] ||= { pos: [0,0,0], rot: [0,0,0], scale: [1,1,1] };
   }
+  function applyWeaponAxisDelta(axisIndex, delta, persist = false) {
+    if (Math.abs(delta) < 1e-8) return;
+    const axis=['x','y','z'][axisIndex];
+    const targets=[...selectedWeaponParts].map(name=>weaponModel?.getObjectByName(name)).filter(Boolean);
+    for(const target of targets){
+      const edit=weaponObjectEdit(target);if(!edit)continue;
+      const localDelta=new THREE.Vector3(axisIndex===0?delta:0,axisIndex===1?delta:0,axisIndex===2?delta:0);
+      if(target.parent){const parentRotation=target.parent.getWorldQuaternion(new THREE.Quaternion()).invert();localDelta.applyQuaternion(parentRotation);}
+      const values=localDelta.toArray();
+      if(target.userData?.workshopCustom){edit.x=(Number(edit.x)||0)+values[0];edit.y=(Number(edit.y)||0)+values[1];edit.z=(Number(edit.z)||0)+values[2];target.position.add(localDelta);}
+      else {edit.pos ||= [0,0,0];for(let i=0;i<3;i++)edit.pos[i]=(Number(edit.pos[i])||0)+values[i];target.position.add(localDelta);}
+    }
+    weaponGizmo.update(targets,$('#bfw-axis-visible').checked);
+    if(persist)save();
+    renderWeapon();
+  }
+
   function renderWeaponControls() {
     const box=$('#bfw-model-controls');box.innerHTML='';
     const objects=[...selectedWeaponParts].map(name=>weaponModel?.getObjectByName(name)).filter(Boolean);
@@ -330,7 +510,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   $('#bfw-grid-snap').addEventListener('change',()=>{updateWeaponGrid();renderWeapon();});
   $('#bfw-grid-size').addEventListener('change',()=>{updateWeaponGrid();renderWeapon();});
   $('#bfw-axis-visible').addEventListener('change',()=>weaponGizmo.update([...selectedWeaponParts].map(name=>weaponModel?.getObjectByName(name)),$('#bfw-axis-visible').checked));
-  $('#bfw-cylinder-segments').addEventListener('change',()=>{const segments=Math.max(3,Math.min(64,Math.round(Number($('#bfw-cylinder-segments').value)||12)));$('#bfw-cylinder-segments').value=segments;const model=ensureWeapon(currentIndex()).model;for(const name of selectedWeaponParts){const item=model.added.find(value=>value.id===name),obj=weaponModel?.getObjectByName(name);if(!item||item.type!=='cylinder'||!obj)continue;item.segments=segments;obj.geometry.dispose?.();obj.geometry=new THREE.CylinderGeometry(Math.max(.025,Number(item.w)||.22)/2,Math.max(.025,Number(item.w)||.22)/2,Math.max(.025,Number(item.h)||.18),segments);}save();renderWeapon();});
+  $('#bfw-cylinder-segments').addEventListener('change',()=>{const segments=Math.max(3,Math.min(64,Math.round(Number($('#bfw-cylinder-segments').value)||12)));$('#bfw-cylinder-segments').value=segments;const model=ensureWeapon(currentIndex()).model;for(const name of selectedWeaponParts){const item=model.added.find(value=>value.id===name),obj=weaponModel?.getObjectByName(name);if(!item||!obj||!['cylinder','hollowCylinder','pipe','cone','pyramid','torus','barrel','pillar','arch','capsule'].includes(item.type))continue;item.segments=segments;obj.geometry.dispose?.();obj.geometry=createWorkshopGeometry(THREE,item.type,Math.max(.025,Number(item.w)||.22),Math.max(.025,Number(item.h)||.18),Math.max(.025,Number(item.d)||.22),segments);}save();renderWeapon();});
   $('#bfw-model-hands').addEventListener('change',()=>{weaponModel?.traverse(object=>{if(object.name==='leftHand'||object.name==='rightHand')object.visible=$('#bfw-model-hands').checked;});renderWeapon();});
   root.querySelectorAll('[data-add-weapon]').forEach(btn=>btn.addEventListener('click',()=>{
     const model=ensureWeapon(currentIndex()).model; const type=btn.dataset.addWeapon;
@@ -363,8 +543,33 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     host.addEventListener('wheel',e=>{e.preventDefault();onZoom(Math.exp(-e.deltaY*0.001));},{passive:false});
   }
   attachOrbit($('#bfw-weapon-stage'),(dx,dy)=>{weaponYaw+=dx*0.008;weaponPitch=Math.max(-1.2,Math.min(1.2,weaponPitch+dy*0.006));renderWeapon();},factor=>{weaponDistance=Math.max(.35,Math.min(4,weaponDistance*factor));$('#bfw-weapon-zoom').value=weaponDistance;$('#bfw-weapon-zoom-out').textContent=weaponDistance.toFixed(2)+'×';renderWeapon();});
+  const weaponCanvas=weaponViewport.renderer.domElement;
+  let weaponAxisDrag=null, weaponSuppressNextClick=false;
+  weaponCanvas.addEventListener('pointerdown',event=>{
+    if(event.button!==0)return;
+    const targets=[...selectedWeaponParts].map(name=>weaponModel?.getObjectByName(name)).filter(Boolean);
+    weaponGizmo.update(targets,$('#bfw-axis-visible').checked);
+    const drag=beginGizmoAxisDrag(THREE,event,weaponViewport,weaponGizmo,targets,weaponCanvas);
+    if(!drag)return;
+    weaponAxisDrag=drag;weaponSuppressNextClick=true;weaponCanvas.setPointerCapture?.(event.pointerId);event.preventDefault();event.stopPropagation();
+  },true);
+  weaponCanvas.addEventListener('pointermove',event=>{
+    if(!weaponAxisDrag||weaponAxisDrag.pointerId!==event.pointerId)return;
+    event.preventDefault();event.stopPropagation();
+    const delta=updateGizmoAxisDrag(weaponAxisDrag,event,$('#bfw-shift-step').value);
+    applyWeaponAxisDelta(weaponAxisDrag.axisIndex,delta,false);
+  },true);
+  const finishWeaponAxisDrag=event=>{
+    if(!weaponAxisDrag||weaponAxisDrag.pointerId!==event.pointerId)return;
+    if(!weaponAxisDrag.moved){const step=Math.max(.001,Number($('#bfw-shift-step').value)||.1);applyWeaponAxisDelta(weaponAxisDrag.axisIndex,step,false);}
+    weaponAxisDrag=null;save();renderWeaponControls();renderWeapon();event.preventDefault();event.stopPropagation();
+  };
+  weaponCanvas.addEventListener('pointerup',finishWeaponAxisDrag,true);
+  weaponCanvas.addEventListener('pointercancel',finishWeaponAxisDrag,true);
+
   const weaponPicker=new THREE.Raycaster(),weaponPointer=new THREE.Vector2();
   $('#bfw-weapon-stage').addEventListener('click',event=>{
+    if(weaponSuppressNextClick){weaponSuppressNextClick=false;return;}
     if(!weaponModel)return;const rect=weaponViewport.renderer.domElement.getBoundingClientRect();
     weaponPointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
     weaponPicker.setFromCamera(weaponPointer,weaponViewport.camera);
@@ -377,9 +582,38 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   let animModel=null, animController=null, animYaw=-0.58,animPitch=.22,animDistance=1,animFitDistance=.9,animPlay=false,animStart=0,animFrame=0,animPosition=0;
   const animRigCamera = new THREE.PerspectiveCamera(42, 1, 0.01, 100);
   const animGizmo=createSelectionGizmo(THREE,animViewport.scene);
+  const muzzleMarker=new THREE.Mesh(new THREE.SphereGeometry(.035,12,8),new THREE.MeshBasicMaterial({color:0xff9b37,depthTest:false,depthWrite:false}));
+  muzzleMarker.renderOrder=10020; muzzleMarker.frustumCulled=false; animViewport.scene.add(muzzleMarker);
+  const aimMarker=new THREE.Group();
+  const aimRing=new THREE.Mesh(new THREE.TorusGeometry(.085,.009,6,24),new THREE.MeshBasicMaterial({color:0x75e7ff,depthTest:false,depthWrite:false}));
+  aimRing.renderOrder=10020; aimMarker.add(aimRing);
+  const aimCrossH=new THREE.Mesh(new THREE.BoxGeometry(.22,.008,.008),new THREE.MeshBasicMaterial({color:0x75e7ff,depthTest:false,depthWrite:false}));
+  const aimCrossV=new THREE.Mesh(new THREE.BoxGeometry(.008,.22,.008),new THREE.MeshBasicMaterial({color:0x75e7ff,depthTest:false,depthWrite:false}));
+  aimCrossH.renderOrder=10020; aimCrossV.renderOrder=10020; aimMarker.add(aimCrossH,aimCrossV); animViewport.scene.add(aimMarker);
+  const aimRayGeometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);
+  const aimRay=new THREE.Line(aimRayGeometry,new THREE.LineBasicMaterial({color:0x75e7ff,transparent:true,opacity:.65,depthTest:false,depthWrite:false}));
+  aimRay.renderOrder=10019; animViewport.scene.add(aimRay);
   const animationName=()=>$('#bfw-action').value;
   const animPart=()=>$('#bfw-anim-part').value||'weapon';
   const actionEdit=()=>ensureWeapon(currentIndex()).animation;
+  function updateAimMarkers(){
+    if(!animModel||!animController)return;
+    const showMuzzle=$('#bfw-show-muzzle').checked;
+    const muzzle=animModel.getObjectByName('muzzle');
+    muzzleMarker.visible=!!(showMuzzle&&muzzle);
+    if(muzzleMarker.visible){animModel.updateMatrixWorld(true);muzzle.getWorldPosition(muzzleMarker.position);}
+    const showAim=$('#bfw-show-aim-center').checked;
+    aimMarker.visible=aimRay.visible=showAim;
+    if(showAim){
+      animRigCamera.updateMatrixWorld(true);
+      const origin=animRigCamera.getWorldPosition(new THREE.Vector3());
+      const direction=animRigCamera.getWorldDirection(new THREE.Vector3());
+      const point=origin.clone().addScaledVector(direction,3.25);
+      aimMarker.position.copy(point);
+      aimMarker.quaternion.copy(animRigCamera.quaternion);
+      aimRay.geometry.setFromPoints([origin,point]);
+    }
+  }
   const currentActionDuration=()=>{
     const stored=Number(actionEdit().durations?.[animationName()]);
     return Number.isFinite(stored) && stored >= 0.1
@@ -392,16 +626,18 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     animController=createWeaponAnimationPreviewModel(THREE,currentIndex(),animRigCamera);
     animModel=animController.model;
     animViewport.scene.add(animModel);
+    animController.setAiming($('#bfw-show-aim-center').checked);
     setAnimationHands();
     animModel.updateMatrixWorld(true);
     const bounds=new THREE.Box3().setFromObject(animModel),size=bounds.getSize(new THREE.Vector3());
     animFitDistance=Math.max(size.x,size.y,size.z,.22)*1.65;
-    buildAnimationPartSelect();renderAnimationAt(animPosition);updateAnimCamera();renderAnim();
+    buildAnimationPartSelect();ensureActionKeyframes(animationName());renderAnimationAt(animPosition);updateAnimCamera();renderAnim();
   }
   function setAnimationHands(){const show=$('#bfw-hands').checked;animModel?.traverse(obj=>{if(obj.name==='leftHand'||obj.name==='rightHand')obj.visible=show;});}
   function buildAnimationPartSelect(){
     const select=$('#bfw-anim-part');if(!select||!animModel)return;const current=select.value;select.innerHTML='';
     const seen=new Set(),model=ensureWeapon(currentIndex()).model,names=model.partNames||{},all=[];
+    const rootOption=document.createElement('option');rootOption.value='viewmodel';rootOption.textContent='VIEWMODEL / CÂMERA';select.appendChild(rootOption);seen.add('viewmodel');
     animModel.traverse(obj=>{if(!obj.name||obj===animModel||seen.has(obj.name))return;if(obj.isMesh||['weapon','leftHand','rightHand','magazine','bolt','pump'].includes(obj.name)){seen.add(obj.name);all.push(obj);}});
     for(const group of model.groupSets||[]){const members=all.filter(obj=>group.parts.includes(obj.name));if(!members.length)continue;const optgroup=document.createElement('optgroup');optgroup.label=group.name;for(const obj of members){const option=document.createElement('option');option.value=obj.name;option.textContent=names[obj.name]||obj.name;optgroup.appendChild(option);}select.appendChild(optgroup);}
     const grouped=new Set((model.groupSets||[]).flatMap(group=>group.parts));const other=document.createElement('optgroup');other.label='OUTRAS PEÇAS';for(const obj of all){if(grouped.has(obj.name))continue;const option=document.createElement('option');option.value=obj.name;option.textContent=names[obj.name]||obj.name;other.appendChild(option);}if(other.children.length)select.appendChild(other);
@@ -409,6 +645,31 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   }
   function trackKeys(){const action=animationName();return actionEdit().tracks[action] ||= {};}
   function partTrack(){const part=animPart();return trackKeys()[part] ||= {keys:[]};}
+  function ensureActionKeyframes(action=animationName(),force=false){
+    if(!animController||!animModel)return false;
+    const animation=actionEdit();animation.tracks ||= {};animation.tracks[action] ||= {};
+    const tracks=animation.tracks[action];
+    if(animation.bakedActions?.[action]&&!force)return false;
+    const duration=Math.max(.1,Math.min(5,Number(animation.durations?.[action])||1));
+    const times=Array.from({length:11},(_,i)=>i/10),parts=[];const seen=new Set();
+    animModel.traverse(object=>{if(!object.name||(object===animModel&&object.name!=='viewmodel')||(!object.isMesh&&!object.isGroup)||seen.has(object.name))return;seen.add(object.name);parts.push(object.name);});
+    const baked=force?{}:{...tracks};
+    for(const part of parts){
+      if(!force&&Array.isArray(tracks[part]?.keys)&&tracks[part].keys.length)continue;
+      const keys=[];
+      for(const t of times){animController.setAction(action,t,duration);const pose=animController.samplePose(part);if(pose)keys.push({t,pos:pose.pos,rot:pose.rot,scale:pose.scale});}
+      if(keys.length<2)continue;
+      const first=keys[0];
+      const animated=keys.some(key=>['pos','rot','scale'].some(kind=>key[kind].some((value,index)=>Math.abs(value-first[kind][index])>.0005)));
+      if(animated)baked[part]={keys:JSON.parse(JSON.stringify(keys)),baseKeys:JSON.parse(JSON.stringify(keys))};
+    }
+    animation.tracks[action]=baked;
+    animation.bakedActions ||= {};animation.bakedActions[action]=true;
+    animController.setAction(animationName(),animPosition,currentActionDuration());
+    if(action===animationName()){renderAnimationControls();renderAnimationAt(animPosition);}
+    save();
+    return true;
+  }
   function renderTimelineDots(){
     const host=$('#bfw-timeline-dots');if(!host)return;host.innerHTML='';
     const tracks=trackKeys();let total=0;
@@ -417,7 +678,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
       total+=track.keys.length;
       const row=document.createElement('div');row.className='bfw-timeline-row';
       const label=document.createElement('span');label.textContent=ensureWeapon(currentIndex()).model.partNames?.[part]||part;row.appendChild(label);
-      for(const key of track.keys){const dot=document.createElement('button');dot.className='bfw-key-dot'+(part===animPart()&&Math.abs(key.t-animPosition)<.02?' active':'');dot.title=`${part} · ${key.t.toFixed(2)}s`;dot.dataset.part=part;dot.dataset.time=String(key.t);dot.addEventListener('click',()=>{if($('#bfw-anim-part').value!==part){$('#bfw-anim-part').value=part;renderAnimationControls();}animPosition=key.t;$('#bfw-time').value=key.t;renderAnimationAt(key.t);renderAnimationControls();});row.appendChild(dot);}
+      for(const key of track.keys){const dot=document.createElement('button');dot.className='bfw-key-dot'+(part===animPart()&&Math.abs(key.t-animPosition)<.02?' active':'');dot.title=`${part} · ${key.t.toFixed(2)}s`;dot.dataset.part=part;dot.dataset.time=String(key.t);dot.addEventListener('click',()=>{animPlay=false;cancelAnimationFrame(animFrame);if($('#bfw-anim-part').value!==part){$('#bfw-anim-part').value=part;}selectedAnimKeyTime=key.t;animPosition=key.t;$('#bfw-time').value=key.t;renderAnimationAt(key.t);renderAnimationControls();});row.appendChild(dot);}
       host.appendChild(row);
     }
     if(!total)host.textContent='Sem quadros-chave. Adicione um quadro para a peça selecionada.';
@@ -430,9 +691,13 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     for(const [part,track] of Object.entries(tracks)){
       const obj=animModel.getObjectByName(part);if(!obj)continue;
       const value=interpolatedKey(track.keys,animPosition);if(!value)continue;
-      obj.position.add(new THREE.Vector3(...value.pos));
-      obj.rotation.x+=value.rot[0];obj.rotation.y+=value.rot[1];obj.rotation.z+=value.rot[2];
-      obj.scale.multiply(new THREE.Vector3(...value.scale));
+      const baseValue=Array.isArray(track.baseKeys)?interpolatedKey(track.baseKeys,animPosition):null;
+      const position=baseValue?value.pos.map((v,i)=>v-baseValue.pos[i]):value.pos;
+      const rotation=baseValue?value.rot.map((v,i)=>v-baseValue.rot[i]):value.rot;
+      const scale=baseValue?value.scale.map((v,i)=>v/Math.max(.0001,baseValue.scale[i])):value.scale;
+      obj.position.add(new THREE.Vector3(...position));
+      obj.rotation.x+=rotation[0];obj.rotation.y+=rotation[1];obj.rotation.z+=rotation[2];
+      obj.scale.multiply(new THREE.Vector3(...scale));
     }
     if(!animPlay){const keys=tracks[animPart()]?.keys||[];$('#bfw-key-list').textContent=keys.length?keys.map(k=>`${k.t.toFixed(2)}s · posição ${k.pos.map(v=>v.toFixed(2)).join(', ')} · rotação ${k.rot.map(v=>v.toFixed(2)).join(', ')}`).join('\n'):'Sem quadros-chave para esta peça/ação.';}
     $('#bfw-timeline-dots').querySelectorAll('.bfw-key-dot').forEach(dot=>dot.classList.toggle('active',dot.dataset.part===animPart()&&Math.abs(Number(dot.dataset.time)-animPosition)<.02));
@@ -441,26 +706,73 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   }
   const animTarget=new THREE.Vector3(.28,-.27,.35);
   function updateAnimCamera(){const dist=animFitDistance/animDistance,cp=Math.cos(animPitch);animViewport.camera.position.set(animTarget.x+Math.sin(animYaw)*cp*dist,animTarget.y+Math.sin(animPitch)*dist,animTarget.z+Math.cos(animYaw)*cp*dist);animViewport.camera.lookAt(animTarget);}
-  function renderAnim(){if(animModel){updateAnimCamera();animViewport.renderer.render(animViewport.scene,animViewport.camera);}}
+  function renderAnim(){if(animModel){updateAnimCamera();animGizmo.update([animModel.getObjectByName(animPart())],$('#bfw-anim-axis-visible').checked);updateAimMarkers();animViewport.renderer.render(animViewport.scene,animViewport.camera);}}
+  let selectedAnimKeyTime=null;
+  function ensureAnimationKeyAtPlayhead(){
+    const keys=partTrack().keys;
+    let key=selectedAnimKeyTime==null?null:keys.find(item=>Math.abs(item.t-selectedAnimKeyTime)<.002);
+    if(!key)key=keys.find(item=>Math.abs(item.t-animPosition)<.015);
+    if(!key){const base=interpolatedKey(partTrack().baseKeys,animPosition);key={t:animPosition,pos:[...(base?.pos||[0,0,0])],rot:[...(base?.rot||[0,0,0])],scale:[...(base?.scale||[1,1,1])]};keys.push(key);keys.sort((a,b)=>a.t-b.t);}
+    selectedAnimKeyTime=key.t;return key;
+  }
+  function applyAnimationAxisDelta(axisIndex,delta,persist=false){
+    if(Math.abs(delta)<1e-8)return;
+    const key=ensureAnimationKeyAtPlayhead(),target=animModel?.getObjectByName(animPart());
+    const localDelta=new THREE.Vector3(axisIndex===0?delta:0,axisIndex===1?delta:0,axisIndex===2?delta:0);
+    if(target?.parent)localDelta.applyQuaternion(target.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+    const values=localDelta.toArray();for(let i=0;i<3;i++)key.pos[i]=(Number(key.pos[i])||0)+values[i];
+    animPosition=key.t;$('#bfw-time').value=key.t;
+    renderAnimationAt(animPosition);renderTimelineDots();
+    if(persist)save();
+  }
+
   function renderAnimationControls(){
-    const box=$('#bfw-animation-controls');if(!box)return;box.innerHTML='';const keys=partTrack().keys;let key=keys.find(k=>Math.abs(k.t-animPosition)<.015);const value=key||{pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]};
+    const box=$('#bfw-animation-controls');if(!box)return;box.innerHTML='';const keys=partTrack().keys;let key=selectedAnimKeyTime==null?null:keys.find(k=>Math.abs(k.t-selectedAnimKeyTime)<.002);if(!key)key=keys.find(k=>Math.abs(k.t-animPosition)<.015);const value=key||{pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]};
     const specs=[['POSIÇÃO X','pos',0,-1.5,1.5],['POSIÇÃO Y','pos',1,-1.5,1.5],['POSIÇÃO Z','pos',2,-1.5,1.5],['ROTAÇÃO X','rot',0,-3.14,3.14],['ROTAÇÃO Y','rot',1,-3.14,3.14],['ROTAÇÃO Z','rot',2,-3.14,3.14],['ESCALA X','scale',0,.2,2.5],['ESCALA Y','scale',1,.2,2.5],['ESCALA Z','scale',2,.2,2.5]];
-    for(const [label,kind,index,min,max] of specs){const field=document.createElement('div');field.className='bfw-field';const head=document.createElement('label');head.textContent=label;const out=document.createElement('output');out.textContent=Number(value[kind][index]).toFixed(2);head.appendChild(out);const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=.01;input.value=value[kind][index];input.addEventListener('input',()=>{out.textContent=Number(input.value).toFixed(2);if(!key){key={t:animPosition,pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]};keys.push(key);}key[kind][index]=Number(input.value);keys.sort((a,b)=>a.t-b.t);save();renderAnimationAt(animPosition);});field.append(head,input);box.appendChild(field);}
+    if(key){const field=document.createElement('div');field.className='bfw-field';const head=document.createElement('label');head.textContent='TEMPO DO QUADRO';const out=document.createElement('output');out.textContent=Number(key.t).toFixed(2)+'s';head.appendChild(out);const input=document.createElement('input');input.type='range';input.min=0;input.max=1;input.step=.01;input.value=key.t;input.addEventListener('input',()=>{key.t=Number(input.value);selectedAnimKeyTime=key.t;animPosition=key.t;$('#bfw-time').value=key.t;out.textContent=key.t.toFixed(2)+'s';keys.sort((a,b)=>a.t-b.t);save();renderAnimationAt(animPosition);renderTimelineDots();});field.append(head,input);box.appendChild(field);}
+    for(const [label,kind,index,min,max] of specs){const field=document.createElement('div');field.className='bfw-field';const head=document.createElement('label');head.textContent=label;const out=document.createElement('output');out.textContent=Number(value[kind][index]).toFixed(2);head.appendChild(out);const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=.01;input.value=value[kind][index];input.addEventListener('input',()=>{out.textContent=Number(input.value).toFixed(2);if(!key){const base=interpolatedKey(partTrack().baseKeys,animPosition);key={t:animPosition,pos:[...(base?.pos||[0,0,0])],rot:[...(base?.rot||[0,0,0])],scale:[...(base?.scale||[1,1,1])]};keys.push(key);}selectedAnimKeyTime=key.t;key[kind][index]=Number(input.value);keys.sort((a,b)=>a.t-b.t);save();renderAnimationAt(animPosition);});field.append(head,input);box.appendChild(field);}
     renderTimelineDots();
   }
   function previewAnimation(){animPlay=true;const duration=currentActionDuration();animStart=performance.now()-animPosition*duration*1000;cancelAnimationFrame(animFrame);const tick=now=>{if(!animPlay)return;const t=Math.min(1,(now-animStart)/(duration*1000));$('#bfw-time').value=t;animPosition=t;renderAnimationAt(t);if(t>=1){animPlay=false;return;}animFrame=requestAnimationFrame(tick);};animFrame=requestAnimationFrame(tick);}
   $('#bfw-hands').addEventListener('change',()=>{setAnimationHands();renderAnim();});
   $('#bfw-anim-axis-visible').addEventListener('change',()=>{animGizmo.update([animModel?.getObjectByName(animPart())],$('#bfw-anim-axis-visible').checked);renderAnim();});
-  $('#bfw-action').addEventListener('change',()=>{animPosition=0;$('#bfw-time').value=0;$('#bfw-action-duration').value=currentActionDuration();renderAnimationControls();renderAnimationAt(0);});
+  $('#bfw-show-muzzle').addEventListener('change',()=>{updateAimMarkers();renderAnim();});
+  $('#bfw-show-aim-center').addEventListener('change',()=>{animController?.setAiming($('#bfw-show-aim-center').checked);renderAnimationAt(animPosition);updateAimMarkers();renderAnim();});
+  $('#bfw-action').addEventListener('change',()=>{selectedAnimKeyTime=null;animPosition=0;$('#bfw-time').value=0;$('#bfw-action-duration').value=currentActionDuration();ensureActionKeyframes(animationName());renderAnimationControls();renderAnimationAt(0);});
   $('#bfw-action-duration').addEventListener('change',()=>{const value=Math.max(.1,Math.min(5,Number($('#bfw-action-duration').value)||1));actionEdit().durations ||= {};actionEdit().durations[animationName()]=value;$('#bfw-action-duration').value=value;save();});
-  $('#bfw-anim-part').addEventListener('change',()=>{renderAnimationControls();renderAnimationAt(animPosition);});
+  $('#bfw-anim-part').addEventListener('change',()=>{selectedAnimKeyTime=null;renderAnimationControls();renderAnimationAt(animPosition);});
+  const animCanvas=animViewport.renderer.domElement;
+  let animAxisDrag=null, animSuppressNextClick=false;
+  animCanvas.addEventListener('pointerdown',event=>{
+    if(event.button!==0)return;
+    const targets=[animModel?.getObjectByName(animPart())].filter(Boolean);
+    animGizmo.update(targets,$('#bfw-anim-axis-visible').checked);
+    const drag=beginGizmoAxisDrag(THREE,event,animViewport,animGizmo,targets,animCanvas);
+    if(!drag)return;
+    animAxisDrag=drag;animSuppressNextClick=true;animCanvas.setPointerCapture?.(event.pointerId);event.preventDefault();event.stopPropagation();
+  },true);
+  animCanvas.addEventListener('pointermove',event=>{
+    if(!animAxisDrag||animAxisDrag.pointerId!==event.pointerId)return;
+    event.preventDefault();event.stopPropagation();
+    const delta=updateGizmoAxisDrag(animAxisDrag,event,$('#bfw-shift-step').value);
+    applyAnimationAxisDelta(animAxisDrag.axisIndex,delta,false);
+  },true);
+  const finishAnimAxisDrag=event=>{
+    if(!animAxisDrag||animAxisDrag.pointerId!==event.pointerId)return;
+    if(!animAxisDrag.moved){const step=Math.max(.001,Number($('#bfw-shift-step').value)||.1);applyAnimationAxisDelta(animAxisDrag.axisIndex,step,false);}
+    animAxisDrag=null;save();renderAnimationControls();event.preventDefault();event.stopPropagation();
+  };
+  animCanvas.addEventListener('pointerup',finishAnimAxisDrag,true);
+  animCanvas.addEventListener('pointercancel',finishAnimAxisDrag,true);
+
   const animPicker=new THREE.Raycaster(),animPointer=new THREE.Vector2();
-  $('#bfw-animation-stage').addEventListener('click',event=>{if(!animModel)return;const rect=animViewport.renderer.domElement.getBoundingClientRect();animPointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);animPicker.setFromCamera(animPointer,animViewport.camera);const hit=animPicker.intersectObject(animModel,true).find(item=>item.object.name&&item.object.isMesh);if(hit){$('#bfw-anim-part').value=hit.object.name;renderAnimationControls();renderAnimationAt(animPosition);}});
-  $('#bfw-time').addEventListener('input',()=>{animPlay=false;cancelAnimationFrame(animFrame);animPosition=Number($('#bfw-time').value);renderAnimationControls();renderAnimationAt(animPosition);});
+  $('#bfw-animation-stage').addEventListener('click',event=>{if(animSuppressNextClick){animSuppressNextClick=false;return;}if(!animModel)return;const rect=animViewport.renderer.domElement.getBoundingClientRect();animPointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);animPicker.setFromCamera(animPointer,animViewport.camera);const hit=animPicker.intersectObject(animModel,true).find(item=>item.object.name&&item.object.isMesh);if(hit){$('#bfw-anim-part').value=hit.object.name;renderAnimationControls();renderAnimationAt(animPosition);}});
+  $('#bfw-time').addEventListener('input',()=>{animPlay=false;cancelAnimationFrame(animFrame);animPosition=Number($('#bfw-time').value);const current=partTrack().keys.find(k=>Math.abs(k.t-animPosition)<.015);selectedAnimKeyTime=current?.t??null;renderAnimationControls();renderAnimationAt(animPosition);});
   $('#bfw-play-animation').addEventListener('click',previewAnimation);
   $('#bfw-stop-animation').addEventListener('click',()=>{animPlay=false;cancelAnimationFrame(animFrame);renderAnimationAt(animPosition);});
-  $('#bfw-add-key').addEventListener('click',()=>{const keys=partTrack().keys;const existing=keys.find(k=>Math.abs(k.t-animPosition)<.02);if(!existing)keys.push({t:animPosition,pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]});keys.sort((a,b)=>a.t-b.t);save();renderAnimationControls();renderAnimationAt(animPosition);});
-  $('#bfw-delete-key').addEventListener('click',()=>{const track=partTrack();track.keys=track.keys.filter(k=>Math.abs(k.t-animPosition)>.025);save();renderAnimationControls();renderAnimationAt(animPosition);});
+  $('#bfw-add-key').addEventListener('click',()=>{const track=partTrack(),keys=track.keys;let key=keys.find(k=>Math.abs(k.t-animPosition)<.015);if(!key){const base=interpolatedKey(track.baseKeys,animPosition);key={t:animPosition,pos:[...(base?.pos||[0,0,0])],rot:[...(base?.rot||[0,0,0])],scale:[...(base?.scale||[1,1,1])]};keys.push(key);}selectedAnimKeyTime=key.t;keys.sort((a,b)=>a.t-b.t);save();renderAnimationControls();renderAnimationAt(animPosition);});
+  $('#bfw-delete-key').addEventListener('click',()=>{const track=partTrack(),target=selectedAnimKeyTime??animPosition;track.keys=track.keys.filter(k=>Math.abs(k.t-target)>.002);selectedAnimKeyTime=null;save();renderAnimationControls();renderAnimationAt(animPosition);});
+  $('#bfw-bake-animation').addEventListener('click',()=>{const ok=ensureActionKeyframes(animationName(),true);status(ok?'Movimento procedural extraído novamente em quadros editáveis.':'Não foi possível extrair a animação.');});
   bindZoom('#bfw-anim-zoom','#bfw-anim-zoom-out',v=>{animDistance=v;renderAnim();});
   attachOrbit($('#bfw-animation-stage'),(dx,dy)=>{animYaw+=dx*.008;animPitch=Math.max(-1.1,Math.min(1.1,animPitch+dy*.006));renderAnim();},factor=>{animDistance=Math.max(.35,Math.min(4,animDistance*factor));$('#bfw-anim-zoom').value=animDistance;$('#bfw-anim-zoom-out').textContent=animDistance.toFixed(2)+'×';renderAnim();});
 
@@ -489,7 +801,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     } catch(error){ console.warn('Workshop map preview:',error); }
     if(!mapBase){mapBase=new THREE.Group();const floor=new THREE.Mesh(new THREE.BoxGeometry(400,.25,400),new THREE.MeshStandardMaterial({color:0x39454a}));floor.position.y=-.18;mapBase.add(floor);}
     let baseIndex=0;
-    mapBase.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=false;const id=`base_${baseIndex++}`;object.userData.workshopMapId=id;if(!object.userData.workshopBaseTransform)object.userData.workshopBaseTransform={pos:object.position.clone(),rot:object.rotation.clone(),scale:object.scale.clone()};if(mapRecord().hiddenBase.includes(id))object.visible=false;const edit=mapRecord().baseEdits[id];if(edit){const base=object.userData.workshopBaseTransform,pos=edit.pos||[0,0,0],rot=edit.rot||[0,0,0],scale=edit.scale||[1,1,1];object.position.set(base.pos.x+(pos[0]||0),base.pos.y+(pos[1]||0),base.pos.z+(pos[2]||0));object.rotation.set(base.rot.x+(rot[0]||0),base.rot.y+(rot[1]||0),base.rot.z+(rot[2]||0));object.scale.set(base.scale.x*(scale[0]||1),base.scale.y*(scale[1]||1),base.scale.z*(scale[2]||1));}}});
+    mapBase.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=false;const id=`base_${baseIndex++}`;object.userData.workshopMapId=id;if(!object.userData.workshopBaseTransform)object.userData.workshopBaseTransform={pos:object.position.clone(),rot:object.rotation.clone(),scale:object.scale.clone(),visible:object.visible};const base=object.userData.workshopBaseTransform;object.position.copy(base.pos);object.rotation.copy(base.rot);object.scale.copy(base.scale);object.visible=(base.visible!==false)&&!mapRecord().hiddenBase.includes(id);const edit=mapRecord().baseEdits[id];if(edit){const pos=edit.pos||[0,0,0],rot=edit.rot||[0,0,0],scale=edit.scale||[1,1,1];object.position.set(base.pos.x+(pos[0]||0),base.pos.y+(pos[1]||0),base.pos.z+(pos[2]||0));object.rotation.set(base.rot.x+(rot[0]||0),base.rot.y+(rot[1]||0),base.rot.z+(rot[2]||0));object.scale.set(base.scale.x*(scale[0]||1),base.scale.y*(scale[1]||1),base.scale.z*(scale[2]||1));}}});
     mapBase.updateMatrixWorld(true);
     const mapBounds = new THREE.Box3().setFromObject(mapBase);
     if (!mapBounds.isEmpty()) {
@@ -499,6 +811,26 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
       mapFitHalf = Math.max(24, mapSize.x * 0.58, mapSize.z * 0.58);
       mapEditRange = Math.max(220, mapFitHalf * 1.5);
     } else { mapTarget.set(0,0,0); mapFitHalf=220; mapEditRange=330; }
+    const record=mapRecord();
+    if(!record.defaultMarkersInitialized){
+      const center=mapBounds.isEmpty()?new THREE.Vector3():mapBounds.getCenter(new THREE.Vector3());
+      const size=mapBounds.isEmpty()?new THREE.Vector3(40,0,40):mapBounds.getSize(new THREE.Vector3());
+      const markerSpecs=[
+        ['player-spawn','Spawn do jogador',center.x,center.z+size.z*.10],
+        ['npc-spawn','Spawn de NPC',center.x+size.x*.12,center.z],
+        ['zombie-spawn','Spawn de zumbis',center.x-size.x*.24,center.z-size.z*.22],
+        ['weapon-wall','Parede de armas',center.x+size.x*.20,center.z+size.z*.12],
+        ['window','Janela / barricada',center.x-size.x*.16,center.z+size.z*.20],
+        ['mystery-box','Caixa misteriosa',center.x+size.x*.06,center.z-size.z*.18],
+        ['pack-a-punch','Pack-a-Punch',center.x-size.x*.08,center.z-size.z*.12],
+        ['ammo-station','Estação de munição',center.x+size.x*.25,center.z-size.z*.06],
+        ['objective','Objetivo',center.x,center.z-size.z*.28]
+      ];
+      for(const [type,name,x,z] of markerSpecs){if(record.props.some(item=>item.type===type))continue;record.props.push({type,name,x,y:0,z,w:1,h:1,d:1,rotation:0,logic:true,isDefault:true});}
+      record.defaultMarkersInitialized=true;
+      record.logic=record.props.filter(item=>item.logic||['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch','ammo-station','objective'].includes(item.type));
+      save();
+    }
     mapViewport.scene.add(mapBase);
     mapViewport.scene.add(mapProps);
     updateMapGrid();
@@ -506,15 +838,34 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   }
   function makeMapProp(item,index){
     const type=item.type||'cube';let geometry;const w=Math.max(.2,Number(item.w)||2),h=Math.max(.2,Number(item.h)||2),d=Math.max(.2,Number(item.d)||2);
-    const logic=['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch'].includes(type);
-    if(type==='cylinder')geometry=new THREE.CylinderGeometry(w/2,w/2,h,Math.max(3,Math.min(64,Number(item.segments)||16)));
-    else if(type==='sphere'||logic)geometry=new THREE.SphereGeometry(logic ? 0.48 : Math.max(w,h,d)/2,logic?12:16,logic?8:12);
-    else geometry=new THREE.BoxGeometry(w,h,d);
-    const palette={crate:0x8a6748,wall:0x78858c,cover:0x466777,platform:0x858b82,cube:0x8b9499,cylinder:0x8b9499,sphere:0x8b9499,'player-spawn':0x48c7ff,'npc-spawn':0x64df91,'zombie-spawn':0xd64d4d,'weapon-wall':0xe8b34e,window:0x5cc3c9,'mystery-box':0x9a75db,'pack-a-punch':0xc88bff};
-    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:mapSelected===index?0xffbd58:(Number(item.color)||palette[type]||0x8b9499),roughness:.78,emissive:logic?(Number(item.color)||palette[type]):0,emissiveIntensity:logic ? 0.18 : 0}));
-    mesh.name=item.name||`${type}_${index}`;mesh.position.set(Number(item.x)||0,(Number(item.y)||0)+(logic ? 0.5 : h/2),Number(item.z)||0);mesh.rotation.y=Number(item.rotation)||0;mesh.userData.mapItemIndex=index;mesh.userData.workshopMapProp=true;mesh.castShadow=false;mesh.receiveShadow=false;return mesh;
+    const logic=['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch','ammo-station','objective'].includes(type);
+    if(logic) geometry=new THREE.SphereGeometry(0.48,12,8);
+    else geometry=createWorkshopGeometry(THREE,type,w,h,d,item.segments);
+    const palette={crate:0x8a6748,wall:0x78858c,cover:0x466777,platform:0x858b82,cube:0x8b9499,cylinder:0x8b9499,sphere:0x8b9499,triangle:0x8b9499,rightTriangle:0x8b9499,hollowCube:0x8b9499,hollowCylinder:0x8b9499,cone:0x8b9499,pyramid:0x8b9499,torus:0x8b9499,wedge:0x8b9499,equilateralTriangle:0x8b9499,scaleneTriangle:0x8b9499,trapezoid:0x8b9499,hexagon:0x8b9499,pentagon:0x8b9499,capsule:0x8b9499,octahedron:0x8b9499,dodecahedron:0x8b9499,icosahedron:0x8b9499,pipe:0x8b9499,barrier:0x777f88,lamp:0xc9a65e,console:0x687f8a,table:0x8a6748,bench:0x8a6748,stairs:0x777f88,ramp:0x777f88,pillar:0x777f88,arch:0x777f88,bridge:0x777f88,fence:0x777f88,door:0x777f88,barrel:0x8a6748,sandbags:0x8a8062,'player-spawn':0x48c7ff,'npc-spawn':0x64df91,'zombie-spawn':0xd64d4d,'weapon-wall':0xe8b34e,window:0x5cc3c9,'mystery-box':0x9a75db,'pack-a-punch':0xc88bff,'ammo-station':0x3fc9cb,objective:0xf0e16c};
+    const markerColor=Number(item.color)||palette[type]||0x8b9499;
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:mapSelected===index?0xffbd58:markerColor,roughness:.78,side:['hollowCube','hollowCylinder','pipe'].includes(type)?THREE.DoubleSide:THREE.FrontSide,emissive:logic?markerColor:0,emissiveIntensity:logic ? 0.18 : 0}));
+    mesh.name=item.name||`${type}_${index}`;mesh.position.set(Number(item.x)||0,(Number(item.y)||0)+(logic ? 0.5 : h/2),Number(item.z)||0);mesh.rotation.y=Number(item.rotation)||0;mesh.userData.mapItemIndex=index;mesh.userData.workshopMapProp=true;mesh.castShadow=false;mesh.receiveShadow=false;
+    if(logic){
+      const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+      const ctx=canvas.getContext('2d');ctx.clearRect(0,0,512,128);ctx.fillStyle='#07131ddd';ctx.strokeStyle=`#${markerColor.toString(16).padStart(6,'0')}`;ctx.lineWidth=6;
+      const radius=18;ctx.beginPath();ctx.moveTo(radius,8);ctx.lineTo(512-radius,8);ctx.quadraticCurveTo(504,8,504,8+radius);ctx.lineTo(504,120-radius);ctx.quadraticCurveTo(504,120,512-radius,120);ctx.lineTo(radius,120);ctx.quadraticCurveTo(8,120,8,120-radius);ctx.lineTo(8,8+radius);ctx.quadraticCurveTo(8,8,radius,8);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.fillStyle='#f4f7fa';ctx.font='bold 38px system-ui,Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(item.name||type).toUpperCase().slice(0,22),256,66,470);
+      const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+      const label=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false, toneMapped:false}));label.position.set(0,1.12,0);label.scale.set(7.2,1.8,1);label.renderOrder=10000;label.raycast=()=>{};label.userData.workshopLabel=true;mesh.add(label);
+    }
+    return mesh;
   }
-  function renderMapProps(){for(const child of [...mapProps.children]){mapProps.remove(child);child.geometry?.dispose?.();if(Array.isArray(child.material))child.material.forEach(m=>m.dispose?.());else child.material?.dispose?.();}mapItems().forEach((item,index)=>mapProps.add(makeMapProp(item,index)));}
+  function renderMapProps(){
+    for(const child of [...mapProps.children]){
+      mapProps.remove(child);
+      child.traverse?.(object=>{
+        object.geometry?.dispose?.();
+        const materials=Array.isArray(object.material)?object.material:[object.material];
+        for(const material of materials){if(!material)continue;material.map?.dispose?.();material.dispose?.();}
+      });
+    }
+    mapItems().forEach((item,index)=>mapProps.add(makeMapProp(item,index)));
+  }
   function updateMapCamera(){
     const aspect=Math.max(.5,($('#bfw-map-stage').clientWidth||700)/Math.max(1,$('#bfw-map-stage').clientHeight||450));
     if(map3D){
@@ -527,7 +878,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     }
     mapViewport.camera.updateProjectionMatrix();mapViewport.camera.updateMatrixWorld(true);
   }
-  function renderMap(){updateMapCamera();mapViewport.renderer.render(mapViewport.scene,mapViewport.camera);}
+  function renderMap(){updateMapCamera();const selected=mapBaseSelected?[mapBaseSelected]:[mapProps.children.find(obj=>obj.userData.mapItemIndex===mapSelected)];mapGizmo.update(selected,$('#bfw-map-axis-visible').checked);mapViewport.renderer.render(mapViewport.scene,mapViewport.camera);}
   function renderMapControls(){
     const box=$('#bfw-map-controls');box.innerHTML='';
     if(mapBaseSelected){
@@ -541,12 +892,36 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     for(const [label,key,min,max,step] of fields){const c=document.createElement('div');c.className='bfw-field';const h=document.createElement('label');h.textContent=label;const o=document.createElement('output');o.textContent=Number(item[key]??0).toFixed(2);h.appendChild(o);const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=Number(item[key]??0);input.addEventListener('input',()=>{let val=Number(input.value);if(key==='x'||key==='z')val=snapToGrid(val,$('#bfw-map-grid-snap').checked,$('#bfw-map-grid-size').value);item[key]=val;o.textContent=val.toFixed(2);renderMapProps();mapGizmo.update([mapProps.children.find(obj=>obj.userData.mapItemIndex===mapSelected)],$('#bfw-map-axis-visible').checked);renderMap();save();});c.append(h,input);box.append(c);}
     $('#bfw-map-info').textContent=`Selecionado: ${item.name||item.type}\nTipo: ${item.type}\nÍndice: ${mapSelected}\n${item.logic?'Entidade lógica do mapa':''}`;mapGizmo.update([mapProps.children.find(obj=>obj.userData.mapItemIndex===mapSelected)],$('#bfw-map-axis-visible').checked);
   }
+  function applyMapAxisDelta(axisIndex,delta,persist=false){
+    if(Math.abs(delta)<1e-8)return;
+    if(mapBaseSelected){
+      const id=mapBaseSelected.userData.workshopMapId,record=mapRecord();record.baseEdits[id] ||= {pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]};
+      const localDelta=new THREE.Vector3(axisIndex===0?delta:0,axisIndex===1?delta:0,axisIndex===2?delta:0);
+      if(mapBaseSelected.parent)localDelta.applyQuaternion(mapBaseSelected.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+      const values=localDelta.toArray();for(let i=0;i<3;i++)record.baseEdits[id].pos[i]=(Number(record.baseEdits[id].pos[i])||0)+values[i];
+      mapBaseSelected.position.add(localDelta);
+    }else if(mapSelected>=0){const item=mapItems()[mapSelected],axis=['x','y','z'][axisIndex];item[axis]=(Number(item[axis])||0)+delta;renderMapProps();}
+    if(persist)save();renderMap();
+  }
+
   function mapPoint(e){const rect=mapViewport.renderer.domElement.getBoundingClientRect();mapPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);mapRaycaster.setFromCamera(mapPointer,mapViewport.camera);return mapRaycaster.ray.intersectPlane(mapGround,mapGroundPoint)?.clone()||null;}
-  function addMapItem(type,point){const logic=['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch'].includes(type);const item={type,name:`${type}_${Date.now().toString(36)}`,x:snapToGrid(point.x,$('#bfw-map-grid-snap').checked,$('#bfw-map-grid-size').value),y:0,z:snapToGrid(point.z,$('#bfw-map-grid-snap').checked,$('#bfw-map-grid-size').value),w:type==='wall'?8:type==='platform'?6:3,h:type==='wall'?3.2:(type==='platform' ? 0.8 : 2),d:type==='wall'?0.7:(type==='platform'?6:3),rotation:0,logic};mapItems().push(item);mapSelected=mapItems().length-1;save();renderMapProps();renderMapControls();renderMap();}
+  function addMapItem(type,point){
+    const logic=['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch','ammo-station','objective'].includes(type);
+    const dims={wall:[8,3.2,.7],platform:[6,.8,6],stairs:[5,2,4],ramp:[5,2,4],pillar:[1.4,4,1.4],arch:[4,3,1],bridge:[8,.7,4],fence:[5,2,.3],door:[1.5,3,.35],crate:[2,2,2],barrel:[1.2,2,1.2],sandbags:[2,1,1.4],triangle:[3,2,2],rightTriangle:[3,2,2],equilateralTriangle:[3,2.6,2],scaleneTriangle:[3,2.4,2],trapezoid:[3,2,2],hexagon:[2.5,2.5,2],pentagon:[2.5,2.5,2],wedge:[3,2,2],hollowCube:[3,3,3],hollowCylinder:[2.5,2.5,2.5],pipe:[.7,3,.7],cone:[2,2.5,2],pyramid:[3,2.5,3],torus:[3,1,3],capsule:[1.2,2.8,1.2],octahedron:[2,2,2],dodecahedron:[2,2,2],icosahedron:[2,2,2],lamp:[.8,2.5,.8],barrier:[4,1.2,.5],console:[1.8,1.4,1],table:[2.8,1.2,1.8],bench:[2.2,1,1]};
+    const [w,h,d]=dims[type]||[3,2,3];
+    const item={type,name:`${type}_${Date.now().toString(36)}`,x:snapToGrid(point.x,$('#bfw-map-grid-snap').checked,$('#bfw-map-grid-size').value),y:0,z:snapToGrid(point.z,$('#bfw-map-grid-snap').checked,$('#bfw-map-grid-size').value),w,h,d,segments:Math.max(3,Math.min(64,Math.round(Number($('#bfw-map-segments').value)||16))),rotation:0,logic};
+    mapItems().push(item);syncMapLogic();mapSelected=mapItems().length-1;save();renderMapProps();renderMapControls();renderMap();
+  }
   function selectMapProp(point){let best=-1,bestScore=Infinity;for(let i=0;i<mapItems().length;i++){const it=mapItems()[i],score=Math.hypot(it.x-point.x,it.z-point.z);if(score<Math.max(it.w,it.d)*.55+1.5&&score<bestScore){best=i;bestScore=score;}}mapSelected=best;}
   const mapCanvas=mapViewport.renderer.domElement;
   mapCanvas.addEventListener('pointerdown',e=>{
     if(e.button===2){mapDrag=map3D?{orbit:true,id:e.pointerId,x:e.clientX,y:e.clientY}:{pan:true,id:e.pointerId,x:e.clientX,y:e.clientY};mapCanvas.setPointerCapture?.(e.pointerId);return;}if(e.button===1){mapDrag={pan:true,id:e.pointerId,x:e.clientX,y:e.clientY};mapCanvas.setPointerCapture?.(e.pointerId);return;}
+    if(mapTool==='select'){
+      const selectedObjects=mapBaseSelected?[mapBaseSelected]:[mapProps.children.find(obj=>obj.userData.mapItemIndex===mapSelected)];
+      mapGizmo.update(selectedObjects,$('#bfw-map-axis-visible').checked);
+      const axisDrag=beginGizmoAxisDrag(THREE,e,mapViewport,mapGizmo,selectedObjects,mapCanvas);
+      if(axisDrag){mapDrag={gizmo:axisDrag,id:e.pointerId};mapCanvas.setPointerCapture?.(e.pointerId);e.preventDefault();return;}
+    }
     const point=mapPoint(e);if(!point)return;
     if(mapTool!=='select'){addMapItem(mapTool,point);mapDrag={move:true,id:e.pointerId,lastX:point.x,lastZ:point.z};mapCanvas.setPointerCapture?.(e.pointerId);return;}
     const propHits=mapRaycaster.intersectObjects(mapProps.children,false),baseHits=mapBase?mapRaycaster.intersectObject(mapBase,true):[];
@@ -556,20 +931,21 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     mapDrag=mapSelected>=0?{move:true,id:e.pointerId,lastX:point.x,lastZ:point.z}:null;
     mapCanvas.setPointerCapture?.(e.pointerId);renderMapProps();renderMapControls();renderMap();
   });
-  mapCanvas.addEventListener('pointermove',e=>{if(!mapDrag||mapDrag.id!==e.pointerId)return;if(mapDrag.orbit){mapYaw+=(e.clientX-mapDrag.x)*.008;mapPitch=Math.max(.08,Math.min(1.48,mapPitch+(e.clientY-mapDrag.y)*.006));mapDrag.x=e.clientX;mapDrag.y=e.clientY;renderMap();return;}if(mapDrag.pan){const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag.x=e.clientX;mapDrag.y=e.clientY;if(map3D){const right=new THREE.Vector3().setFromMatrixColumn(mapViewport.camera.matrixWorld,0);const up=new THREE.Vector3().setFromMatrixColumn(mapViewport.camera.matrixWorld,1);const scale=(mapFitHalf*2/mapDistance)/Math.max(200,mapCanvas.clientHeight);mapTarget.addScaledVector(right,-dx*scale);mapTarget.addScaledVector(up,dy*scale);}else{const half=mapFitHalf/mapDistance,aspect=mapCanvas.clientWidth/Math.max(1,mapCanvas.clientHeight);mapTarget.x-=dx*(half*2*aspect/mapCanvas.clientWidth);mapTarget.z+=dy*(half*2/mapCanvas.clientHeight);}renderMap();return;}if(!mapDrag.move||mapSelected<0)return;const point=mapPoint(e);if(!point)return;const item=mapItems()[mapSelected];item.x=snapToGrid(point.x,$('#bfw-map-grid-snap').checked,$('#bfw-map-grid-size').value);item.z=snapToGrid(point.z,$('#bfw-map-grid-snap').checked,$('#bfw-map-grid-size').value);renderMapProps();renderMapControls();renderMap();});
-  const endMapDrag=()=>{if(mapDrag?.move){save();renderMapControls();}mapDrag=null;};mapCanvas.addEventListener('pointerup',endMapDrag);mapCanvas.addEventListener('pointercancel',endMapDrag);mapCanvas.addEventListener('contextmenu',e=>e.preventDefault());
+  mapCanvas.addEventListener('pointermove',e=>{if(!mapDrag||mapDrag.id!==e.pointerId)return;if(mapDrag.gizmo){const delta=updateGizmoAxisDrag(mapDrag.gizmo,e,$('#bfw-shift-step').value);applyMapAxisDelta(mapDrag.gizmo.axisIndex,delta,false);return;}if(mapDrag.orbit){mapYaw+=(e.clientX-mapDrag.x)*.008;mapPitch=Math.max(.08,Math.min(1.48,mapPitch+(e.clientY-mapDrag.y)*.006));mapDrag.x=e.clientX;mapDrag.y=e.clientY;renderMap();return;}if(mapDrag.pan){const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag.x=e.clientX;mapDrag.y=e.clientY;if(map3D){const right=new THREE.Vector3().setFromMatrixColumn(mapViewport.camera.matrixWorld,0);const up=new THREE.Vector3().setFromMatrixColumn(mapViewport.camera.matrixWorld,1);const scale=(mapFitHalf*2/mapDistance)/Math.max(200,mapCanvas.clientHeight);mapTarget.addScaledVector(right,-dx*scale);mapTarget.addScaledVector(up,dy*scale);}else{const half=mapFitHalf/mapDistance,aspect=mapCanvas.clientWidth/Math.max(1,mapCanvas.clientHeight);mapTarget.x-=dx*(half*2*aspect/mapCanvas.clientWidth);mapTarget.z+=dy*(half*2/mapCanvas.clientHeight);}renderMap();return;}if(!mapDrag.move||mapSelected<0)return;const point=mapPoint(e);if(!point)return;const item=mapItems()[mapSelected];item.x=snapToGrid(point.x,$('#bfw-map-grid-snap').checked,$('#bfw-map-grid-size').value);item.z=snapToGrid(point.z,$('#bfw-map-grid-snap').checked,$('#bfw-map-grid-size').value);renderMapProps();renderMapControls();renderMap();});
+  const endMapDrag=()=>{if(mapDrag?.move||mapDrag?.gizmo){if(mapDrag?.gizmo&&!mapDrag.gizmo.moved)applyMapAxisDelta(mapDrag.gizmo.axisIndex,Math.max(.001,Number($('#bfw-shift-step').value)||.1),false);save();renderMapControls();}mapDrag=null;};mapCanvas.addEventListener('pointerup',endMapDrag);mapCanvas.addEventListener('pointercancel',endMapDrag);mapCanvas.addEventListener('contextmenu',e=>e.preventDefault());
   mapCanvas.addEventListener('wheel',e=>{e.preventDefault();mapDistance=Math.max(.005,Math.min(100,mapDistance*Math.exp(-e.deltaY*.001)));$('#bfw-map-zoom').value=mapDistance;$('#bfw-map-zoom-out').textContent=mapDistance.toFixed(2)+'×';renderMap();},{passive:false});
   root.querySelectorAll('[data-map-tool]').forEach(btn=>btn.addEventListener('click',()=>{mapTool=btn.dataset.mapTool;root.querySelectorAll('[data-map-tool]').forEach(b=>b.classList.toggle('active',b===btn));}));
+  root.querySelectorAll('[data-map-category-tab]').forEach(btn=>btn.addEventListener('click',()=>{const category=btn.dataset.mapCategoryTab;root.querySelectorAll('[data-map-category-tab]').forEach(tab=>tab.classList.toggle('active',tab===btn));root.querySelectorAll('[data-map-category]').forEach(group=>group.classList.toggle('active',group.dataset.mapCategory===category));}));
   $('#bfw-map-top').addEventListener('click',()=>{map3D=false;$('#bfw-map-top').classList.add('active');$('#bfw-map-3d').classList.remove('active');renderMap();});
   $('#bfw-map-3d').addEventListener('click',()=>{map3D=true;$('#bfw-map-3d').classList.add('active');$('#bfw-map-top').classList.remove('active');renderMap();});
-  $('#bfw-map-delete').addEventListener('click',()=>{if(mapBaseSelected){const id=mapBaseSelected.userData.workshopMapId;mapRecord().hiddenBase||=[];if(!mapRecord().hiddenBase.includes(id))mapRecord().hiddenBase.push(id);mapBaseSelected.visible=false;mapBaseSelected=null;mapGizmo.clear();save();renderMapControls();renderMap();return;}if(mapSelected<0)return;mapItems().splice(mapSelected,1);mapSelected=-1;save();renderMapProps();renderMapControls();renderMap();});
-  $('#bfw-map-restore').addEventListener('click',()=>{mapRecord().hiddenBase=[];mapBase?.traverse(object=>{if(object.isMesh)object.visible=true;});save();renderMapControls();renderMap();status('Geometria original restaurada.');});
-  $('#bfw-map-clear').addEventListener('click',()=>{data.maps[currentMapKey()]={props:[],baseEdits:{},logic:[],hiddenBase:[]};mapSelected=-1;mapBaseSelected=null;save();renderMapProps();renderMapControls();renderMap();});
+  $('#bfw-map-delete').addEventListener('click',()=>{if(mapBaseSelected){const id=mapBaseSelected.userData.workshopMapId;mapRecord().hiddenBase||=[];if(!mapRecord().hiddenBase.includes(id))mapRecord().hiddenBase.push(id);mapBaseSelected.visible=false;mapBaseSelected=null;mapGizmo.clear();save();renderMapControls();renderMap();return;}if(mapSelected<0)return;mapItems().splice(mapSelected,1);syncMapLogic();mapSelected=-1;save();renderMapProps();renderMapControls();renderMap();});
+  $('#bfw-map-restore').addEventListener('click',()=>{const record=mapRecord();record.baseEdits={};record.hiddenBase=[];mapBase?.traverse(object=>{if(!object.isMesh)return;const base=object.userData.workshopBaseTransform;if(base){object.position.copy(base.pos);object.rotation.copy(base.rot);object.scale.copy(base.scale);object.visible=base.visible!==false;}else object.visible=true;});mapBaseSelected=null;mapGizmo.clear();save();renderMapControls();renderMap();status('Geometria original restaurada: posições, rotações, escalas e ocultações removidas.');});
+  $('#bfw-map-clear').addEventListener('click',()=>{data.maps[currentMapKey()]={props:[],baseEdits:{},logic:[],hiddenBase:[],defaultMarkersInitialized:false};mapSelected=-1;mapBaseSelected=null;save();buildMapPreview();status('Edições removidas; geometria original e marcadores padrão restaurados.');});
   $('#bfw-map-grid-snap').addEventListener('change',updateMapGrid);
   $('#bfw-map-grid-size').addEventListener('change',updateMapGrid);
   $('#bfw-map-axis-visible').addEventListener('change',()=>{mapGizmo.update(mapBaseSelected?[mapBaseSelected]:[mapProps.children.find(obj=>obj.userData.mapItemIndex===mapSelected)],$('#bfw-map-axis-visible').checked);renderMap();});
   $('#bfw-map-copy').addEventListener('click',()=>{if(mapBaseSelected){mapClipboard={base:true,edit:JSON.parse(JSON.stringify(mapRecord().baseEdits[mapBaseSelected.userData.workshopMapId]||{pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]}))};}else if(mapSelected>=0)mapClipboard={base:false,item:JSON.parse(JSON.stringify(mapItems()[mapSelected]))};status(mapClipboard?'Objeto copiado.':'Selecione um objeto para copiar.');});
-  $('#bfw-map-paste').addEventListener('click',()=>{if(!mapClipboard){status('Nada para colar.');return;}if(mapClipboard.base&&mapBaseSelected){mapRecord().baseEdits[mapBaseSelected.userData.workshopMapId]=JSON.parse(JSON.stringify(mapClipboard.edit));buildMapPreview();}else if(!mapClipboard.base){const item={...mapClipboard.item,name:`${mapClipboard.item.name||mapClipboard.item.type}_copia`,x:(mapClipboard.item.x||0)+2};mapItems().push(item);mapSelected=mapItems().length-1;mapBaseSelected=null;renderMapProps();renderMapControls();renderMap();}save();});
+  $('#bfw-map-paste').addEventListener('click',()=>{if(!mapClipboard){status('Nada para colar.');return;}if(mapClipboard.base&&mapBaseSelected){mapRecord().baseEdits[mapBaseSelected.userData.workshopMapId]=JSON.parse(JSON.stringify(mapClipboard.edit));buildMapPreview();}else if(!mapClipboard.base){const item={...mapClipboard.item,name:`${mapClipboard.item.name||mapClipboard.item.type}_copia`,x:(mapClipboard.item.x||0)+2};mapItems().push(item);syncMapLogic();mapSelected=mapItems().length-1;mapBaseSelected=null;renderMapProps();renderMapControls();renderMap();}save();});
   mapSelect.addEventListener('change',()=>{buildMapPreview();});
   bindZoom('#bfw-map-zoom','#bfw-map-zoom-out',v=>{mapDistance=v;renderMap();});
 

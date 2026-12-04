@@ -1,4 +1,52 @@
 // Shared persistence and runtime hooks for the in-game Workshop.
+function createWorkshopDataGeometry(THREE, type, w, h, d, segments = 16) {
+  const radial = Math.max(3, Math.min(64, Math.round(Number(segments) || 16)));
+  const thickness = Math.max(0.025, Math.min(w, h, d) * 0.14);
+  if (type === 'sphere' || type === 'sandbags') return new THREE.SphereGeometry(Math.max(w, h, d) / 2, 16, 12);
+  if (type === 'cylinder' || type === 'barrel' || type === 'pillar') return new THREE.CylinderGeometry(w / 2, w / 2, h, radial);
+  if (type === 'hollowCylinder' || type === 'pipe') return new THREE.CylinderGeometry(w / 2, w / 2, h, radial, 1, true);
+  if (type === 'cone') return new THREE.ConeGeometry(w / 2, h, radial);
+  if (type === 'pyramid') return new THREE.CylinderGeometry(0, w / 2, h, 4, 1);
+  if (type === 'arch') return new THREE.TorusGeometry(Math.max(w, d) * 0.34, Math.max(0.035, h * 0.10), 8, radial, Math.PI);
+  if (type === 'torus') return new THREE.TorusGeometry(Math.max(w, d) * 0.34, Math.max(0.035, h * 0.10), 8, radial);
+  if (type === 'capsule' || type === 'lamp') return new THREE.CapsuleGeometry(Math.min(w, d) / 2, Math.max(0.01, h - Math.min(w, d)), 6, radial);
+  if (['octahedron','dodecahedron','icosahedron'].includes(type)) {
+    const Constructor = type === 'octahedron' ? THREE.OctahedronGeometry : type === 'dodecahedron' ? THREE.DodecahedronGeometry : THREE.IcosahedronGeometry;
+    const geometry = new Constructor(1, 0); geometry.scale(w / 2, h / 2, d / 2); return geometry;
+  }
+  if (['triangle','rightTriangle','equilateralTriangle','scaleneTriangle','trapezoid','hexagon','pentagon','wedge','ramp','stairs','hollowCube'].includes(type)) {
+    const shape = new THREE.Shape();
+    if (type === 'hollowCube') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w/2, h/2); shape.lineTo(-w/2, h/2); shape.closePath();
+      const hole = new THREE.Path(), iw = Math.max(0.04, w - thickness * 2), ih = Math.max(0.04, h - thickness * 2);
+      hole.moveTo(-iw/2, -ih/2); hole.lineTo(-iw/2, ih/2); hole.lineTo(iw/2, ih/2); hole.lineTo(iw/2, -ih/2); hole.closePath(); shape.holes.push(hole);
+    } else if (type === 'stairs') {
+      const steps = 5, sw = w / steps, sh = h / steps;
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w/2, h/2);
+      for (let i = 1; i <= steps; i++) { const x = w/2 - i*sw; const y = h/2 - (i-1)*sh; shape.lineTo(x, y); shape.lineTo(x, y-sh); }
+      shape.lineTo(-w/2, -h/2); shape.closePath();
+    } else if (type === 'rightTriangle') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w/2, h/2); shape.closePath();
+    } else if (type === 'equilateralTriangle') {
+      shape.moveTo(-w/2, -h/3); shape.lineTo(w/2, -h/3); shape.lineTo(0, 2*h/3); shape.closePath();
+    } else if (type === 'scaleneTriangle') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/3); shape.lineTo(-w/8, h/2); shape.closePath();
+    } else if (type === 'trapezoid') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w*0.29, h/2); shape.lineTo(-w*0.29, h/2); shape.closePath();
+    } else if (type === 'hexagon' || type === 'pentagon') {
+      const sides = type === 'hexagon' ? 6 : 5, radius = Math.min(w,h) * 0.5;
+      for (let i=0;i<sides;i++){const a=-Math.PI/2+i*Math.PI*2/sides,x=Math.cos(a)*radius,y=Math.sin(a)*radius;i===0?shape.moveTo(x,y):shape.lineTo(x,y);} shape.closePath();
+    } else if (type === 'triangle') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(0, h/2); shape.closePath();
+    } else {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w/2, h/2); shape.closePath();
+    }
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 1 });
+    geometry.center(); geometry.computeVertexNormals(); return geometry;
+  }
+  return new THREE.BoxGeometry(w, h, d);
+}
+
 const STORAGE_KEY = 'blockfire-workshop-v1';
 
 export function readWorkshopData() {
@@ -35,7 +83,11 @@ export function applyWorkshopMapEdits(THREE, scene, mode, mapId, origin = { x: 0
   const entries = Array.isArray(mapRecord) ? mapRecord : mapRecord?.props;
   const baseEdits = Array.isArray(mapRecord) ? {} : (mapRecord?.baseEdits || {});
   const hiddenBase = Array.isArray(mapRecord) ? [] : (mapRecord?.hiddenBase || []);
-  const logic = Array.isArray(mapRecord) ? (entries || []).filter(item => item?.logic || ['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch'].includes(item?.type)) : (mapRecord?.logic?.length ? mapRecord.logic : (entries || []).filter(item => item?.logic || ['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch'].includes(item?.type)));
+  const logicTypes = ['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch','ammo-station','objective'];
+  const currentLogic = (entries || []).filter(item => item?.logic || logicTypes.includes(item?.type));
+  const storedLogic = Array.isArray(mapRecord) ? [] : (Array.isArray(mapRecord?.logic) ? mapRecord.logic : []);
+  const currentNames = new Set(currentLogic.map(item => item?.name).filter(Boolean));
+  const logic = [...currentLogic, ...storedLogic.filter(item => !item?.name || !currentNames.has(item.name))];
   if (!Array.isArray(entries) || !entries.length) return { group: null, colliders: [], baseEdits, hiddenBase, logic };
 
   const group = new THREE.Group();
@@ -44,16 +96,12 @@ export function applyWorkshopMapEdits(THREE, scene, mode, mapId, origin = { x: 0
   const palette = { crate: 0x795b3c, wall: 0x66727a, cover: 0x415866, platform: 0x858b8d, cube: 0x77838b, cylinder: 0x77838b, sphere: 0x77838b };
 
   for (const item of entries) {
-    if (!item || !['crate', 'wall', 'cover', 'platform', 'cube', 'cylinder', 'sphere'].includes(item.type)) continue;
+    if (!item || !['crate','wall','cover','platform','cube','cylinder','sphere','triangle','rightTriangle','equilateralTriangle','scaleneTriangle','trapezoid','hexagon','pentagon','wedge','hollowCube','hollowCylinder','pipe','cone','pyramid','torus','capsule','octahedron','dodecahedron','icosahedron','stairs','ramp','barrel','pillar','arch','bridge','fence','door','barrier','lamp','console','table','bench','sandbags'].includes(item.type)) continue;
     const width = Math.max(0.5, Math.min(30, Number(item.w) || 2));
     const height = Math.max(0.5, Math.min(20, Number(item.h) || 2));
     const depth = Math.max(0.5, Math.min(30, Number(item.d) || 2));
-    const geometry = item.type === 'cylinder'
-      ? new THREE.CylinderGeometry(width / 2, width / 2, height, Math.max(3, Math.min(64, Math.round(Number(item.segments) || 16))))
-      : item.type === 'sphere'
-        ? new THREE.SphereGeometry(Math.max(width, height, depth) / 2, 16, 12)
-        : new THREE.BoxGeometry(width, height, depth);
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: Number(item.color) || palette[item.type] || 0x66727a }));
+    const geometry = createWorkshopDataGeometry(THREE, item.type, width, height, depth, item.segments);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: Number(item.color) || palette[item.type] || 0x66727a, side: ['hollowCube','hollowCylinder','pipe'].includes(item.type) ? THREE.DoubleSide : THREE.FrontSide }));
     const elevation = Math.max(0, Math.min(60, Number(item.y) || 0));
     mesh.position.set(origin.x + (Number(item.x) || 0), elevation + height / 2, origin.z + (Number(item.z) || 0));
     mesh.rotation.y = Number(item.rotation) || 0;
@@ -84,8 +132,9 @@ export function applyWorkshopMapEdits(THREE, scene, mode, mapId, origin = { x: 0
 export function exportWorkshopModule(data) {
   const json = JSON.stringify({ version: 1, ...data }, null, 2);
   return `// BLOCKFIRE Workshop export. Copy this file into src/workshop-custom.js.
-` +
-`export const BLOCKFIRE_WORKSHOP_DATA = ${json};
+${createWorkshopDataGeometry.toString()}
+
+export const BLOCKFIRE_WORKSHOP_DATA = ${json};
 
 ` +
 `export function applyWeaponEdits(weapon, index = weapon.index) {
@@ -128,7 +177,7 @@ export function exportWorkshopModule(data) {
 ` +
 `  for (const item of items) {
 ` +
-`    if (!item || !['crate', 'wall', 'cover', 'platform', 'cube', 'cylinder', 'sphere'].includes(item.type)) continue;
+`    if (!item || !['crate','wall','cover','platform','cube','cylinder','sphere','triangle','rightTriangle','equilateralTriangle','scaleneTriangle','trapezoid','hexagon','pentagon','wedge','hollowCube','hollowCylinder','pipe','cone','pyramid','torus','capsule','octahedron','dodecahedron','icosahedron','stairs','ramp','barrel','pillar','arch','bridge','fence','door','barrier','lamp','console','table','bench','sandbags'].includes(item.type)) continue;
 ` +
 `    const w = Math.max(0.5, Math.min(30, Number(item.w) || 2));
 ` +
@@ -138,8 +187,8 @@ export function exportWorkshopModule(data) {
 ` +
 `    const y = Math.max(0, Math.min(60, Number(item.y) || 0));
 ` +
-`    const geo = item.type === 'cylinder' ? new THREE.CylinderGeometry(w/2,w/2,h,Math.max(3,Math.min(64,Math.round(Number(item.segments)||16)))) : item.type === 'sphere' ? new THREE.SphereGeometry(Math.max(w,h,d)/2,16,12) : new THREE.BoxGeometry(w,h,d);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: Number(item.color) || colors[item.type] || 0x66727a }));
+`    const geo = createWorkshopDataGeometry(THREE, item.type, w, h, d, item.segments);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: Number(item.color) || colors[item.type] || 0x66727a, side: ['hollowCube','hollowCylinder','pipe'].includes(item.type) ? THREE.DoubleSide : THREE.FrontSide }));
 ` +
 `    mesh.position.set(origin.x + (Number(item.x) || 0), y + h / 2, origin.z + (Number(item.z) || 0));
 ` +
@@ -155,7 +204,7 @@ export function exportWorkshopModule(data) {
 ` +
 `  scene.add(root);
 ` +
-`  const logic = items.filter(item => item?.logic || ['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch'].includes(item?.type));
+`  const logic = items.filter(item => item?.logic || ['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch','ammo-station','objective'].includes(item?.type));
 ` +
 `  return { group: root, colliders, logic, baseEdits: mapRecord.baseEdits || {}, hiddenBase: mapRecord.hiddenBase || [] };
 ` +

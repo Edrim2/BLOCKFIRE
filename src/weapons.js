@@ -219,6 +219,54 @@ const RECOIL_SMG = [
   [0.010, -0.003], [0.009, 0.002], [0.008, 0.004], [0.007, 0.001]
 ];
 
+function createWeaponWorkshopGeometry(THREE, type, w, h, d, segments = 16) {
+  const radial = Math.max(3, Math.min(64, Math.round(Number(segments) || 16)));
+  const thickness = Math.max(0.025, Math.min(w, h, d) * 0.14);
+  if (type === 'sphere' || type === 'sandbags') return new THREE.SphereGeometry(Math.max(w, h, d) / 2, 16, 12);
+  if (type === 'cylinder' || type === 'barrel' || type === 'pillar') return new THREE.CylinderGeometry(w / 2, w / 2, h, radial);
+  if (type === 'hollowCylinder' || type === 'pipe') return new THREE.CylinderGeometry(w / 2, w / 2, h, radial, 1, true);
+  if (type === 'cone') return new THREE.ConeGeometry(w / 2, h, radial);
+  if (type === 'pyramid') return new THREE.CylinderGeometry(0, w / 2, h, 4, 1);
+  if (type === 'arch') return new THREE.TorusGeometry(Math.max(w, d) * 0.34, Math.max(0.035, h * 0.10), 8, radial, Math.PI);
+  if (type === 'torus') return new THREE.TorusGeometry(Math.max(w, d) * 0.34, Math.max(0.035, h * 0.10), 8, radial);
+  if (type === 'capsule' || type === 'lamp') return new THREE.CapsuleGeometry(Math.min(w, d) / 2, Math.max(0.01, h - Math.min(w, d)), 6, radial);
+  if (['octahedron','dodecahedron','icosahedron'].includes(type)) {
+    const Constructor = type === 'octahedron' ? THREE.OctahedronGeometry : type === 'dodecahedron' ? THREE.DodecahedronGeometry : THREE.IcosahedronGeometry;
+    const geometry = new Constructor(1, 0); geometry.scale(w / 2, h / 2, d / 2); return geometry;
+  }
+  if (['triangle','rightTriangle','equilateralTriangle','scaleneTriangle','trapezoid','hexagon','pentagon','wedge','ramp','stairs','hollowCube'].includes(type)) {
+    const shape = new THREE.Shape();
+    if (type === 'hollowCube') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w/2, h/2); shape.lineTo(-w/2, h/2); shape.closePath();
+      const hole = new THREE.Path(), iw = Math.max(0.04, w - thickness * 2), ih = Math.max(0.04, h - thickness * 2);
+      hole.moveTo(-iw/2, -ih/2); hole.lineTo(-iw/2, ih/2); hole.lineTo(iw/2, ih/2); hole.lineTo(iw/2, -ih/2); hole.closePath(); shape.holes.push(hole);
+    } else if (type === 'stairs') {
+      const steps = 5, sw = w / steps, sh = h / steps;
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w/2, h/2);
+      for (let i = 1; i <= steps; i++) { const x = w/2 - i*sw; const y = h/2 - (i-1)*sh; shape.lineTo(x, y); shape.lineTo(x, y-sh); }
+      shape.lineTo(-w/2, -h/2); shape.closePath();
+    } else if (type === 'rightTriangle') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w/2, h/2); shape.closePath();
+    } else if (type === 'equilateralTriangle') {
+      shape.moveTo(-w/2, -h/3); shape.lineTo(w/2, -h/3); shape.lineTo(0, 2*h/3); shape.closePath();
+    } else if (type === 'scaleneTriangle') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/3); shape.lineTo(-w/8, h/2); shape.closePath();
+    } else if (type === 'trapezoid') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w*0.29, h/2); shape.lineTo(-w*0.29, h/2); shape.closePath();
+    } else if (type === 'hexagon' || type === 'pentagon') {
+      const sides = type === 'hexagon' ? 6 : 5, radius = Math.min(w,h) * 0.5;
+      for (let i=0;i<sides;i++){const a=-Math.PI/2+i*Math.PI*2/sides,x=Math.cos(a)*radius,y=Math.sin(a)*radius;i===0?shape.moveTo(x,y):shape.lineTo(x,y);} shape.closePath();
+    } else if (type === 'triangle') {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(0, h/2); shape.closePath();
+    } else {
+      shape.moveTo(-w/2, -h/2); shape.lineTo(w/2, -h/2); shape.lineTo(w/2, h/2); shape.closePath();
+    }
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 1 });
+    geometry.center(); geometry.computeVertexNormals(); return geometry;
+  }
+  return new THREE.BoxGeometry(w, h, d);
+}
+
 const PRESETS = [
   {
     name: 'PISTOLA', damage: 28, auto: false, fireRate: 0.23,
@@ -1024,21 +1072,16 @@ createGrenadeMesh(type) {
     add(0xb9a66b, 0.17, 0.18, 0.04, 0.045, 0.07, 0.07);
 
   } else if (type === 'molotov') {
-    // Glass bottle.
     add(0x435c39, 0, -0.035, 0, 0.25, 0.28, 0.20);
 
-    // Bottle shoulders.
     add(0x526b43, 0, 0.13, 0, 0.18, 0.12, 0.16);
 
-    // Neck and cap.
     add(0x3b5032, 0, 0.235, 0, 0.09, 0.12, 0.09);
     add(0x34261d, 0, 0.31, 0, 0.11, 0.045, 0.11);
 
-    // Cloth around the neck.
     add(0xd5c29a, 0, 0.28, 0.045, 0.14, 0.07, 0.045);
     add(0xb9a27b, 0, 0.34, 0, 0.08, 0.11, 0.08);
 
-    // Flame.
     add(0xd85b20, 0, 0.405, 0, 0.075, 0.12, 0.055);
     add(0xffb83d, 0, 0.465, 0, 0.04, 0.075, 0.035);
 
@@ -1131,6 +1174,7 @@ this.model.add(
   this.rightHandGroup
 );
     this.muzzle = new this.THREE.Object3D();
+    this.muzzle.name = 'muzzle';
     this.weaponGroup.add(this.muzzle);
 
     const part = (color, x, y, z, sx, sy, sz, parent = this.weaponGroup) =>
@@ -1797,16 +1841,13 @@ part(
         if(item.color!=null){const mats=Array.isArray(clone.material)?clone.material:[clone.material];for(const mat of mats)mat?.color?.setHex?.(Number(item.color));}
         const cloneParent=this.model.getObjectByName(String(item.parent||'weapon'))||this.weaponGroup;cloneParent.add(clone);continue;
       }
-      if (!['cube', 'cylinder', 'sphere'].includes(item.type)) continue;
+      if (!['cube','cylinder','sphere','triangle','rightTriangle','equilateralTriangle','scaleneTriangle','trapezoid','hexagon','pentagon','wedge','hollowCube','hollowCylinder','pipe','cone','pyramid','torus','capsule','octahedron','dodecahedron','icosahedron','stairs','ramp','barrel','pillar','arch','bridge','fence','door','barrier','lamp','console','table','bench','sandbags'].includes(item.type)) continue;
       const w = Math.max(0.025, Math.min(2, Number(item.w) || 0.2));
       const h = Math.max(0.025, Math.min(2, Number(item.h) || 0.2));
       const d = Math.max(0.025, Math.min(2, Number(item.d) || 0.2));
-      let geometry;
-      if (item.type === 'cylinder') geometry = new T.CylinderGeometry(w * 0.5, w * 0.5, h, Math.max(3, Math.min(64, Math.round(Number(item.segments) || 12))) );
-      else if (item.type === 'sphere') geometry = new T.SphereGeometry(Math.max(w, h, d) * 0.5, 12, 8);
-      else geometry = new T.BoxGeometry(w, h, d);
+      const geometry = createWeaponWorkshopGeometry(T, item.type, w, h, d, item.segments);
       const color = Number.isFinite(Number(item.color)) ? Number(item.color) : 0x687780;
-      const material = new T.MeshStandardMaterial({ color, metalness: 0.24, roughness: 0.68 });
+      const material = new T.MeshStandardMaterial({ color, metalness: 0.24, roughness: 0.68, side: ['hollowCube','hollowCylinder','pipe'].includes(item.type) ? T.DoubleSide : T.FrontSide });
       const mesh = new T.Mesh(geometry, material);
       mesh.name = String(item.id || `custom_${primitiveEdits.indexOf(item)}`);
       mesh.position.set(Number(item.x) || 0, Number(item.y) || 0, Number(item.z) || 0);
@@ -3068,7 +3109,7 @@ updateModel() {
     group.scale.multiply(new T.Vector3(Number(scale[0])||1,Number(scale[1])||1,Number(scale[2])||1));
   }
 
-  // Optional Workshop keyframes are layered over the game's procedural animation.
+  // Workshop tracks store editable changes relative to the original sampled procedural poses.
   const customAction = this.workshopAnimActive;
   const customTracks = customAction && this.workshopOverride?.animation?.tracks?.[customAction];
   if (customTracks && typeof customTracks === 'object') {
@@ -3086,12 +3127,16 @@ updateModel() {
       return {pos:[0,1,2].map(i=>mix(ap[i],bp[i],0)),rot:[0,1,2].map(i=>mix(ar[i],br[i],0)),scale:[0,1,2].map(i=>mix(as[i],bs[i],1))};
     };
     for (const [partName, track] of Object.entries(customTracks)) {
-      const target = this.model.getObjectByName(partName) || this.weaponGroup.getObjectByName(partName) || this.handGroup.getObjectByName(partName) || this.rightHandGroup.getObjectByName(partName);
+      const target = partName === 'viewmodel' ? this.model : (this.model.getObjectByName(partName) || this.weaponGroup.getObjectByName(partName) || this.handGroup.getObjectByName(partName) || this.rightHandGroup.getObjectByName(partName));
       const value = sample(track?.keys);
       if (!target || !value) continue;
-      target.position.add(new T.Vector3(...value.pos));
-      target.rotation.x += value.rot[0]; target.rotation.y += value.rot[1]; target.rotation.z += value.rot[2];
-      target.scale.multiply(new T.Vector3(...value.scale));
+      const baseValue = Array.isArray(track?.baseKeys) ? sample(track.baseKeys) : null;
+      const position = baseValue ? value.pos.map((v,i)=>v-baseValue.pos[i]) : value.pos;
+      const rotation = baseValue ? value.rot.map((v,i)=>v-baseValue.rot[i]) : value.rot;
+      const scale = baseValue ? value.scale.map((v,i)=>v/Math.max(.0001,baseValue.scale[i])) : value.scale;
+      target.position.add(new T.Vector3(...position));
+      target.rotation.x += rotation[0]; target.rotation.y += rotation[1]; target.rotation.z += rotation[2];
+      target.scale.multiply(new T.Vector3(...scale));
     }
   }
 
@@ -3527,6 +3572,7 @@ export function createWeaponAnimationPreviewModel(THREE, index, camera = null) {
   builder.flashMat = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.95, depthTest: false });
   builder.createTrajectoryLine = () => {};
   builder.model = new THREE.Group();
+  builder.model.name = 'viewmodel';
   builder.model.visible = true;
   Object.assign(builder, {
     allowed: null, aiming: false, aimBlend: 0, bobT: 0, moveAmt: 0,
@@ -3584,13 +3630,24 @@ export function createWeaponAnimationPreviewModel(THREE, index, camera = null) {
     }
     builder.camera.updateMatrixWorld(true);
     builder.updateModel();
-    builder.model.visible = true; // Keep the full action visible in the isolated Workshop preview.
+    builder.model.visible = true; 
     builder.model.updateMatrixWorld(true);
   };
   setAction('idle', 1, 1);
   return {
     model: builder.model,
     setAction,
+    setAiming(enabled) { builder.aimBlend = enabled ? 1 : 0; builder.aiming = !!enabled; builder.updateModel(); builder.model.updateMatrixWorld(true); },
+    samplePose(partName) {
+      const object = builder.model.getObjectByName(partName);
+      const pose = object && base.get(object);
+      if (!object || !pose) return null;
+      return {
+        pos: [object.position.x-pose.pos.x, object.position.y-pose.pos.y, object.position.z-pose.pos.z],
+        rot: [object.rotation.x-pose.rot.x, object.rotation.y-pose.rot.y, object.rotation.z-pose.rot.z],
+        scale: [object.scale.x/(pose.scale.x||1), object.scale.y/(pose.scale.y||1), object.scale.z/(pose.scale.z||1)]
+      };
+    },
     dispose() {
       const geometries = new Set(), materials = new Set();
       builder.model.traverse(object => {
