@@ -291,7 +291,8 @@ document.addEventListener('keydown', e => {
 
 const mainMenu = createMenu({
   onPlay: (mode, diff, mapId) => startGame(mode, diff, mapId),
-  onSettings: () => settingsMenu.show()
+  onSettings: () => settingsMenu.show(),
+  THREE
 });
 
 // Modo atual: 'sobrevivencia' (inimigos) ou 'treino' (só alvos)
@@ -345,13 +346,20 @@ function startGame(chosen, diff, mapId = null) {
     weapon.ammo = weapon.presets[0].mag;
     weapon.reloadT = 0;
     weapon.refreshHotbar?.();
-    const spawn = zombies.enterMap(mapId === 'skyline' ? 'skyline' : 'warehouse');
+    const spawn = zombies.enterMap(mapId === 'barn' || mapId === 'skyline' ? 'barn' : 'warehouse');
     camera.position.set(spawn.x, spawn.y, spawn.z);
     player.feetY = 0; player.velocity.set(0, 0, 0); player.frozen = false;
     state.hp = 100; state.kills = 0;
   } else {
     zombies.clear();
   }
+  if (mode === 'treino') {
+    weapon.setInventoryMode?.('standard');
+    weapon.limitReserve = false;
+    weapon.setAllowedWeapons?.(weapon.presets.map((_, index) => index), true);
+    weapon.refreshHotbar?.();
+  }
+
   if ((mode === 'treino' || mode === 'sobrevivencia') && mapId === 'dev') {
     const spawn = world.enterDeveloperMap?.();
     if (spawn) { camera.position.set(spawn.x, spawn.y, spawn.z); player.feetY = 0; player.velocity.set(0, 0, 0); }

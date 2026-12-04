@@ -493,12 +493,22 @@ this.shotgunReloading = false;
 
     window.addEventListener('keydown', e => {
       const n = Number(e.key);
-      if (n >= 1 && n <= PRESETS.length) {
+      if (n >= 1 && n <= 9) {
         const index = this.hotbarOrder[n - 1] ?? n - 1;
         this.select(index);
       }
       if (e.key === 'r' || e.key === 'R') this.startReload();
     });
+
+    window.addEventListener('wheel', e => {
+      if (!document.pointerLockElement || this.inventoryMode === 'tactical' || this.hotbarOrder.length <= 6) return;
+      const current = this.hotbarOrder.indexOf(this.index);
+      if (current < 0) return;
+      const direction = e.deltaY > 0 ? 1 : -1;
+      const next = (current + direction + this.hotbarOrder.length) % this.hotbarOrder.length;
+      e.preventDefault();
+      this.select(this.hotbarOrder[next]);
+    }, { passive: false });
 
     // Mira do sniper no PC: botão direito
   window.addEventListener('pointerdown', e => {
@@ -3195,4 +3205,31 @@ this.recoilYaw -= backY;
       }
     }
   }
+}
+
+
+// Builds a preview from the exact same geometry/material branches used by the live viewmodel.
+// The isolated builder intentionally omits the hands and muzzle flash from the returned model.
+export function createWeaponPreviewModel(THREE, index, faction = 'neutral') {
+  const preset = PRESETS[index];
+  if (!preset) throw new RangeError(`Unknown weapon preview index: ${index}`);
+  const builder = Object.create(Weapon.prototype);
+  builder.THREE = THREE;
+  builder.faction = faction;
+  builder.gunBox = new THREE.BoxGeometry(1, 1, 1);
+  builder.gunMats = new Map();
+  builder.model = new THREE.Group();
+  builder.flashMat = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.95, depthTest: false });
+  builder.createTrajectoryLine = () => {};
+  builder.buildModel(preset);
+  const source = preset.throwable ? builder.heldGrenade : builder.weaponGroup;
+  const preview = source ? source.clone(true) : new THREE.Group();
+  preview.traverse(obj => {
+    if (obj.isMesh) {
+      obj.castShadow = false;
+      obj.receiveShadow = false;
+      if (obj.material?.clone) obj.material = obj.material.clone();
+    }
+  });
+  return preview;
 }

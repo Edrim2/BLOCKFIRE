@@ -20,6 +20,10 @@ export class Zombies {
     this.mapGroup = null;
     this.mapColliders = [];
     this.mapLights = [];
+    this.powerups = [];
+    this.doublePointsT = 0;
+    this.fireSaleT = 0;
+    this.powerupHud = null;
     this.active = false;
     this.wave = 0;
     this.queueRemaining = 0;
@@ -53,6 +57,9 @@ export class Zombies {
         #zombie-interact-hud{position:fixed;left:50%;bottom:21%;transform:translateX(-50%);z-index:11;display:none;
           color:#fff;background:#12100ee8;border:1px solid #b18a53;padding:10px 16px;border-radius:5px;
           font:800 13px system-ui,Arial,sans-serif;letter-spacing:1px;text-align:center;pointer-events:none;text-shadow:0 1px 2px #000}
+        #zombie-powerup-hud{position:fixed;top:112px;left:50%;transform:translateX(-50%);z-index:8;display:none;
+          color:#ffe69b;background:#181309df;border:1px solid #c99b30;padding:6px 12px;border-radius:4px;
+          font:900 11px system-ui,Arial,sans-serif;letter-spacing:1px;text-shadow:0 1px 3px #000;pointer-events:none}
       `;
       document.head.appendChild(style);
     }
@@ -65,7 +72,9 @@ export class Zombies {
     this.interactHud = document.querySelector('#zombie-interact-hud') || document.createElement('div');
     this.interactHud.id = 'zombie-interact-hud';
     this.interactHud.textContent = 'E · INTERAGIR';
-    for (const node of [this.hud, this.pointsHud, this.interactHud]) {
+    this.powerupHud = document.querySelector('#zombie-powerup-hud') || document.createElement('div');
+    this.powerupHud.id = 'zombie-powerup-hud';
+    for (const node of [this.hud, this.pointsHud, this.interactHud, this.powerupHud]) {
       if (!node.parentElement) document.body.appendChild(node);
     }
   }
@@ -73,6 +82,7 @@ export class Zombies {
   setHudVisible(visible) {
     for (const el of [this.hud, this.pointsHud]) el.style.display = visible ? 'block' : 'none';
     this.interactHud.style.display = 'none';
+    if (!visible && this.powerupHud) this.powerupHud.style.display = 'none';
   }
 
   setWaveHud(subtitle = '') {
@@ -82,6 +92,163 @@ export class Zombies {
 
   updatePointsHud() {
     if (this.pointsHud) this.pointsHud.textContent = `${Math.max(0, this.state.points || 0).toLocaleString('pt-BR')} PONTOS`;
+  }
+
+
+  addPoints(amount) {
+    const base = Math.max(0, Math.floor(Number(amount) || 0));
+    const total = this.doublePointsT > 0 ? base * 2 : base;
+    this.state.points = (this.state.points || 0) + total;
+    this.updatePointsHud();
+    return total;
+  }
+
+  getMysteryBoxPrice() {
+    const base = this.mysteryBox?.basePrice ?? this.mysteryBox?.price ?? 950;
+    return this.fireSaleT > 0 ? Math.max(1, Math.round(base * 0.7)) : base;
+  }
+
+  makePowerupIcon(group, type) {
+    const T = this.THREE;
+    const addBox = (material, x, y, z, sx, sy, sz) => {
+      const mesh = new T.Mesh(new T.BoxGeometry(sx, sy, sz), material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      group.add(mesh);
+      return mesh;
+    };
+    const gold = new T.MeshBasicMaterial({ color: 0xffe58a });
+    const dark = new T.MeshBasicMaterial({ color: 0x4a3512 });
+    const accent = new T.MeshBasicMaterial({ color: 0xffbd32 });
+    if (type === 'maxAmmo') {
+      addBox(accent, 0, 0, 0, 0.52, 0.42, 0.36);
+      addBox(gold, 0, 0.23, 0, 0.56, 0.08, 0.40);
+      addBox(dark, -0.13, 0.03, 0.19, 0.06, 0.16, 0.02);
+      addBox(dark, 0.13, 0.03, 0.19, 0.06, 0.16, 0.02);
+      addBox(dark, 0, -0.07, 0.19, 0.25, 0.045, 0.02);
+    } else if (type === 'instaKill') {
+      const skull = new T.Mesh(new T.SphereGeometry(0.23, 10, 8), gold);
+      skull.scale.set(1, 0.9, 0.75); skull.position.y = 0.06; group.add(skull);
+      addBox(gold, 0, -0.20, 0, 0.25, 0.15, 0.22);
+      const eyeGeo = new T.SphereGeometry(0.055, 7, 6);
+      for (const x of [-0.09, 0.09]) { const eye = new T.Mesh(eyeGeo, dark); eye.position.set(x, 0.08, 0.16); group.add(eye); }
+      addBox(dark, 0, -0.19, 0.12, 0.14, 0.035, 0.035);
+    } else if (type === 'doublePoints') {
+      addBox(gold, 0, 0.22, 0, 0.42, 0.075, 0.10);
+      addBox(gold, 0.18, 0.10, 0, 0.075, 0.22, 0.10);
+      addBox(gold, 0, 0, 0, 0.42, 0.075, 0.10);
+      addBox(gold, -0.18, -0.12, 0, 0.075, 0.22, 0.10);
+      addBox(gold, 0, -0.23, 0, 0.42, 0.075, 0.10);
+    } else if (type === 'fireSale') {
+      addBox(accent, 0, -0.02, 0, 0.42, 0.50, 0.28);
+      addBox(gold, 0, 0.21, 0.02, 0.48, 0.08, 0.32);
+      const handle = new T.Mesh(new T.TorusGeometry(0.14, 0.035, 6, 12, Math.PI), gold);
+      handle.position.set(0, 0.25, 0); handle.rotation.z = Math.PI; group.add(handle);
+      addBox(dark, 0, -0.05, 0.15, 0.18, 0.15, 0.025);
+    }
+  }
+
+  spawnPowerup(x, y, z) {
+    if (!this.mapGroup || this.powerups.length >= 4 || Math.random() > 0.17) return null;
+    const T = this.THREE;
+    const types = ['maxAmmo', 'instaKill', 'doublePoints', 'fireSale'];
+    const type = types[Math.floor(Math.random() * types.length)];
+    const group = new T.Group();
+    const orb = new T.Mesh(new T.SphereGeometry(0.58, 16, 12), new T.MeshBasicMaterial({
+      color: 0xffd52e, transparent: true, opacity: 0.24, depthWrite: false,
+      blending: T.AdditiveBlending
+    }));
+    group.add(orb);
+    const core = new T.Mesh(new T.SphereGeometry(0.43, 12, 9), new T.MeshBasicMaterial({
+      color: 0xffc928, transparent: true, opacity: 0.12, depthWrite: false
+    }));
+    group.add(core);
+    const icon = new T.Group();
+    this.makePowerupIcon(icon, type);
+    icon.position.y = 0.03;
+    group.add(icon);
+    const ring = new T.Mesh(new T.TorusGeometry(0.64, 0.035, 6, 20), new T.MeshBasicMaterial({ color: 0xffdf63, transparent: true, opacity: 0.72 }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -0.46;
+    group.add(ring);
+    const light = new T.PointLight(0xffcf40, 0.65, 5, 2);
+    light.position.y = 0.2;
+    group.add(light);
+    group.position.set(x, Math.max(0.75, y || 0.75), z);
+    this.mapGroup.add(group);
+    const drop = { type, group, baseY: group.position.y, ttl: 20 + Math.random() * 15, phase: Math.random() * Math.PI * 2 };
+    this.powerups.push(drop);
+    return drop;
+  }
+
+  removePowerup(drop) {
+    const i = this.powerups.indexOf(drop);
+    if (i >= 0) this.powerups.splice(i, 1);
+    if (!drop?.group) return;
+    drop.group.parent?.remove(drop.group);
+    drop.group.traverse(obj => {
+      obj.geometry?.dispose?.();
+      if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose?.());
+      else obj.material?.dispose?.();
+    });
+  }
+
+  applyPowerup(type) {
+    const weapon = this._weaponRef;
+    if (type === 'maxAmmo') {
+      const owned = weapon?.allowed ? [...weapon.allowed] : weapon?.presets?.map((_, i) => i) || [];
+      for (const index of owned) {
+        const preset = weapon?.presets?.[index];
+        if (!preset) continue;
+        weapon.state[index] ||= { ammo: preset.mag, reloadT: 0, shotgunReloading: false };
+        weapon.state[index].ammo = preset.mag;
+        weapon.state[index].reloadT = 0;
+        weapon.state[index].shotgunReloading = false;
+        weapon.reserveAmmo[index] = preset.mag * Math.max(3, preset.reserve || 4);
+        if (weapon.index === index) { weapon.ammo = preset.mag; weapon.reloadT = 0; weapon.shotgunReloading = false; }
+      }
+      weapon?.refreshHotbar?.();
+      weapon?.updateLabel?.();
+      this.onMessage?.('MAX AMMO · MUNIÇÃO RESTAURADA');
+    } else if (type === 'instaKill') {
+      const targets = this.list.filter(z => z.alive);
+      for (const zombie of targets) this.kill(zombie, { suppressDrop: true });
+      this.onMessage?.(`INSTA-KILL · ${targets.length} ZUMBIS ELIMINADOS`);
+    } else if (type === 'doublePoints') {
+      this.doublePointsT = 20 + Math.random() * 15;
+      this.onMessage?.('DOUBLE POINTS · PONTOS EM DOBRO');
+    } else if (type === 'fireSale') {
+      this.fireSaleT = 20 + Math.random() * 15;
+      this.onMessage?.('FIRE SALE · CAIXA MISTERIOSA COM 30% DE DESCONTO');
+    }
+  }
+
+  updatePowerups(dt, playerPosition) {
+    this.doublePointsT = Math.max(0, this.doublePointsT - dt);
+    this.fireSaleT = Math.max(0, this.fireSaleT - dt);
+    const active = [];
+    if (this.doublePointsT > 0) active.push(`DOUBLE POINTS ${Math.ceil(this.doublePointsT)}s`);
+    if (this.fireSaleT > 0) active.push(`FIRE SALE ${Math.ceil(this.fireSaleT)}s`);
+    if (this.powerupHud) {
+      this.powerupHud.textContent = active.join('  ·  ');
+      this.powerupHud.style.display = active.length ? 'block' : 'none';
+    }
+    for (const drop of [...this.powerups]) {
+      drop.ttl -= dt;
+      drop.phase += dt * 2.1;
+      drop.group.position.y = drop.baseY + Math.sin(drop.phase) * 0.16;
+      drop.group.rotation.y += dt * 0.9;
+      if (drop.ttl <= 0) { this.removePowerup(drop); continue; }
+      if (playerPosition) {
+        const dx = playerPosition.x - drop.group.position.x;
+        const dz = playerPosition.z - drop.group.position.z;
+        const dy = (playerPosition.y || 0) - drop.group.position.y;
+        if (dx * dx + dz * dz < 2.35 * 2.35 && Math.abs(dy) < 2.6) {
+          this.applyPowerup(drop.type);
+          this.removePowerup(drop);
+        }
+      }
+    }
   }
 
   addBox(x, y, z, sx, sy, sz, color, collide = false, options = {}) {
@@ -331,18 +498,6 @@ export class Zombies {
     this.addBox(ox + 12.7, 7.1, oz - 4.2, 14.5, 0.18, 13.0, beam, false);
     this.addBox(ox + 6.0, 2.7, oz - 4.2, 0.24, 5.4, 13.0, wallDark, true);
 
-    const addAntiVault = (x, y, z, sx, sy, sz) => {
-      const barrier = this.addBox(x, y, z, sx, sy, sz, 0x000000, true);
-      barrier.mesh.visible = false;
-      barrier.collider.noBulletHole = true;
-    };
-    addAntiVault(ox + 5.48, 4.5, oz - 4.2, 0.34, 9.0, 13.0);
-    addAntiVault(ox + 12.7, 4.5, oz - 10.62, 14.5, 9.0, 0.34);
-    addAntiVault(ox + 8.55, 4.5, oz + 2.22, 6.2, 9.0, 0.34);
-    addAntiVault(ox + 16.85, 4.5, oz + 2.22, 6.2, 9.0, 0.34);
-    addAntiVault(ox + 10.55, 3.1, oz + 7.4, 0.28, 6.2, 10.2);
-    addAntiVault(ox + 14.85, 3.1, oz + 7.4, 0.28, 6.2, 10.2);
-
     const crateSet = [];
     const crateSpecs = [
       [11.35, 0.72, 10.8, 1.75, 1.42, 1.45, 0x725638],
@@ -358,10 +513,14 @@ export class Zombies {
         sx * 0.76, 0.07, 0.025, 0x3c3021, false, { parent: crateGroup });
       crateSet.push({ mesh: crateGroup, collider: item.collider });
     }
-    const stairGate = this.addBox(ox + 12.7, 1.85, oz + 10.45, 3.9, 3.7, 2.0, 0x000000, true);
-    stairGate.mesh.visible = false;
-    stairGate.collider.noBulletHole = true;
-    crateSet.push({ mesh: stairGate.mesh, collider: stairGate.collider });
+
+    const stairBarricade = new T.Group();
+    this.mapGroup.add(stairBarricade);
+    const gateBase = this.addBox(ox + 12.7, 1.30, oz + 9.55, 3.8, 2.6, 0.42, 0x60472e, true, { parent: stairBarricade });
+    for (const y of [0.55, 1.2, 1.85, 2.45]) {
+      this.addBox(ox + 12.7, y, oz + 9.28, 3.75, 0.10, 0.10, 0x96704a, false, { parent: stairBarricade });
+    }
+    crateSet.push({ mesh: stairBarricade, collider: gateBase.collider });
     this.unlockables.push({
       type: 'stairs', name: 'SEGUNDO PISO', price: 1800,
       x: ox + 12.7, z: oz + 12.0, items: crateSet
@@ -427,7 +586,7 @@ export class Zombies {
       } else {
         const rail = new T.Mesh(new T.BoxGeometry(0.12,0.055,0.46),gunMetal); rail.position.set(0,0.13,-0.04); displayGun.add(rail);
       }
-      displayGun.rotation.y = spec.side === 'west' ? Math.PI / 2 : -Math.PI / 2;
+      displayGun.rotation.y = spec.side === 'east' ? Math.PI : 0;
       this.mapGroup.add(displayGun);
       this.wallWeapons.push({ ...spec, mesh: panel.mesh, displayGun });
     }
@@ -440,23 +599,49 @@ export class Zombies {
     const boxBand = new T.Mesh(new T.BoxGeometry(1.56, 0.12, 0.98), new T.MeshLambertMaterial({ color: 0xd8aa4f, emissive: 0x3a2105 }));
     boxBand.position.y = 0.9;
     this.mysteryBox.group.add(boxBase, boxLid, boxBand);
+    const boxFrameMat = new T.MeshLambertMaterial({ color: 0x4a3927 });
+    const boxGlowMat = new T.MeshBasicMaterial({ color: 0x77baff });
+    for (const x of [-0.70, 0.70]) for (const z of [-0.42, 0.42]) {
+      const corner = new T.Mesh(new T.BoxGeometry(0.075, 0.96, 0.075), boxFrameMat);
+      corner.position.set(x, 0.54, z); this.mysteryBox.group.add(corner);
+    }
+    const frontPlate = new T.Mesh(new T.BoxGeometry(0.72, 0.32, 0.045), boxFrameMat);
+    frontPlate.position.set(0, 0.62, 0.47); this.mysteryBox.group.add(frontPlate);
+    for (let i = 0; i < 4; i++) {
+      const rune = new T.Mesh(new T.BoxGeometry(0.075, 0.075, 0.035), boxGlowMat);
+      rune.position.set(-0.22 + i * 0.145, 0.63, 0.50); this.mysteryBox.group.add(rune);
+    }
+    const lidGem = new T.Mesh(new T.OctahedronGeometry(0.14, 0), boxGlowMat);
+    lidGem.position.set(0, 1.22, 0); this.mysteryBox.group.add(lidGem);
     this.mysteryBox.group.position.set(this.mysteryBox.x, 0, this.mysteryBox.z);
     this.mapGroup.add(this.mysteryBox.group);
     const boxLight = new T.PointLight(0x77aaff, 1.2, 8, 2);
     boxLight.position.set(this.mysteryBox.x, 1.55, this.mysteryBox.z);
     this.mapGroup.add(boxLight);
 
-    // Pack station: kill nearby zombies to charge its machine, then spend points to upgrade.
     this.packMachine = { x: ox + 12.5, z: oz - 5.8, y: 3.82, interactionY: 5.5, price: 4000, kills: 0, required: 20, ready: false, mesh: new T.Group() };
     const packBody = new T.Mesh(new T.BoxGeometry(1.35, 1.7, 1.0), new T.MeshLambertMaterial({ color: 0x34434b, metalness: 0.25 }));
     packBody.position.y = 0.95;
     const packTop = new T.Mesh(new T.BoxGeometry(1.42, 0.16, 1.08), new T.MeshLambertMaterial({ color: 0x71a7b5, emissive: 0x132c35 }));
     packTop.position.y = 1.84;
     this.packMachine.mesh.add(packBody, packTop);
+    const papDark = new T.MeshLambertMaterial({ color: 0x172226 });
+    const papGlow = new T.MeshBasicMaterial({ color: 0x4fe0d3 });
+    const papFace = new T.Mesh(new T.BoxGeometry(0.86, 0.54, 0.045), papDark);
+    papFace.position.set(0, 1.03, 0.515); this.packMachine.mesh.add(papFace);
+    for (let i = 0; i < 5; i++) {
+      const vent = new T.Mesh(new T.BoxGeometry(0.66, 0.035, 0.03), papGlow);
+      vent.position.set(0, 1.12 - i * 0.105, 0.55); this.packMachine.mesh.add(vent);
+    }
+    for (const x of [-0.58, 0.58]) {
+      const brace = new T.Mesh(new T.BoxGeometry(0.10, 1.76, 0.10), papDark);
+      brace.position.set(x, 0.94, 0.36); this.packMachine.mesh.add(brace);
+    }
+    const papLamp = new T.PointLight(0x53d8cc, 0.9, 5, 2);
+    papLamp.position.set(0, 2.02, 0); this.packMachine.mesh.add(papLamp);
     this.packMachine.mesh.position.set(this.packMachine.x, this.packMachine.y || 0, this.packMachine.z);
     this.mapGroup.add(this.packMachine.mesh);
 
-    // Spawn positions sit inside each enclosed corridor, not beyond the map or in the main room.
     this.spawnPoints = this.windows.map(window => ({
       x: window.outside.x + window.outward.x * 3.6,
       z: window.outside.z + window.outward.z * 3.6,
@@ -482,7 +667,8 @@ export class Zombies {
 
   enterMap(mapId = 'warehouse') {
     this.clear();
-    const spawn = mapId === 'skyline' ? this.buildSkyscraperMap() : this.buildWarehouseMap();
+    const isBarn = mapId === 'barn' || mapId === 'skyline';
+    const spawn = isBarn ? this.buildBarnMap() : this.buildWarehouseMap();
     this.active = true;
     this.wave = 0;
     this.state.points = 500;
@@ -492,14 +678,17 @@ export class Zombies {
     this.queueRemaining = 0;
     this.spawnTimer = 0;
     this.packMachine && (this.packMachine.kills = 0, this.packMachine.ready = false);
+    this.powerups = [];
+    this.doublePointsT = 0;
+    this.fireSaleT = 0;
     this.setHudVisible(true);
     this.setWaveHud('PREPARE-SE');
     this.updatePointsHud();
-    this.onMessage?.(mapId === 'skyline' ? 'COBERTURA DO ARRANHA-CÉU · SEGURE AS ESCADAS' : 'ARMAZÉM · RECONSTRUA AS JANELAS E PREPARE-SE');
+    this.onMessage?.(isBarn ? 'CELEIRO · DEFENDA AS ENTRADAS E O MEZANINO' : 'ARMAZÉM · RECONSTRUA AS JANELAS E PREPARE-SE');
     return spawn;
   }
 
-  buildSkyscraperMap() {
+  buildBarnMap() {
     const T = this.THREE;
     this.origin = { x: 1450, z: 1120 };
     const ox = this.origin.x, oz = this.origin.z;
@@ -510,85 +699,150 @@ export class Zombies {
     this.wallWeapons = [];
     this.unlockables = [];
     this.spawnPoints = [];
-    this.secondFloorUnlocked = true;
-    this.room = { minX: ox - 30, maxX: ox + 30, minZ: oz - 25, maxZ: oz + 25 };
-    this.addBox(ox, -0.18, oz, 62, 0.36, 52, 0x454b50, false);
-    const wall = 0x555d62;
-    this.addWallRun('x', oz - 24, -28, 28, 0, 4.4, 0, 6.2, wall);
-    this.addWallRun('x', oz + 24, -28, 28, 0, 4.4, 0, 6.2, wall);
-    this.addWallRun('z', ox - 29, -24, 24, 0, 4.4, 0, 6.2, wall);
-    this.addWallRun('z', ox + 29, -24, 24, 0, 4.4, 0, 6.2, wall);
-    const makeRoofSpawnHall = (axis, sign) => {
-      const length = 14, width = 6.2, height = 4.6;
-      if (axis === 'x') {
-        const cx = ox + sign * 36;
-        this.addBox(cx, -0.16, oz, length, 0.32, width, 0x454b50, false);
-        for (const zSide of [-1,1]) this.addBox(cx, height/2, oz + zSide*width/2, length, height, 0.35, 0x4a5358, true);
-        this.addBox(ox + sign*43, height/2, oz, 0.35, height, width, 0x4a5358, true);
-        this.addBox(cx, height + 0.05, oz, length, 0.25, width, 0x30383b, false);
-      } else {
-        const cz = oz + sign * 31;
-        this.addBox(ox, -0.16, cz, width, 0.32, length, 0x454b50, false);
-        for (const xSide of [-1,1]) this.addBox(ox + xSide*width/2, height/2, cz, 0.35, height, length, 0x4a5358, true);
-        this.addBox(ox, height/2, oz + sign*38, width, height, 0.35, 0x4a5358, true);
-        this.addBox(ox, height + 0.05, cz, width, 0.25, length, 0x30383b, false);
-      }
+    this.secondFloorUnlocked = false;
+    this.room = { minX: ox - 22, maxX: ox + 22, minZ: oz - 18, maxZ: oz + 18 };
+
+    const wood = 0x68452b, darkWood = 0x3e2b1d, paleWood = 0x98704a;
+    const siding = 0x77462e, roof = 0x42484a;
+    this.addBox(ox, -0.16, oz, 78, 0.32, 72, 0x574d3f, false);
+    for (let z=-15; z<=15; z+=1.5) this.addBox(ox, 0.018, oz+z, 42, 0.025, 0.035, 0x8a765b, false);
+    this.addBox(ox, 0.035, oz+1.5, 5.6, 0.025, 31, 0x9c805a, false);
+
+    const wallHeight = 7.2;
+    this.addWallRun('x', oz-17, -21, 21, 0, 4.5, 0, wallHeight, siding);
+    this.addWallRun('x', oz+17, -21, 21, 0, 4.5, 0, wallHeight, siding);
+    this.addWallRun('z', ox-21, -17, 17, 0, 4.5, 0, wallHeight, siding);
+    this.addWallRun('z', ox+21, -17, 17, 0, 4.5, 0, wallHeight, siding);
+
+    const makeGable = (z, flip=1) => {
+      const shape = new T.Shape();
+      shape.moveTo(-21, 0); shape.lineTo(21, 0); shape.lineTo(0, 3.35); shape.closePath();
+      const geo = new T.ShapeGeometry(shape);
+      const mesh = new T.Mesh(geo, new T.MeshLambertMaterial({ color: siding, side: T.DoubleSide }));
+      mesh.position.set(ox, 7.18, oz + z);
+      mesh.rotation.y = flip < 0 ? Math.PI : 0;
+      mesh.castShadow = true; mesh.receiveShadow = true; this.mapGroup.add(mesh);
     };
-    makeRoofSpawnHall('x', -1); makeRoofSpawnHall('x', 1);
-    makeRoofSpawnHall('z', -1); makeRoofSpawnHall('z', 1);
-    for (const [x,z,sx,sz,h] of [[-24,-18,7,5,5],[-23,17,8,6,4.6],[22,-16,8,7,5.2],[22,16,7,5,4.4],[0,-19,9,4,3.8]]) {
-      this.addBox(ox+x,h/2,oz+z,sx,h,sz,0x343d43,true);
-      this.addBox(ox+x,h+0.08,oz+z,sx+0.28,0.16,sz+0.28,0x717a7d,false);
+    makeGable(-17, 1); makeGable(17, -1);
+
+    const roofAngle = Math.atan2(3.35, 12.2);
+    const leftRoof = this.addBox(ox-6.2, 8.84, oz, 13.95, 0.34, 36.5, roof, false).mesh;
+    leftRoof.rotation.z = roofAngle;
+    const rightRoof = this.addBox(ox+6.2, 8.84, oz, 13.95, 0.34, 36.5, roof, false).mesh;
+    rightRoof.rotation.z = -roofAngle;
+    this.addBox(ox, 10.0, oz, 0.55, 0.48, 37, darkWood, false);
+    for (const z of [-14,-7,0,7,14]) {
+      const rafterL = this.addBox(ox-6.0, 8.82, oz+z, 0.22, 0.24, 0.34, darkWood, false).mesh;
+      rafterL.rotation.z = roofAngle;
+      const rafterR = this.addBox(ox+6.0, 8.82, oz+z, 0.22, 0.24, 0.34, darkWood, false).mesh;
+      rafterR.rotation.z = -roofAngle;
     }
-    this.addBox(ox - 10, 1.75, oz - 4, 14, 0.22, 16, 0x596166, true);
-    for (let i=0;i<7;i++) this.addBox(ox-10, (i+1)*0.266-0.133, oz+7.2-i*1.55, 3.2,0.266,1.56,0x747b7e,true);
-    this.addBox(ox + 10, 3.35, oz + 4, 13, 0.22, 15, 0x545e63, true);
-    for (let i=0;i<13;i++) this.addBox(ox+10, (i+1)*0.25-0.125, oz+14-i*0.82, 2.8,0.25,0.84,0x737a7d,true);
-    this.addBox(ox-10,2.55,oz-12,14,1.15,0.20,0x252e33,true);
-    this.addBox(ox+10,4.15,oz-3.5,0.20,1.2,15,0x252e33,true);
-    for (const [x,z] of [[-16,-9],[16,-10],[-17,12],[17,11]]) {
-      this.addBox(ox+x,0.55,oz+z,2.8,1.1,2.0,0x333b40,true);
-      this.addBox(ox+x,1.16,oz+z,3.0,0.12,2.2,0x778186,false);
-      for (let j=-1;j<=1;j++) this.addBox(ox+x+j*0.7,1.28,oz+z,0.08,0.12,1.7,0x222a2e,false);
+    for (const x of [-20.6,-14,-7,0,7,14,20.6]) {
+      for (const z of [-16.5,16.5]) this.addBox(ox+x, 3.55, oz+z, 0.30, 7.0, 0.34, darkWood, false);
     }
-    const helipad = new T.Mesh(new T.RingGeometry(4.8,5.15,32), new T.MeshBasicMaterial({color:0xe3d7a4,side:T.DoubleSide}));
-    helipad.rotation.x=-Math.PI/2; helipad.position.set(ox,0.035,oz); this.mapGroup.add(helipad);
-    const specs=[
-      {index:1,name:'RIFLE',price:1200,x:ox-26.2,z:oz-9,panelX:ox-28.65,side:'west'},
-      {index:4,name:'SMG',price:1000,x:ox+26.2,z:oz-9,panelX:ox+28.65,side:'east'},
-      {index:2,name:'SHOTGUN',price:1500,x:ox-26.2,z:oz+9,panelX:ox-28.65,side:'west'},
-      {index:5,name:'SNIPER',price:2200,x:ox+26.2,z:oz+9,panelX:ox+28.65,side:'east'}
+    for (const z of [-16.5,16.5]) {
+      const braceL = this.addBox(ox-10.5, 5.1, oz+z, 0.16, 0.16, 0.30, paleWood, false).mesh;
+      braceL.rotation.z = -0.50;
+      const braceR = this.addBox(ox+10.5, 5.1, oz+z, 0.16, 0.16, 0.30, paleWood, false).mesh;
+      braceR.rotation.z = 0.50;
+    }
+
+    const laneWidth = 6.2, laneLength = 14.5, laneHeight = 4.4;
+    for (const sign of [-1,1]) {
+      const zc = oz + sign*24.2;
+      this.addBox(ox- laneWidth/2, laneHeight/2, zc, 0.30, laneHeight, laneLength, darkWood, true);
+      this.addBox(ox+ laneWidth/2, laneHeight/2, zc, 0.30, laneHeight, laneLength, darkWood, true);
+      this.addBox(ox, laneHeight+0.03, zc, laneWidth, 0.22, laneLength, roof, false);
+      const xc = ox + sign*28.2;
+      this.addBox(xc, laneHeight/2, oz-laneWidth/2, laneLength, laneHeight, 0.30, darkWood, true);
+      this.addBox(xc, laneHeight/2, oz+laneWidth/2, laneLength, laneHeight, 0.30, darkWood, true);
+      this.addBox(xc, laneHeight+0.03, oz, laneLength, 0.22, laneWidth, roof, false);
+    }
+
+    this.addBox(ox-11.0, 3.45, oz-5.2, 16.0, 0.24, 13.2, 0x78583a, true);
+    this.addBox(ox-11.0, 4.12, oz-11.65, 16.0, 1.25, 0.22, darkWood, true);
+    this.addBox(ox-19.0, 4.12, oz-5.2, 0.22, 1.25, 13.2, darkWood, true);
+    this.stairSteps = [];
+    for (let i=0;i<9;i++) {
+      const step = this.addBox(ox-11.0, (i+1)*0.38-0.19, oz+8.4-i*0.92, 3.25, 0.38, 0.90, paleWood, true);
+      this.stairSteps.push(step);
+    }
+
+    const crateItems=[];
+    for (const [x,y,z,sx,sy,sz,c] of [
+      [-12.0,0.62,8.0,1.6,1.2,1.55,0x68492e],[-10.5,0.55,8.15,1.4,1.05,1.4,0x755536],[-11.0,1.55,8.0,1.25,0.9,1.2,0x5d422b]
+    ]) {
+      const cg=new T.Group(); this.mapGroup.add(cg);
+      const item=this.addBox(ox+x,y,oz+z,sx,sy,sz,c,true,{parent:cg});
+      this.addBox(ox+x,y+sy*0.20,oz+z-sz/2-0.012,sx*0.75,0.06,0.025,0x3b2b1d,false,{parent:cg});
+      crateItems.push({mesh:cg,collider:item.collider});
+    }
+    this.unlockables.push({type:'stairs',name:'MEZANINO',price:1600,x:ox-11,z:oz+10.7,items:crateItems});
+
+    for (const [x,z] of [[-15,-11],[14,-11],[-15,12],[15,12]]) {
+      this.addBox(ox+x,0.62,oz+z,2.5,1.25,1.8,0x9a8245,true);
+      const straw=this.addBox(ox+x,1.29,oz+z,2.35,0.12,1.65,0xb59a52,false).mesh;
+      straw.rotation.z=0.035;
+    }
+    for (const [x,z] of [[-4,-7],[5,7]]) {
+      const barrel=new T.Mesh(new T.CylinderGeometry(0.42,0.42,1.1,10),new T.MeshLambertMaterial({color:0x69462c}));
+      barrel.position.set(ox+x,0.55,oz+z); barrel.castShadow=true; this.mapGroup.add(barrel);
+      const hoop=new T.Mesh(new T.TorusGeometry(0.43,0.035,6,12),new T.MeshLambertMaterial({color:0x383a39}));
+      hoop.rotation.x=Math.PI/2; hoop.position.set(ox+x,0.35,oz+z); this.mapGroup.add(hoop);
+    }
+    this.addBox(ox+4,0.92,oz-1.5,3.8,0.18,1.6,0x68482d,true);
+    for (const x of [2.4,5.6]) for (const z of [-2.1,-0.9]) this.addBox(ox+x,0.42,oz+z,0.16,0.85,0.16,darkWood,true);
+
+    const wallSpecs=[
+      {index:1,name:'RIFLE',price:1200,x:ox-18.2,z:oz-8,panelX:ox-20.7,side:'west'},
+      {index:4,name:'SMG',price:1000,x:ox+18.2,z:oz-8,panelX:ox+20.7,side:'east'},
+      {index:2,name:'SHOTGUN',price:1500,x:ox-18.2,z:oz+8,panelX:ox-20.7,side:'west'},
+      {index:5,name:'SNIPER',price:2200,x:ox-18.2,z:oz-5,upper:true,side:'loft'}
     ];
-    for(const spec of specs){
-      const panel=this.addBox(spec.panelX,2.0,spec.z,0.14,1.45,2.5,0x222a2d,false);
-      const d=spec.side==='west'?1:-1;
-      const gun=new T.Group();
-      const metal=new T.MeshLambertMaterial({color:0x30383a});
-      const stockMat=new T.MeshLambertMaterial({color:0x715336});
-      gun.position.set(spec.panelX+d*0.2,2.25,spec.z);
-      const recv=new T.Mesh(new T.BoxGeometry(0.16,0.16,0.55),metal); recv.position.set(0,0,0); gun.add(recv);
-      const st=new T.Mesh(new T.BoxGeometry(0.15,0.17,0.38),stockMat); st.position.set(0,0,0.38); gun.add(st);
-      const bar=new T.Mesh(new T.CylinderGeometry(0.035,0.035,0.76,8),metal); bar.rotation.x=Math.PI/2; bar.position.set(0,0,-0.52); gun.add(bar);
-      if(spec.index===5){const scope=new T.Mesh(new T.CylinderGeometry(0.07,0.07,0.52,10),metal);scope.rotation.x=Math.PI/2;scope.position.set(0,0.27,0.02);gun.add(scope);}
-      if(spec.index===2){for(const dz of [-0.08,0.08]){const tube=new T.Mesh(new T.CylinderGeometry(0.045,0.045,0.8,8),metal);tube.rotation.x=Math.PI/2;tube.position.set(0,0.1,-0.54+dz);gun.add(tube);}}
-      gun.rotation.y=spec.side==='west'?Math.PI/2:-Math.PI/2;
-      this.mapGroup.add(gun); this.wallWeapons.push({...spec,mesh:panel.mesh,displayGun:gun});
+    for (const spec of wallSpecs) {
+      const upper=!!spec.upper, px=spec.panelX ?? (ox-19.0);
+      const py=upper?4.45:2.15;
+      const panel=this.addBox(px,py,spec.z,0.14,1.42,2.5,0x2d2c27,false);
+      const displayGun=new T.Group(); displayGun.position.set(px+(spec.side==='west'?0.12:-0.12),py+0.1,spec.z);
+      const metal=new T.MeshLambertMaterial({color:0x30383a}), stock=new T.MeshLambertMaterial({color:0x705136});
+      const receiver=new T.Mesh(new T.BoxGeometry(0.16,0.16,0.62),metal); displayGun.add(receiver);
+      const butt=new T.Mesh(new T.BoxGeometry(0.16,0.18,0.42),stock); butt.position.z=0.42; displayGun.add(butt);
+      const barrel=new T.Mesh(new T.CylinderGeometry(0.04,0.04,0.82,8),metal); barrel.rotation.x=Math.PI/2; barrel.position.z=-0.54; displayGun.add(barrel);
+      if(spec.index===5){const scope=new T.Mesh(new T.CylinderGeometry(0.075,0.075,0.58,10),metal);scope.rotation.x=Math.PI/2;scope.position.set(0,0.24,-0.02);displayGun.add(scope);}
+      if(spec.index===2){for(const dx of [-0.08,0.08]){const tube=new T.Mesh(new T.CylinderGeometry(0.045,0.045,0.78,8),metal);tube.rotation.x=Math.PI/2;tube.position.set(0,0.10,-0.52+dx);displayGun.add(tube);}}
+      displayGun.rotation.y=spec.side==='east'?Math.PI:0;
+      this.mapGroup.add(displayGun);
+      this.wallWeapons.push({...spec,mesh:panel.mesh,displayGun,ammoPrice:500});
     }
-    this.mysteryBox={x:ox+2,z:oz+7,price:950,group:new T.Group()};
-    const mysteryBase=new T.Mesh(new T.BoxGeometry(1.5,0.9,0.95),new T.MeshLambertMaterial({color:0x392a1d})); mysteryBase.position.y=0.52;
-    const mysteryTop=new T.Mesh(new T.BoxGeometry(1.58,0.18,1.02),new T.MeshLambertMaterial({color:0x98713c,emissive:0x362007})); mysteryTop.position.y=1.06;
-    this.mysteryBox.group.add(mysteryBase,mysteryTop); this.mysteryBox.group.position.set(this.mysteryBox.x,0,this.mysteryBox.z); this.mapGroup.add(this.mysteryBox.group);
-    const light=new T.PointLight(0x74aaff,1.4,9); light.position.set(this.mysteryBox.x,1.6,this.mysteryBox.z); this.mapGroup.add(light);
-    this.packMachine={x:ox-11,z:oz+2,y:0,interactionY:1.7,price:4000,kills:0,required:20,ready:false,mesh:new T.Group()};
-    const machine=new T.Mesh(new T.BoxGeometry(1.5,1.8,1.05),new T.MeshLambertMaterial({color:0x34434b})); machine.position.y=0.9;
-    const top=new T.Mesh(new T.BoxGeometry(1.6,0.18,1.15),new T.MeshLambertMaterial({color:0x65b6c4,emissive:0x1b4b50})); top.position.y=1.86;
-    this.packMachine.mesh.add(machine,top); this.packMachine.mesh.position.set(this.packMachine.x,this.packMachine.y||0,this.packMachine.z); this.mapGroup.add(this.packMachine.mesh);
-    this.spawnPoints=this.windows.map(window=>({x:window.outside.x+window.outward.x*3.4,z:window.outside.z+window.outward.z*3.4,window}));
-    for(const [x,z] of [[0,-24],[0,24],[-29,0],[29,0]]){
-      const lamp=new T.PointLight(0xffbc78,0.9,18);lamp.position.set(ox+x,5.5,oz+z);this.mapGroup.add(lamp);
-    }
+
+    this.mysteryBox={x:ox+2,z:oz+5.2,price:950,basePrice:950,group:new T.Group()};
+    const mb=this.mysteryBox.group;
+    const woodMat=new T.MeshLambertMaterial({color:0x51351f}), goldMat=new T.MeshLambertMaterial({color:0xb98940,emissive:0x241300});
+    const blackMat=new T.MeshLambertMaterial({color:0x25292a}), glowMat=new T.MeshBasicMaterial({color:0x70baff});
+    const base=new T.Mesh(new T.BoxGeometry(1.65,0.92,0.98),woodMat);base.position.y=0.55;mb.add(base);
+    const lid=new T.Mesh(new T.BoxGeometry(1.76,0.18,1.08),goldMat);lid.position.y=1.10;mb.add(lid);
+    for(const x of [-0.78,0.78])for(const z of [-0.46,0.46]){const trim=new T.Mesh(new T.BoxGeometry(0.08,1.0,0.08),goldMat);trim.position.set(x,0.55,z);mb.add(trim);}
+    const panel=new T.Mesh(new T.BoxGeometry(0.85,0.35,0.035),blackMat);panel.position.set(0,0.63,0.51);mb.add(panel);
+    for(let i=0;i<5;i++){const rune=new T.Mesh(new T.BoxGeometry(0.09,0.09,0.04),glowMat);rune.position.set(-0.28+i*0.14,0.65,0.54);mb.add(rune);}
+    const boxLight=new T.PointLight(0x6ebcff,1.35,9,2);boxLight.position.set(0,1.55,0);mb.add(boxLight);
+    mb.position.set(this.mysteryBox.x,0,this.mysteryBox.z);this.mapGroup.add(mb);
+
+    this.packMachine={x:ox-11,z:oz-5.2,y:3.58,interactionY:5.1,price:4000,kills:0,required:20,ready:false,mesh:new T.Group()};
+    const pm=this.packMachine.mesh;
+    const pmBody=new T.Mesh(new T.BoxGeometry(1.55,1.85,1.05),new T.MeshLambertMaterial({color:0x343c3e,metalness:0.25}));pmBody.position.y=0.98;pm.add(pmBody);
+    const pmTop=new T.Mesh(new T.BoxGeometry(1.68,0.18,1.15),new T.MeshLambertMaterial({color:0x67bdc6,emissive:0x24535a}));pmTop.position.y=1.95;pm.add(pmTop);
+    for(let i=0;i<5;i++){const vent=new T.Mesh(new T.BoxGeometry(0.72,0.045,0.025),new T.MeshBasicMaterial({color:0x111719}));vent.position.set(0,1.20-i*0.13,0.54);pm.add(vent);}
+    const papGlow=new T.PointLight(0x58e2d3,1.15,6);papGlow.position.set(0,2.15,0);pm.add(papGlow);
+    pm.position.set(this.packMachine.x,this.packMachine.y,this.packMachine.z);this.mapGroup.add(pm);
+
+    this.spawnPoints=this.windows.map(window=>({x:window.outside.x+window.outward.x*3.6,z:window.outside.z+window.outward.z*3.6,window}));
+    for(const [x,z] of [[-12,-9],[12,-9],[-12,9],[12,9]]){const lamp=new T.PointLight(0xffb968,0.8,16,2);lamp.position.set(ox+x,6.4,oz+z);this.mapGroup.add(lamp);}
     this.mapGroup.traverse(obj=>{if(obj.isMesh){obj.castShadow=true;obj.receiveShadow=true;}});
-    return {x:ox,y:1.7,z:oz+1.5};
+    return {x:ox,y:1.7,z:oz+3.8};
+  }
+
+  buildSkyscraperMap() {
+    return this.buildBarnMap();
   }
 
   get spawn() {
@@ -858,14 +1112,15 @@ export class Zombies {
     } else {
       zombie.hp -= value * (part === 'head' ? 2.5 : 1);
     }
-    this.state.points = (this.state.points || 0) + 10;
+    this.addPoints(10);
     this.updatePointsHud();
     if (zombie.hp <= 0) this.kill(zombie);
     return !zombie.alive;
   }
 
-  kill(zombie) {
+  kill(zombie, options = {}) {
     if (!zombie || !zombie.alive) return;
+    const dropPos = zombie.group.position.clone();
     zombie.alive = false;
     this.mapGroup?.remove(zombie.group);
     this.disposeZombie(zombie);
@@ -874,7 +1129,8 @@ export class Zombies {
     const ownSet = new Set(ownHitboxes);
     this.hitboxes = this.hitboxes.filter(h => !ownSet.has(h));
     this.state.kills = (this.state.kills || 0) + 1;
-    this.state.points = (this.state.points || 0) + 60;
+    this.addPoints(60);
+    if (!options.suppressDrop) this.spawnPowerup(dropPos.x, 0.82, dropPos.z);
     if (this.packMachine && !this.packMachine.ready) {
       const nearby = Math.hypot(zombie.group.position.x - this.packMachine.x, zombie.group.position.z - this.packMachine.z) <= 13;
       if (nearby) {
@@ -1066,7 +1322,7 @@ export class Zombies {
     }
     if (found.type === 'window') this.beginInteractHud(`E · RECONSTRUIR BARRICADA (+10 POR TÁBUA)`);
     else if (found.type === 'unlock') this.beginInteractHud(`E · DESTRUIR CAIXAS · LIBERAR ${found.object.name} · ${found.object.price} PONTOS`);
-    else if (found.type === 'mystery') this.beginInteractHud(`E · CAIXA MISTERIOSA · ${found.object.price} PONTOS`);
+    else if (found.type === 'mystery') this.beginInteractHud(`E · CAIXA MISTERIOSA · ${this.getMysteryBoxPrice()} PONTOS`);
     else if (found.type === 'pack') this.beginInteractHud(found.object.ready ? `E · PACK-A-PUNCH · ${found.object.price} PONTOS` : `PACK-A-PUNCH · ${found.object.kills}/${found.object.required} ABATES PRÓXIMOS`);
     else {
       const owned = this._weaponRef?.allowed?.has(found.object.index);
@@ -1083,9 +1339,10 @@ export class Zombies {
     if (!found) return false;
     if (found.type === 'window') {
       const w = found.object;
+      // Rebuilding is rewarded: each repaired window section grants points.
       const repairReward = 50;
       w.hp = Math.min(w.maxHp, w.hp + 52);
-      this.state.points = (this.state.points || 0) + repairReward;
+      this.addPoints(repairReward);
       if (!w.collider || w.broken) this.makeWindowBoards(w);
       w.broken = false;
       w.boardGroup.visible = true;
@@ -1113,9 +1370,10 @@ export class Zombies {
       this.onMessage?.('SEGUNDO PISO LIBERADO');
     } else if (found.type === 'mystery') {
       const box = found.object;
-      if ((this.state.points || 0) < box.price) { this.onMessage?.('PONTOS INSUFICIENTES'); return true; }
+      const boxPrice = this.getMysteryBoxPrice();
+      if ((this.state.points || 0) < boxPrice) { this.onMessage?.('PONTOS INSUFICIENTES'); return true; }
       if (weapon?.swapCooldownT > 0.01) { this.onMessage?.('AGUARDE A TROCA DE ARMA'); return true; }
-      this.state.points -= box.price;
+      this.state.points -= boxPrice;
       const prize = [9, 10, 11, 12][Math.floor(Math.random() * 4)];
       if (weapon) {
         weapon.allowed ||= new Set([0]);
@@ -1188,6 +1446,7 @@ export class Zombies {
   update(dt, playerPosition) {
     if (!this.active || !playerPosition || this.state.hp <= 0) return;
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    this.updatePowerups(dt, playerPosition);
     const alive = this.list.filter(z => z.alive);
 
     if (this.intermission > 0) {
@@ -1290,6 +1549,9 @@ export class Zombies {
     this.secondFloorUnlocked = false;
     this.spawnPoints = [];
     this.mapLights = [];
+    this.powerups = [];
+    this.doublePointsT = 0;
+    this.fireSaleT = 0;
     this.room = null;
   }
 

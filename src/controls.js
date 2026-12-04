@@ -250,6 +250,7 @@ this.recoilCurrentYaw = 0;
       const cancel = Math.min(-pitchDelta, Math.max(this.recoilCurrentPitch, this.recoilTargetPitch));
       this.recoilCurrentPitch = Math.max(0, this.recoilCurrentPitch - cancel);
       this.recoilTargetPitch = Math.max(0, this.recoilTargetPitch - cancel);
+      // Never let the smoothed target pull the camera back up after manual input.
       this.recoilTargetPitch = Math.min(this.recoilTargetPitch, this.recoilCurrentPitch);
       remaining += cancel;
     }

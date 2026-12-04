@@ -86,8 +86,7 @@ export function createSquad(THREE, scene, world, state, camera) {
     items.push({ x: OX + x, y, z: OZ + z, sx, sy, sz, color });
   };
 
-  // ---------- Mapa: Floresta ----------
-  deco(0, -0.12, 0, 100, 0.24, 100, 0x344333); 
+  deco(0, -0.12, 0, 100, 0.24, 100, 0x344333);
   deco(0, -0.015, 0, 58, 0.035, 58, 0x46513a); 
 
   for (let i = 0; i < 6; i++) {

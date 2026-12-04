@@ -1,6 +1,3 @@
-// Shared navigation/steering core used by hostile AI in Survival, CS, Squad and Zombies.
-// It is intentionally independent of a specific character rig or game mode.
-
 export class AIPathing {
   static blocked(x, z, colliders, radius = 0.38, feetY = 0, height = 1.8) {
     for (const c of colliders || []) {
@@ -48,6 +45,7 @@ export class AIPathing {
 
     return best || { x: dx / length, z: dz / length };
   }
+
 
   static findPath(position, target, colliders, options = {}) {
     const cell = Math.max(0.8, options.cellSize ?? 1.35);
@@ -120,6 +118,7 @@ export class AIPathing {
         const next = { x: current.node.x + dx, z: current.node.z + dz };
         if (!inside(next) || closed.has(key(next))) continue;
         if (isBlocked(next)) continue;
+        // Prevent diagonal corner-cutting through two touching walls.
         if (dx && dz && (isBlocked({x:current.node.x+dx,z:current.node.z}) || isBlocked({x:current.node.x,z:current.node.z+dz}))) continue;
         const nextKey = key(next);
         const tentative = current.g + cost;

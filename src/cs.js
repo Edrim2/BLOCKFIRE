@@ -542,7 +542,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     }
   }
 
-  addBuySection('ARMAS', ['rifle', 'smg', 'shotgun', 'sniper', 'pistol']);
+  addBuySection('ARMAS', ['rifle', 'smg', 'shotgun', 'sniper', 'm59', 'pistol']);
   addBuySection('PROTEÇÃO', ['kevlar', 'helmet', 'kit']);
   addBuySection('GRANADAS', ['he', 'flash', 'smoke', 'molotov']);
 

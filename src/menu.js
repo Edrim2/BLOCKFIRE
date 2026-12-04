@@ -1,3 +1,5 @@
+import { createWeaponPreviewModel } from './weapons.js';
+
 // Menu principal do BLOCKFIRE: início, escolha de modo e estatísticas.
 // Modos: sobrevivência (inimigos que voltam a nascer) e treino de tiro (alvos que reaparecem).
 // Mata-mata online aparece bloqueado, para ser ligado quando o servidor existir.
@@ -116,59 +118,77 @@ const CSS = `
 }
 `;
 
-function drawWeaponPreview(canvas, kind, yaw = 0) {
+function drawWeaponPreview(canvas, model, THREE, yaw = -0.55) {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx || !model) return;
   const w = canvas.width = 480;
   const h = canvas.height = 210;
   ctx.clearRect(0, 0, w, h);
-  const shapes = [];
-  const box = (x, y, z, sx, sy, sz, color, shade = 0.78) => {
-    const x0=x-sx/2, x1=x+sx/2, y0=y-sy/2, y1=y+sy/2, z0=z-sz/2, z1=z+sz/2;
-    const v=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
-    const f=[[0,1,2,3,0.8],[4,7,6,5,1.0],[0,4,5,1,0.65],[3,2,6,7,0.9],[0,3,7,4,0.7],[1,5,6,2,0.75]];
-    f.forEach(face=>shapes.push({v:face.slice(0,4).map(i=>v[i]),color,shade:face[4]*shade}));
+  ctx.fillStyle = '#0c151b'; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#25343d'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(18, 174); ctx.lineTo(462, 174); ctx.stroke();
+
+  model.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(model);
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z, 0.25);
+  const fit = 2.9 / maxDim;
+  const rotation = new THREE.Matrix4().makeRotationY(yaw).multiply(new THREE.Matrix4().makeRotationX(-0.14));
+  const view = new THREE.Vector3(0.72, 0.25, 0.65).normalize();
+  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), view).normalize();
+  const up = new THREE.Vector3().crossVectors(view, right).normalize();
+  const light = new THREE.Vector3(-0.35, 0.82, 0.46).normalize();
+  const faces = [];
+  const pos = new THREE.Vector3();
+
+  const project = p => {
+    const depth = 3.25 + p.dot(view);
+    const focal = 310;
+    return [240 + p.dot(right) * focal / depth, 103 - p.dot(up) * focal / depth];
   };
-  const cylinderX = (x,y,z,length,radius,color,sides=10) => {
-    const a=[],b=[];
-    for(let i=0;i<sides;i++){const ang=i*Math.PI*2/sides; a.push([x-length/2,y+Math.cos(ang)*radius,z+Math.sin(ang)*radius]);b.push([x+length/2,y+Math.cos(ang)*radius,z+Math.sin(ang)*radius]);}
-    for(let i=0;i<sides;i++) shapes.push({v:[a[i],a[(i+1)%sides],b[(i+1)%sides],b[i]],color,shade:0.76+i%2*0.12});
-    shapes.push({v:a,color,shade:0.62},{v:b,color,shade:1});
-  };
-  const dark='#20272b', metal='#657078', black='#131a1e', wood='#755539', olive='#46513a', rubber='#343a3e';
-  if(kind==='pistol'){
-    box(0,0.05,0,0.85,0.20,0.23,metal); box(-0.05,-0.20,0.01,0.25,0.48,0.21,rubber); box(0.32,0.16,0,0.12,0.06,0.24,dark); cylinderX(0.58,0.06,0,0.32,0.07,black,8);
-  } else if(kind==='rifle'){
-    box(-0.63,0.02,0,0.63,0.28,0.30,wood); box(0.02,0.03,0,0.95,0.30,0.34,olive); box(0.82,0.08,0,0.80,0.10,0.14,dark); cylinderX(1.18,0.08,0,0.46,0.055,metal,10); box(-0.08,-0.30,0,0.28,0.53,0.22,black); box(0.16,0.28,0,0.75,0.07,0.20,dark); box(0.15,0.39,0,0.50,0.07,0.13,metal); box(-0.42,-0.24,0,0.28,0.08,0.28,black);
-  } else if(kind==='shotgun'){
-    box(-0.67,0.03,0,0.65,0.27,0.30,wood); box(0.02,0.04,0,0.76,0.28,0.32,dark); cylinderX(0.90,0.08,-0.08,0.82,0.06,metal,8); cylinderX(0.90,0.08,0.08,0.82,0.06,metal,8); box(0.40,-0.18,0,0.45,0.18,0.29,wood); box(-0.03,-0.27,0,0.22,0.42,0.24,rubber);
-  } else if(kind==='smg'){
-    box(-0.52,0.02,0,0.48,0.24,0.27,rubber); box(0.04,0.04,0,0.75,0.29,0.33,black); cylinderX(0.83,0.06,0,0.54,0.055,metal,8); box(-0.03,-0.30,0.02,0.20,0.43,0.20,metal); box(0.12,0.29,0,0.38,0.12,0.22,dark); cylinderX(0.12,0.32,0,0.34,0.055,metal,10);
-  } else if(kind==='sniper' || kind==='m59'){
-    box(-0.72,0.02,0,0.85,0.27,0.30,wood); box(0.02,0.06,0,0.90,0.26,0.34,olive); cylinderX(1.03,0.10,0,1.05,0.055,metal,10); cylinderX(0.10,0.36,0,0.64,0.11,black,12); cylinderX(0.10,0.36,0,0.72,0.045,metal,10); box(0.10,0.23,-0.04,0.08,0.22,0.08,metal); box(0.10,0.23,0.04,0.08,0.22,0.08,metal); box(0.25,-0.20,0,0.16,0.40,0.22,rubber); box(0.70,-0.17,0,0.08,0.25,0.12,metal);
-  } else if(kind==='raygun') {
-    box(-0.34,0.02,0,0.55,0.25,0.31,olive); box(0.05,0.10,0,0.72,0.32,0.38,'#397c57'); cylinderX(0.53,0.12,0,0.5,0.14,'#76e0a0',9); box(-0.05,-0.25,0,0.23,0.38,0.25,black); box(0.03,0.32,0,0.42,0.08,0.16,metal);
-  } else if(kind==='doublebarrel') {
-    box(-0.7,0,0,0.62,0.26,0.3,wood); box(0,0.02,0,0.55,0.26,0.3,dark); cylinderX(0.85,0.09,-0.09,0.95,0.065,metal,8); cylinderX(0.85,0.09,0.09,0.95,0.065,metal,8); box(0.12,-0.25,0,0.22,0.42,0.23,rubber); box(-0.24,-0.14,0,0.35,0.16,0.31,wood);
-  } else if(kind==='lefaucheux') {
-    box(0.18,0.06,0,0.52,0.19,0.22,metal); cylinderX(0.52,0.08,0,0.38,0.055,black,8); box(-0.23,-0.16,0,0.22,0.43,0.18,wood); cylinderX(0.0,0.18,0,0.16,0.11,metal,10); box(-0.02,0.32,0,0.28,0.05,0.08,dark);
-  } else if(kind==='fnfal') {
-    box(-0.67,0.02,0,0.68,0.29,0.28,wood); box(0.02,0.04,0,0.85,0.29,0.34,olive); cylinderX(1.05,0.09,0,0.9,0.055,metal,10); box(-0.1,-0.28,0,0.22,0.48,0.22,black); box(0.06,0.29,0,0.66,0.07,0.16,dark); box(0.18,-0.25,0,0.18,0.39,0.2,wood);
-  } else {
-    cylinderX(0,0,0,0.52,0.18,kind==='molotov'?'#8a4d2d':kind==='flash'?'#c8cdd0':'#59634b',12); box(-0.26,0,0,0.14,0.25,0.23,black); box(0.02,0.22,0,0.22,0.09,0.15,metal);
+
+  model.traverse(mesh => {
+    if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
+    let ancestor = mesh;
+    while (ancestor) { if (!ancestor.visible) return; ancestor = ancestor.parent; }
+    const geometry = mesh.geometry;
+    const attr = geometry.attributes.position;
+    const index = geometry.index;
+    const count = index ? index.count : attr.count;
+    const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const baseColor = material?.color ? `#${material.color.getHexString()}` : '#657078';
+    const readVertex = i => {
+      const vi = index ? index.getX(i) : i;
+      pos.fromBufferAttribute(attr, vi).applyMatrix4(mesh.matrixWorld).sub(center).multiplyScalar(fit).applyMatrix4(rotation);
+      return pos.clone();
+    };
+    for (let i = 0; i + 2 < count; i += 3) {
+      const a = readVertex(i), b = readVertex(i + 1), c = readVertex(i + 2);
+      const normal = new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize();
+      const shade = Math.max(0.42, Math.min(1.08, 0.58 + Math.abs(normal.dot(light)) * 0.48));
+      faces.push({ points: [a, b, c], depth: (a.dot(view) + b.dot(view) + c.dot(view)) / 3, color: baseColor, shade });
+    }
+  });
+  faces.sort((a, b) => a.depth - b.depth);
+  for (const face of faces) {
+    const pts = face.points.map(project);
+    const shade = face.shade;
+    const hex = face.color;
+    const r = parseInt(hex.slice(1, 3), 16) || 0;
+    const g = parseInt(hex.slice(3, 5), 16) || 0;
+    const b = parseInt(hex.slice(5, 7), 16) || 0;
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    ctx.lineTo(pts[1][0], pts[1][1]); ctx.lineTo(pts[2][0], pts[2][1]); ctx.closePath();
+    ctx.fillStyle = `rgb(${Math.min(255, Math.round(r*shade))},${Math.min(255, Math.round(g*shade))},${Math.min(255, Math.round(b*shade))})`;
+    ctx.fill(); ctx.strokeStyle = '#080e12'; ctx.lineWidth = 0.7; ctx.stroke();
   }
-  const rotate=(p)=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cx=Math.cos(-0.16),sx=Math.sin(-0.16);const x=p[0]*cy-p[2]*sy,z=p[0]*sy+p[2]*cy;return [x,p[1]*cx-z*sx,p[1]*sx+z*cx];};
-  const faces=shapes.map(shape=>{const v=shape.v.map(rotate);return {v,color:shape.color,shade:shape.shade,depth:v.reduce((a,p)=>a+p[2],0)/v.length};}).sort((a,b)=>a.depth-b.depth);
-  ctx.fillStyle='#0c151b';ctx.fillRect(0,0,w,h);
-  ctx.strokeStyle='#25343d';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(18,166);ctx.lineTo(462,166);ctx.stroke();
-  const previewZoom = ['he','molotov','flash','smoke'].includes(kind) ? 2.5 : 1.25;
-  for(const face of faces){const pts=face.v.map(([x,y,z])=>[240+x*280*previewZoom/(z+3.4),105-y*280*previewZoom/(z+3.4)]);ctx.beginPath();ctx.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)ctx.lineTo(...pts[i]);ctx.closePath();const hex=face.color.startsWith('#')?face.color:'#46513a';ctx.fillStyle=hex;ctx.globalAlpha=Math.max(.3,Math.min(1,face.shade));ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='#0a1014';ctx.lineWidth=1;ctx.stroke();}
-  ctx.fillStyle='#b7c5cb';ctx.font='11px system-ui';ctx.fillText('ARRASTE PARA GIRAR',14,18);
+  ctx.fillStyle = '#b7c5cb'; ctx.font = '11px system-ui'; ctx.fillText('ARRASTE PARA GIRAR', 14, 18);
 }
 
-function mountRotatablePreview(canvas, kind) {
+function mountRotatablePreview(canvas, model, THREE) {
   let yaw = -0.55, dragging = false, lastX = 0;
-  const draw = () => drawWeaponPreview(canvas, kind, yaw);
+  const draw = () => drawWeaponPreview(canvas, model, THREE, yaw);
   canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; canvas.setPointerCapture?.(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if(!dragging) return; yaw += (e.clientX-lastX)*0.012; lastX=e.clientX; draw(); });
   const stop = () => { dragging = false; };
@@ -193,7 +213,7 @@ const ARMORY_ITEMS = [
   ['KONGSBERG M59','m59','92 por tiro','5','155 m','3,1 s','1,25 s']
 ];
 
-export function createMenu({ onPlay, onSettings }) {
+export function createMenu({ onPlay, onSettings, THREE }) {
   if (!document.querySelector('#bf-menu-style')) {
     const style = document.createElement('style');
     style.id = 'bf-menu-style';
@@ -314,10 +334,11 @@ export function createMenu({ onPlay, onSettings }) {
     treino: [['dev','Training Room','Arena de treinamento, contem linhas de tiro'],['city_range','Cidade','Arena principal do jogo, contem predios altos, favelas e arvores']],
     squad: [['squad','Floresta','No meio de uma floresta aleatoria']],
     cs: [['poeira','Poeira','Rotas e dois bombsites'],['estacao','Estação','Vagões e corredores'],['usina','Usina','Centro compacto e vertical']],
-    zombies: [['warehouse','Armazém','Armazém fechado com corredores de entrada, barricadas e dois pisos'],['skyline','Arranha-céu','Cobertura de um prédio alto, com escadarias, plataformas e rotas verticais']]
+    zombies: [['warehouse','Armazém','Armazém fechado com corredores de entrada, barricadas e dois pisos'],['barn','Celeiro','Celeiro rural fechado, com mezanino, feno e quatro entradas barricadas']]
   };
   const selectedMaps = { sobrevivencia:'cidade', treino:'dev', squad:'squad', cs:'poeira', zombies:'warehouse' };
   try { Object.assign(selectedMaps, JSON.parse(localStorage.getItem('blockfire-maps') || '{}')); } catch (err) {}
+  if (selectedMaps.zombies === 'skyline') selectedMaps.zombies = 'barn';
   for (const [mapModeName, choices] of Object.entries(MAPS)) {
     if (!choices.some(([id]) => id === selectedMaps[mapModeName])) {
       selectedMaps[mapModeName] = choices[0]?.[0];
@@ -325,6 +346,7 @@ export function createMenu({ onPlay, onSettings }) {
   }
 
   const armoryGrid = root.querySelector('#bf-armory-grid');
+  const PREVIEW_INDEX = { pistol:0, rifle:1, shotgun:2, he:3, smg:4, sniper:5, molotov:6, flash:7, smoke:8, raygun:9, doublebarrel:10, lefaucheux:11, fnfal:12, m59:13 };
   for (const [title, kind, damage, magazine, range, reload, rate] of ARMORY_ITEMS) {
     const card = document.createElement('article');
     card.className = 'bf-weapon-card';
@@ -348,7 +370,8 @@ export function createMenu({ onPlay, onSettings }) {
     }
     card.append(heading, preview, stats);
     armoryGrid.appendChild(card);
-    mountRotatablePreview(preview, kind);
+    const model = createWeaponPreviewModel(THREE, PREVIEW_INDEX[kind]);
+    mountRotatablePreview(preview, model, THREE);
   }
 
   const nameInput = root.querySelector('#bf-name');
