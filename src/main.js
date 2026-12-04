@@ -109,6 +109,7 @@ function applySettings(s) {
   world.sky.scale.setScalar((view * 0.88) / 190);
 
   renderer.setPixelRatio(Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
+  // Keep shadows, but use smaller maps on lower quality presets to reduce GPU work.
   const shadowSize = s.quality === 'baixo' ? 1024 : s.quality === 'medio' ? 1536 : 2048;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = true;
@@ -731,6 +732,10 @@ camOffset.y = Math.sin(bobPhase) * 0.04 * bobBlend;
 
   // Mantém o domo celeste centrado mesmo ao mudar para o mapa Squad.
   world.sky.position.copy(camera.position);
+  // Keep the light and shadow camera anchored to the active map, not the player.
+  // The renderer refreshes the shadow map every rendered frame so moving
+  // actors, doors, barricades and other dynamic geometry cast live shadows.
+
   updateHud();
   updateDownedHud();
   renderer.render(scene, camera);

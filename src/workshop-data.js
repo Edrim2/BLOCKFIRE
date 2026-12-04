@@ -31,8 +31,12 @@ export function getWeaponWorkshopSettings(index) {
 
 export function applyWorkshopMapEdits(THREE, scene, mode, mapId, origin = { x: 0, z: 0 }) {
   const key = `${mode}:${mapId || 'default'}`;
-  const entries = readWorkshopData().maps?.[key];
-  if (!Array.isArray(entries) || !entries.length) return { group: null, colliders: [] };
+  const mapRecord = readWorkshopData().maps?.[key];
+  const entries = Array.isArray(mapRecord) ? mapRecord : mapRecord?.props;
+  const baseEdits = Array.isArray(mapRecord) ? {} : (mapRecord?.baseEdits || {});
+  const hiddenBase = Array.isArray(mapRecord) ? [] : (mapRecord?.hiddenBase || []);
+  const logic = Array.isArray(mapRecord) ? (entries || []).filter(item => item?.logic || ['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch'].includes(item?.type)) : (mapRecord?.logic?.length ? mapRecord.logic : (entries || []).filter(item => item?.logic || ['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch'].includes(item?.type)));
+  if (!Array.isArray(entries) || !entries.length) return { group: null, colliders: [], baseEdits, hiddenBase, logic };
 
   const group = new THREE.Group();
   group.name = `WorkshopMap_${key}`;
@@ -45,7 +49,7 @@ export function applyWorkshopMapEdits(THREE, scene, mode, mapId, origin = { x: 0
     const height = Math.max(0.5, Math.min(20, Number(item.h) || 2));
     const depth = Math.max(0.5, Math.min(30, Number(item.d) || 2));
     const geometry = item.type === 'cylinder'
-      ? new THREE.CylinderGeometry(width / 2, width / 2, height, 16)
+      ? new THREE.CylinderGeometry(width / 2, width / 2, height, Math.max(3, Math.min(64, Math.round(Number(item.segments) || 16))))
       : item.type === 'sphere'
         ? new THREE.SphereGeometry(Math.max(width, height, depth) / 2, 16, 12)
         : new THREE.BoxGeometry(width, height, depth);
@@ -58,6 +62,7 @@ export function applyWorkshopMapEdits(THREE, scene, mode, mapId, origin = { x: 0
     mesh.userData.noBulletHole = true;
     group.add(mesh);
 
+    // AABB collision approximation keeps user-placed workshop props solid.
     const halfW = width / 2;
     const halfD = depth / 2;
     const cos = Math.abs(Math.cos(mesh.rotation.y));
@@ -73,7 +78,7 @@ export function applyWorkshopMapEdits(THREE, scene, mode, mapId, origin = { x: 0
   }
 
   scene.add(group);
-  return { group, colliders };
+  return { group, colliders, baseEdits, hiddenBase, logic };
 }
 
 export function exportWorkshopModule(data) {
@@ -91,7 +96,7 @@ export function exportWorkshopModule(data) {
 ` +
 `  weapon.workshopOverride = edit;
 ` +
-`  weapon.swapDuration = Math.max(0.2, Math.min(1.4, Number(edit.animation?.equipDuration) || 0.52));
+`  weapon.swapDuration = Math.max(0.2, Math.min(1.4, Number(edit.animation?.durations?.equip) || Number(edit.animation?.equipDuration) || 0.52));
 ` +
 `  if (weapon.preset && typeof weapon.buildModel === 'function') weapon.buildModel(weapon.preset);
 ` +
@@ -102,9 +107,18 @@ export function exportWorkshopModule(data) {
 `}
 
 ` +
+`export function applyWorkshopBaseEdits(THREE, root, key) {
+` +
+`  const record = BLOCKFIRE_WORKSHOP_DATA.maps?.[key]; const edits = Array.isArray(record) ? {} : (record?.baseEdits || {}); const hidden = Array.isArray(record) ? [] : (record?.hiddenBase || []); let index = 0;
+` +
+`  root.traverse(object => { if (!object.isMesh) return; const id = object.userData.workshopMapId || \`base_${'${index++}'}\`; object.userData.workshopMapId = id; if (hidden.includes(id)) object.visible = false; const edit = edits[id]; if (!edit) return; const pos=edit.pos||[0,0,0],rot=edit.rot||[0,0,0],scale=edit.scale||[1,1,1]; object.position.add(new THREE.Vector3(...pos)); object.rotation.x+=rot[0]||0; object.rotation.y+=rot[1]||0; object.rotation.z+=rot[2]||0; object.scale.multiply(new THREE.Vector3(...scale)); });
+` +
+`}
+` +
 `export function buildWorkshopMap(THREE, scene, key, origin = { x: 0, z: 0 }) {
 ` +
-`  const items = BLOCKFIRE_WORKSHOP_DATA.maps?.[key] || [];
+`  const mapRecord = BLOCKFIRE_WORKSHOP_DATA.maps?.[key] || [];
+  const items = Array.isArray(mapRecord) ? mapRecord : (mapRecord.props || []);
 ` +
 `  const root = new THREE.Group();
 ` +
@@ -124,7 +138,7 @@ export function exportWorkshopModule(data) {
 ` +
 `    const y = Math.max(0, Math.min(60, Number(item.y) || 0));
 ` +
-`    const geo = item.type === 'cylinder' ? new THREE.CylinderGeometry(w/2,w/2,h,16) : item.type === 'sphere' ? new THREE.SphereGeometry(Math.max(w,h,d)/2,16,12) : new THREE.BoxGeometry(w,h,d);
+`    const geo = item.type === 'cylinder' ? new THREE.CylinderGeometry(w/2,w/2,h,Math.max(3,Math.min(64,Math.round(Number(item.segments)||16)))) : item.type === 'sphere' ? new THREE.SphereGeometry(Math.max(w,h,d)/2,16,12) : new THREE.BoxGeometry(w,h,d);
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: Number(item.color) || colors[item.type] || 0x66727a }));
 ` +
 `    mesh.position.set(origin.x + (Number(item.x) || 0), y + h / 2, origin.z + (Number(item.z) || 0));
@@ -141,7 +155,9 @@ export function exportWorkshopModule(data) {
 ` +
 `  scene.add(root);
 ` +
-`  return { group: root, colliders };
+`  const logic = items.filter(item => item?.logic || ['player-spawn','npc-spawn','zombie-spawn','weapon-wall','window','mystery-box','pack-a-punch'].includes(item?.type));
+` +
+`  return { group: root, colliders, logic, baseEdits: mapRecord.baseEdits || {}, hiddenBase: mapRecord.hiddenBase || [] };
 ` +
 `}
 `;

@@ -87,9 +87,11 @@ export function createSquad(THREE, scene, world, state, camera) {
   };
 
   // ---------- Mapa: Floresta ----------
-  deco(0, -0.12, 0, 100, 0.24, 100, 0x344333); 
-  deco(0, -0.015, 0, 58, 0.035, 58, 0x46513a);
+  // Dense woodland arena with uneven rocky elevation, tree trunks and low bushes.
+  deco(0, -0.12, 0, 100, 0.24, 100, 0x344333); // forest floor
+  deco(0, -0.015, 0, 58, 0.035, 58, 0x46513a); // central clearing
 
+  // Low rock shelves create readable elevation changes without trapping movement.
   for (let i = 0; i < 6; i++) {
     const x = -27 + i * 2.15;
     solid(x, -12, 2.2, 0.35 + i * 0.18, 8.5, i % 2 ? 0x62675a : 0x737363);
@@ -98,6 +100,7 @@ export function createSquad(THREE, scene, world, state, camera) {
     const z = 15 + i * 1.9;
     solid(24, z, 8.0, 0.45 + i * 0.22, 2.0, i % 2 ? 0x62675a : 0x777766);
   }
+  // Natural boulder cover, with gaps between clusters for alternate routes.
   const rockSpots = [
     [-30,-25,5,1.8,4],[-22,22,4,1.2,3],[-12,-31,5,2.1,4],[13,-27,6,1.5,4],
     [31,-17,4,1.3,5],[30,25,6,2.0,4],[4,31,5,1.4,4],[-34,5,4,1.1,5],
@@ -105,6 +108,7 @@ export function createSquad(THREE, scene, world, state, camera) {
   ];
   for (const [x,z,w,h,d] of rockSpots) solid(x,z,w,h,d,0x686d60);
 
+  // Randomized tree placements use a fixed seed for consistent multiplayer layouts.
   const treeSpots = [];
   for (let i = 0; i < 62; i++) {
     let x = (rnd() * 2 - 1) * 43;
@@ -116,6 +120,7 @@ export function createSquad(THREE, scene, world, state, camera) {
     treeSpots.push({ x, z, h: 7 + rnd() * 6, r: 0.28 + rnd() * 0.18, crown: 2.0 + rnd() * 1.4 });
   }
 
+  // Bushes form concealment pockets near the rocks and around the clearing edge.
   const bushSpots = [];
   for (let i = 0; i < 36; i++) {
     let x = (rnd() * 2 - 1) * 38;
@@ -300,6 +305,7 @@ export function createSquad(THREE, scene, world, state, camera) {
   // Papéis: cada aliado decide sozinho, de acordo com o seu papel
   const ROLES = ['ataque', 'cobertura', 'flanco'];
 
+  // Shared steering + collision handling keeps Squad allies consistent with CS and horde bots.
   const moveAlly = (a, dx, dz) => {
     const distance = Math.hypot(dx, dz);
     if (distance < 0.001) return false;
@@ -309,6 +315,7 @@ export function createSquad(THREE, scene, world, state, camera) {
       a.navStuck = 0;
       return AIPathing.moveTowards(a, direct, distance, colliders, options);
     }
+    // If an ice wall or obstacle blocks the direct step, find a short alternate route around it.
     a.navStuck = (a.navStuck || 0) + 1;
     a.navTimer = Math.max(0, (a.navTimer || 0) - 0.016);
     if (!a.navRoute || a.navTimer <= 0) {
@@ -484,6 +491,7 @@ export function createSquad(THREE, scene, world, state, camera) {
         }
       }
 
+      // Squad allies can deploy the same 4.6 m ice cover as player/NPC walls when pressured.
       a.iceCd = Math.max(0, (a.iceCd || 0) - dt);
       if (foe && foeDist < 13 && a.iceCd <= 0 && !busy) {
         const avoidPts = [{ x: pos.x, z: pos.z }];
@@ -872,6 +880,7 @@ export function createSquad(THREE, scene, world, state, camera) {
     updateAllies(dt, pos, enemies);
     updatePlayerRescue(dt, pos, enemies);
 
+    // Enemies understand the shrinking safe zone and reposition instead of camping outside it.
     const safeRadius = Math.max(2, PHASES[phase].radius - 2.5);
     for (const foe of enemies.list) {
       if (!foe.alive || foe.down) continue;

@@ -361,6 +361,7 @@ export class Enemies {
       const d = Math.hypot(candidate.x - e.x, candidate.z - e.z);
       if (d > SHOOT_RANGE + 3) continue;
       if (!this.lineOfSight(e.x, e.z, candidate.x, candidate.z)) continue;
+      // Prefer the nearest visible opponent, with a short focus bonus for the last target.
       const sameTarget = e.targetRef && (
         (candidate.player && e.targetRef.player) ||
         (candidate.ally && candidate.ally === e.targetRef.ally)
@@ -372,6 +373,7 @@ export class Enemies {
       }
     }
 
+    // Preserve the player as a fallback so an occluded enemy can investigate the last known area.
     if (!best) best = candidates[0];
     e.targetRef = best;
     return best;

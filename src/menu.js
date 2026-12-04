@@ -179,6 +179,8 @@ function drawWeaponPreview(canvas, model, THREE, yaw = -0.55) {
     }
   });
 
+  // Software depth buffer: nearer triangles overwrite farther ones, so hidden
+  // surfaces stay hidden instead of making the weapon look transparent/X-ray.
   const image = ctx.createImageData(w, h);
   const pixels = image.data;
   const depthBuffer = new Float32Array(w * h);
@@ -359,8 +361,12 @@ export function createMenu({ onPlay, onSettings, THREE, getMapPreviewGroup = nul
       </div>
     </div>`;
   document.body.appendChild(root);
+  // Keep the menu hidden until login succeeds. If a later feature fails to
+  // initialize, it must never leave a visible but non-interactive menu behind.
   root.style.display = 'none';
 
+  // The Workshop owns three WebGL viewports and can build large map previews.
+  // Create it only when requested, never during login/menu startup.
   let workshop = null;
   const openWorkshop = () => {
     root.style.display = 'none';
@@ -446,6 +452,8 @@ export function createMenu({ onPlay, onSettings, THREE, getMapPreviewGroup = nul
       previewJobs.push({ preview, index: PREVIEW_INDEX[kind], title });
     }
 
+    // Render one 2D weapon preview per frame. This keeps menu input responsive,
+    // especially on low-end Android devices where the software depth pass is costly.
     const token = ++armoryRenderToken;
     let cursor = 0;
     const renderNext = () => {

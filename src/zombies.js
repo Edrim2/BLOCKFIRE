@@ -1,5 +1,8 @@
 import { AIPathing } from './ai.js';
 
+// Horde mode built around a compact, original Nacht-der-Untoten-inspired bunker:
+// the player starts in the room, the horde spawns outside, breaks boarded windows,
+// and enters through the openings. All props are generated from low-poly geometry.
 export class Zombies {
   constructor(THREE, scene, state, colliders = []) {
     this.THREE = THREE;
@@ -183,7 +186,8 @@ export class Zombies {
     const T = this.THREE;
     const A = this.getPowerupAssets();
     this.powerupPool = [];
-
+    // Build all possible drops before the first wave. Death events only move and
+    // show an existing object; they do not allocate meshes, materials or lights.
     for (const type of ['maxAmmo', 'instaKill', 'doublePoints', 'fireSale']) {
       for (let copy = 0; copy < 2; copy++) {
         const group = new T.Group();
@@ -203,7 +207,8 @@ export class Zombies {
         this.powerupPool.push({ type, group });
       }
     }
-
+    // Compile the tiny MeshBasic power-up materials before the first zombie can
+    // drop one. This moves shader setup to map loading instead of a kill event.
     if (!this.powerupsCompiled && this.renderer?.compile && this.camera) {
       const warmScene = new T.Scene();
       try {
@@ -229,7 +234,8 @@ export class Zombies {
     if (!this.mapGroup || this.powerups.length >= 4 || Math.random() > 0.17) return null;
     const types = ['maxAmmo', 'instaKill', 'doublePoints', 'fireSale'];
     const type = types[Math.floor(Math.random() * types.length)];
-
+    // Reuse a prebuilt shell of the selected type. If both shells are currently
+    // active, simply skip this cosmetic drop rather than allocating during combat.
     const poolIndex = this.powerupPool.findIndex(entry => entry.type === type);
     if (poolIndex < 0) return null;
     const [{ group }] = this.powerupPool.splice(poolIndex, 1);
@@ -245,7 +251,7 @@ export class Zombies {
     const i = this.powerups.indexOf(drop);
     if (i >= 0) this.powerups.splice(i, 1);
     if (!drop?.group) return;
-
+    // Keep the complete model hidden and ready for immediate reuse.
     drop.group.visible = false;
     drop.group.position.set(0, -1000, 0);
     drop.group.rotation.set(0, 0, 0);
@@ -339,7 +345,7 @@ export class Zombies {
   }
 
   addWallRun(axis, fixed, start, end, windowCenter, windowWidth, floorY, wallHeight, color) {
-
+    // start/end/windowCenter are local map offsets; convert them once to world coordinates.
     const alongOrigin = axis === 'x' ? this.origin.x : this.origin.z;
     const aStart = alongOrigin + start;
     const aEnd = alongOrigin + end;
@@ -473,6 +479,8 @@ export class Zombies {
     this.secondFloorUnlocked = false;
     this.room = { minX: ox - 21, maxX: ox + 21, minZ: oz - 17, maxZ: oz + 17 };
 
+    // One continuous floor slab under the warehouse and all four feeder corridors.
+    // Separate coplanar floor panels caused visible z-fighting at every corridor junction.
     this.addBox(ox, -0.16, oz, 82, 0.32, 74, 0x43494a, false);
 
     const wall = 0x545b5c;
@@ -482,11 +490,13 @@ export class Zombies {
     const windowWidth = 4.2;
     const mainHeight = 7.4;
 
+    // Main warehouse shell. Each side has one barricaded opening aligned to a service hall.
     this.addWallRun('x', oz - 17, -21, 21, 0, windowWidth, 0, mainHeight, wall);
     this.addWallRun('x', oz + 17, -21, 21, 0, windowWidth, 0, mainHeight, wall);
     this.addWallRun('z', ox - 21, -17, 17, 0, windowWidth, 0, mainHeight, wall);
     this.addWallRun('z', ox + 21, -17, 17, 0, windowWidth, 0, mainHeight, wall);
 
+    // The industrial roof is a single piece, avoiding stacked coplanar roof panels.
     this.addBox(ox, 7.58, oz, 42.5, 0.36, 34.5, 0x30383b, false);
     for (let x = -18; x <= 18; x += 6) {
       this.addBox(ox + x, 7.22, oz, 0.24, 0.42, 34, beam, false);
@@ -495,6 +505,7 @@ export class Zombies {
       this.addBox(ox, 7.14, oz + z, 42, 0.18, 0.20, 0x465054, false);
     }
 
+    // Steel columns, wall ribs and restrained floor markings add warehouse structure without clutter.
     for (const x of [-20.55, 20.55]) {
       for (let z = -13; z <= 13; z += 6.5) {
         this.addBox(ox + x, 3.55, oz + z, 0.30, 7.05, 0.34, beam, false);
@@ -513,6 +524,8 @@ export class Zombies {
       this.addBox(ox + x, 0.065, oz + z, 2.8, 0.02, 0.08, 0xb59a55, false);
     }
 
+    // Four enclosed feeder hallways. Zombies spawn inside them and can only reach
+    // the player by walking to and breaking the boarded opening at the inner end.
     const hallLen = 14;
     const hallWidth = 6.0;
     const hallHeight = 4.8;
@@ -537,6 +550,7 @@ export class Zombies {
       }
     }
 
+    // Four wall-mounted amber wayfinding plates above the boarded entrances.
     const signMat = new T.MeshLambertMaterial({ color: 0x9a7136, emissive: 0x231707 });
     for (const [x, z, sx, sz] of [
       [0, -16.72, 2.0, 0.12], [0, 16.72, 2.0, 0.12],
@@ -547,8 +561,10 @@ export class Zombies {
       this.mapGroup.add(sign);
     }
 
+    // Second floor: a proper mezzanine above the eastern storage bay.
     this.addBox(ox + 12.7, 3.70, oz - 4.2, 14.5, 0.20, 13.0, 0x555c5d, true);
-
+    // Non-overlapping 45 cm stair blocks: each tread meets the next without
+    // intersecting it, preventing the old stacked-box z-fighting.
     this.stairSteps = [];
     const stairRise = 0.45;
     for (let i = 0; i < 8; i++) {
@@ -557,12 +573,17 @@ export class Zombies {
         3.25, stairRise, 1.04, i % 2 ? 0x666a68 : 0x77766d, true);
       this.stairSteps.push(step);
     }
-
+    // Mezzanine rails and a compact upper storage room.
     this.addBox(ox + 12.7, 4.28, oz - 10.45, 14.5, 1.15, 0.22, beam, true);
     this.addBox(ox + 19.75, 4.28, oz - 4.2, 0.22, 1.15, 13.0, beam, true);
     this.addBox(ox + 12.7, 7.1, oz - 4.2, 14.5, 0.18, 13.0, beam, false);
     this.addBox(ox + 6.0, 2.7, oz - 4.2, 0.24, 5.4, 13.0, wallDark, true);
 
+    // The stair approach stays free of invisible collision planes so the eastern
+    // zombie feeder can reach its own window. A visible, full-width crate barricade
+    // is placed at the foot of the staircase instead of sealing the whole corridor.
+
+    // Crates are physically blocking the first stair tread until bought and cleared.
     const crateSet = [];
     const crateSpecs = [
       [11.35, 0.72, 10.8, 1.75, 1.42, 1.45, 0x725638],
@@ -574,12 +595,13 @@ export class Zombies {
       const crateGroup = new T.Group();
       this.mapGroup.add(crateGroup);
       const item = this.addBox(ox + x, y, oz + z, sx, sy, sz, color, true, { parent: crateGroup });
-
+      // Markings are children of the crate group, so they disappear with the purchased debris.
       this.addBox(ox + x, y + sy * 0.2, oz + z - sz / 2 - 0.012,
         sx * 0.76, 0.07, 0.025, 0x3c3021, false, { parent: crateGroup });
       crateSet.push({ mesh: crateGroup, collider: item.collider });
     }
-
+    // A visible timber barricade closes the stair mouth; its footprint is limited
+    // to the steps, leaving the nearby zombie spawn corridor unobstructed.
     const stairBarricade = new T.Group();
     this.mapGroup.add(stairBarricade);
     const gateBase = this.addBox(ox + 12.7, 1.30, oz + 9.55, 3.8, 2.6, 0.42, 0x60472e, true, { parent: stairBarricade });
@@ -592,6 +614,7 @@ export class Zombies {
       x: ox + 12.7, z: oz + 12.0, items: crateSet
     });
 
+    // Interior lighting is deliberately warm and local; no exterior daylight leaks through the roof.
     for (const [x, z] of [[-12, -8], [0, -8], [12, -8], [-12, 8], [0, 8], [12, 8]]) {
       const lamp = new T.PointLight(0xffc27a, 0.8, 13, 2);
       lamp.position.set(ox + x, 6.75, oz + z);
@@ -603,6 +626,7 @@ export class Zombies {
       this.mapGroup.add(housing);
     }
 
+    // Wall-buy locations are on the first-floor walls and on the mezzanine.
     const wallBuySpecs = [
       { index: 1, name: 'RIFLE', price: 1200, x: ox - 18.2, z: oz - 8.0, panelX: ox - 20.75, side: 'west' },
       { index: 4, name: 'SMG', price: 1000, x: ox + 18.2, z: oz - 8.0, panelX: ox + 20.75, side: 'east' },
@@ -626,7 +650,7 @@ export class Zombies {
         new T.MeshLambertMaterial({ color: 0x343a38 }));
       stock.position.set(spec.panelX + sideDir * 0.14, spec.upper ? 4.28 : 1.87, spec.z + 0.12);
       this.mapGroup.add(stock);
-
+      // A compact, recognizable gun silhouette is mounted above the placard.
       const displayGun = new T.Group();
       const gunMetal = new T.MeshLambertMaterial({ color: 0x252b30 });
       const gunWood = new T.MeshLambertMaterial({ color: spec.index === 2 ? 0x765437 : 0x414a42 });
@@ -653,12 +677,13 @@ export class Zombies {
       } else {
         const rail = new T.Mesh(new T.BoxGeometry(0.12,0.055,0.46),gunMetal); rail.position.set(0,0.13,-0.04); displayGun.add(rail);
       }
-
+      // On an east-facing wall the player's left runs toward +Z; west/loft walls use -Z.
       displayGun.rotation.y = spec.side === 'east' ? Math.PI : 0;
       this.mapGroup.add(displayGun);
       this.wallWeapons.push({ ...spec, mesh: panel.mesh, displayGun });
     }
 
+    // The mystery box is the only source of the four special Zombies weapons.
     this.mysteryBox = { x: ox - 10.5, z: oz + 5.2, price: 950, group: new T.Group() };
     const boxBase = new T.Mesh(new T.BoxGeometry(1.45, 0.92, 0.88), new T.MeshLambertMaterial({ color: 0x35271b }));
     boxBase.position.y = 0.53;
@@ -687,6 +712,7 @@ export class Zombies {
     boxLight.position.set(this.mysteryBox.x, 1.55, this.mysteryBox.z);
     this.mapGroup.add(boxLight);
 
+    // Pack station: kill nearby zombies to charge its machine, then spend points to upgrade.
     this.packMachine = { x: ox + 12.5, z: oz - 5.8, y: 3.82, interactionY: 5.5, price: 4000, kills: 0, required: 20, ready: false, mesh: new T.Group() };
     const packBody = new T.Mesh(new T.BoxGeometry(1.35, 1.7, 1.0), new T.MeshLambertMaterial({ color: 0x34434b, metalness: 0.25 }));
     packBody.position.y = 0.95;
@@ -710,6 +736,7 @@ export class Zombies {
     this.packMachine.mesh.position.set(this.packMachine.x, this.packMachine.y || 0, this.packMachine.z);
     this.mapGroup.add(this.packMachine.mesh);
 
+    // Spawn positions sit inside each enclosed corridor, not beyond the map or in the main room.
     this.spawnPoints = this.windows.map(window => ({
       x: window.outside.x + window.outward.x * 3.6,
       z: window.outside.z + window.outward.z * 3.6,
@@ -753,6 +780,7 @@ export class Zombies {
     }
   }
 
+  // Kept as an alias so the existing Zombies mode entry point remains compatible.
   buildNachtMap() {
     return this.buildWarehouseMap();
   }
@@ -802,16 +830,19 @@ export class Zombies {
     const wood = 0x68452b, darkWood = 0x3e2b1d, paleWood = 0x98704a;
     const siding = 0x77462e, roof = 0x42484a;
     this.addBox(ox, -0.16, oz, 78, 0.32, 72, 0x574d3f, false);
-
+    // Floor boards and central worn path.
     for (let z=-15; z<=15; z+=1.5) this.addBox(ox, 0.018, oz+z, 42, 0.025, 0.035, 0x8a765b, false);
     this.addBox(ox, 0.035, oz+1.5, 5.6, 0.025, 31, 0x9c805a, false);
 
+    // Barn shell with four boarded breach points. The spawn hallways are kept separate
+    // from the stair and loft structures so the eastern entry cannot be blocked.
     const wallHeight = 7.2;
     this.addWallRun('x', oz-17, -21, 21, 0, 4.5, 0, wallHeight, siding);
     this.addWallRun('x', oz+17, -21, 21, 0, 4.5, 0, wallHeight, siding);
     this.addWallRun('z', ox-21, -17, 17, 0, 4.5, 0, wallHeight, siding);
     this.addWallRun('z', ox+21, -17, 17, 0, 4.5, 0, wallHeight, siding);
 
+    // Gabled end walls: triangular infill over the straight wall line.
     const makeGable = (z, flip=1) => {
       const shape = new T.Shape();
       shape.moveTo(-21, 0); shape.lineTo(21, 0); shape.lineTo(0, 3.35); shape.closePath();
@@ -823,6 +854,7 @@ export class Zombies {
     };
     makeGable(-17, 1); makeGable(17, -1);
 
+    // Pitched roof panels meet at one ridge instead of overlapping at the seam.
     const roofAngle = Math.atan2(3.35, 12.2);
     const leftRoof = this.addBox(ox-6.2, 8.84, oz, 13.95, 0.34, 36.5, roof, false).mesh;
     leftRoof.rotation.z = roofAngle;
@@ -835,7 +867,7 @@ export class Zombies {
       const rafterR = this.addBox(ox+6.0, 8.82, oz+z, 0.22, 0.24, 0.34, darkWood, false).mesh;
       rafterR.rotation.z = -roofAngle;
     }
-
+    // Timber framing and cross braces.
     for (const x of [-20.6,-14,-7,0,7,14,20.6]) {
       for (const z of [-16.5,16.5]) this.addBox(ox+x, 3.55, oz+z, 0.30, 7.0, 0.34, darkWood, false);
     }
@@ -846,6 +878,8 @@ export class Zombies {
       braceR.rotation.z = 0.50;
     }
 
+    // Four short feeder lanes; each spawn is inside its own lane and has a straight
+    // route to the matching boarded barn window.
     const laneWidth = 6.2, laneLength = 14.5, laneHeight = 4.4;
     for (const sign of [-1,1]) {
       const zc = oz + sign*24.2;
@@ -858,6 +892,7 @@ export class Zombies {
       this.addBox(xc, laneHeight+0.03, oz, laneLength, 0.22, laneWidth, roof, false);
     }
 
+    // Loft on the north-west side with a proper, walkable switchback stair.
     this.addBox(ox-11.0, 3.45, oz-5.2, 16.0, 0.24, 13.2, 0x78583a, true);
     this.addBox(ox-11.0, 4.12, oz-11.65, 16.0, 1.25, 0.22, darkWood, true);
     this.addBox(ox-19.0, 4.12, oz-5.2, 0.22, 1.25, 13.2, darkWood, true);
@@ -866,6 +901,7 @@ export class Zombies {
       const step = this.addBox(ox-11.0, (i+1)*0.38-0.19, oz+8.4-i*0.92, 3.25, 0.38, 0.90, paleWood, true);
       this.stairSteps.push(step);
     }
+    // A visible crate pile blocks the staircase until bought.
     const crateItems=[];
     for (const [x,y,z,sx,sy,sz,c] of [
       [-12.0,0.62,8.0,1.6,1.2,1.55,0x68492e],[-10.5,0.55,8.15,1.4,1.05,1.4,0x755536],[-11.0,1.55,8.0,1.25,0.9,1.2,0x5d422b]
@@ -877,6 +913,7 @@ export class Zombies {
     }
     this.unlockables.push({type:'stairs',name:'MEZANINO',price:1600,x:ox-11,z:oz+10.7,items:crateItems});
 
+    // Feed piles of hay, barrels and a central work table add cover without blocking lanes.
     for (const [x,z] of [[-15,-11],[14,-11],[-15,12],[15,12]]) {
       this.addBox(ox+x,0.62,oz+z,2.5,1.25,1.8,0x9a8245,true);
       const straw=this.addBox(ox+x,1.29,oz+z,2.35,0.12,1.65,0xb59a52,false).mesh;
@@ -891,6 +928,7 @@ export class Zombies {
     this.addBox(ox+4,0.92,oz-1.5,3.8,0.18,1.6,0x68482d,true);
     for (const x of [2.4,5.6]) for (const z of [-2.1,-0.9]) this.addBox(ox+x,0.42,oz+z,0.16,0.85,0.16,darkWood,true);
 
+    // Wall weapons point left along the wall face, not out through the boards.
     const wallSpecs=[
       {index:1,name:'RIFLE',price:1200,x:ox-18.2,z:oz-8,panelX:ox-20.7,side:'west'},
       {index:4,name:'SMG',price:1000,x:ox+18.2,z:oz-8,panelX:ox+20.7,side:'east'},
@@ -908,11 +946,13 @@ export class Zombies {
       const barrel=new T.Mesh(new T.CylinderGeometry(0.04,0.04,0.82,8),metal); barrel.rotation.x=Math.PI/2; barrel.position.z=-0.54; displayGun.add(barrel);
       if(spec.index===5){const scope=new T.Mesh(new T.CylinderGeometry(0.075,0.075,0.58,10),metal);scope.rotation.x=Math.PI/2;scope.position.set(0,0.24,-0.02);displayGun.add(scope);}
       if(spec.index===2){for(const dx of [-0.08,0.08]){const tube=new T.Mesh(new T.CylinderGeometry(0.045,0.045,0.78,8),metal);tube.rotation.x=Math.PI/2;tube.position.set(0,0.10,-0.52+dx);displayGun.add(tube);}}
+      // Keep the barrel parallel to the wall; mirror east-side mounts so they point left from the player's view.
       displayGun.rotation.y=spec.side==='east'?Math.PI:0;
       this.mapGroup.add(displayGun);
       this.wallWeapons.push({...spec,mesh:panel.mesh,displayGun,ammoPrice:500});
     }
 
+    // Mystery box and Pack-a-Punch are modeled as interactable machines on the main floor/loft.
     this.mysteryBox={x:ox+2,z:oz+5.2,price:950,basePrice:950,group:new T.Group()};
     const mb=this.mysteryBox.group;
     const woodMat=new T.MeshLambertMaterial({color:0x51351f}), goldMat=new T.MeshLambertMaterial({color:0xb98940,emissive:0x241300});
@@ -940,6 +980,7 @@ export class Zombies {
   }
 
   buildSkyscraperMap() {
+    // Backwards compatibility for old saved map selections.
     return this.buildBarnMap();
   }
 
@@ -1087,6 +1128,7 @@ export class Zombies {
     group.position.set(x, 0, z);
     this.mapGroup.add(group);
     const waveFactor = Math.max(0, this.wave - 1);
+    // Slower health scaling keeps ordinary zombies killable beyond early waves.
     const baseHp = 82 + waveFactor * 10 + Math.pow(waveFactor, 1.12) * 2.2;
     const archetypeHp = archetype === 'brute' ? 1.75 : archetype === 'runner' ? 0.68 : archetype === 'armored' ? 1.28 : archetype === 'exploder' ? 0.78 : 1;
     const archetypeSpeed = archetype === 'brute' ? 0.72 : archetype === 'runner' ? 1.62 : archetype === 'armored' ? 0.88 : archetype === 'exploder' ? 1.12 : 1;

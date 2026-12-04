@@ -760,11 +760,13 @@ export function createWorld(THREE, scene) {
       return mesh;
     };
     add(0, -0.12, 0, 46, 0.24, 42, floorMat, false);
+    // Four solid perimeter walls plus a ceiling make this an enclosed test room.
     add(0, 3.0, -21, 46, 6, 0.6, gray, true);
     add(0, 3.0, 21, 46, 6, 0.6, gray, true);
     add(-23, 3.0, 0, 0.6, 6, 42, gray, true);
     add(23, 3.0, 0, 0.6, 6, 42, gray, true);
     add(0, 6.15, 0, 46, 0.3, 42, gray, false);
+    // Gray developer grid and numbered lane blocks.
     for (let x = -20; x <= 20; x += 4) add(x, 0.012, 0, 0.035, 0.018, 40, trim, false);
     for (let z = -18; z <= 18; z += 4) add(0, 0.013, z, 44, 0.018, 0.035, trim, false);
     for (const [x,z,h] of [[-14,-8,1.2],[-7,-8,2.2],[0,-8,3.2],[7,-8,2.2],[14,-8,1.2],[-14,9,1.2],[14,9,1.2]]) {
@@ -808,6 +810,9 @@ export function createWorld(THREE, scene) {
     for (const object of baseMapObjects) object.visible = !!visible;
   };
 
+  // Isolated geometry snapshots for the Workshop's map viewport.
+  // Cloned objects share static geometry/materials with the game world; the preview
+  // renderer never disposes those shared resources.
   const createMapPreviewGroup = (mode = 'sobrevivencia', mapId = 'cidade') => {
     const preview = new THREE.Group();
     preview.name = `WorkshopMapPreview_${mode}_${mapId}`;
@@ -840,6 +845,10 @@ export function createWorld(THREE, scene) {
       for (const [x,z,h] of [[-14,-8,1.2],[-7,-8,2.2],[0,-8,3.2],[7,-8,2.2],[14,-8,1.2],[-14,9,1.2],[14,9,1.2]]) box(x,h/2,z,2,h,2,gray);
       return preview;
     }
+    // The city geometry is the actual generated world used by Survival/City.
+    // For CS/Squad/Zombies, retain the same full-size top-down context and label
+    // the selected mode in userData; each mode's runtime map is instantiated by
+    // its own mode controller during a match.
     for (const object of baseMapObjects) {
       if (object === sky) continue;
       const clone = object.clone(true);
