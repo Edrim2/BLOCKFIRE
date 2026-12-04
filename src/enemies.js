@@ -278,6 +278,32 @@ export class Enemies {
     }
   }
 
+  ignite(enemy, damagePerSecond = 9) {
+    if (!enemy || !enemy.alive) return;
+    enemy.burnT = Math.max(enemy.burnT || 0, 3.0);
+    enemy.burnTick = Math.min(enemy.burnTick || 0, 0.08);
+    enemy.burnDamage = Math.max(enemy.burnDamage || 0, damagePerSecond);
+    if (!enemy.fireVisual) {
+      const flameGroup = new this.THREE.Group();
+      const material = new this.THREE.MeshBasicMaterial({ color: 0xff7628, transparent: true, opacity: 0.82 });
+      for (let i = 0; i < 3; i++) {
+        const flame = new this.THREE.Mesh(new this.THREE.ConeGeometry(0.13, 0.52, 5), material);
+        flame.position.set((i - 1) * 0.2, 1.55 + (i % 2) * 0.1, 0.05);
+        flame.rotation.z = (i - 1) * 0.2;
+        flameGroup.add(flame);
+      }
+      enemy.group.add(flameGroup);
+      enemy.fireVisual = flameGroup;
+    }
+  }
+
+  igniteArea(x, z, radius, damagePerSecond = 9) {
+    for (const enemy of this.list) {
+      if (!enemy.alive) continue;
+      if (Math.hypot(enemy.x - x, enemy.z - z) <= radius) this.ignite(enemy, damagePerSecond);
+    }
+  }
+
   // Chamado pela arma quando o tiro acerta uma hitbox
   applyHit(obj, damage) {
     const e = obj.userData.enemy;
@@ -333,7 +359,6 @@ export class Enemies {
       const d = Math.hypot(candidate.x - e.x, candidate.z - e.z);
       if (d > SHOOT_RANGE + 3) continue;
       if (!this.lineOfSight(e.x, e.z, candidate.x, candidate.z)) continue;
-      // Prefer the nearest visible opponent, with a short focus bonus for the last target.
       const sameTarget = e.targetRef && (
         (candidate.player && e.targetRef.player) ||
         (candidate.ally && candidate.ally === e.targetRef.ally)
@@ -345,7 +370,6 @@ export class Enemies {
       }
     }
 
-    // Preserve the player as a fallback so an occluded enemy can investigate the last known area.
     if (!best) best = candidates[0];
     e.targetRef = best;
     return best;
@@ -365,8 +389,8 @@ export class Enemies {
     // Não cria gelo em cima do jogador
     if (Math.hypot(px - cx, pz - cz) < 2.5) return false;
 
-    const W = 3.4;
-    const H = 2.4;
+    const W = 4.6;
+    const H = 2.6;
     const T = 0.4;
     const sx = alongX ? T : W;
     const sz = alongX ? W : T;
@@ -387,7 +411,7 @@ export class Enemies {
       minY: 0, maxY: H, bottom: 0, top: H,
       minZ: cz - sz / 2, maxZ: cz + sz / 2
     };
-    const wall = { mesh, material, collider, life: 6, hp: 160, maxHp: 160 };
+    const wall = { mesh, material, collider, life: 6, hp: 220, maxHp: 220 };
     collider.iceWall = wall;
     this.colliders.push(collider);
     this.iceWalls.push(wall);
@@ -473,6 +497,7 @@ export class Enemies {
     e.yaw = Math.atan2(-dx, -dz);
 
     if (dd > 2.2) {
+      e.navGoal = { x: d.x, z: d.z };
       this.moveEnemy(e, (dx / dd) * 2.6 * dt, (dz / dd) * 2.6 * dt, dt);
     } else {
       e.reviveT = (e.reviveT || 0) + dt;
@@ -562,17 +587,27 @@ export class Enemies {
     const distance = Math.hypot(dx, dz);
     if (distance < 0.0001) return;
     const goal = e.navGoal || { x: e.x + dx, z: e.z + dz };
-    const direction = AIPathing.steer(e, goal, this.colliders, {
-      radius: 0.4,
-      height: 1.9,
-      preference: e.role === 'flanqueador' ? -1 : 1
-    });
-    const speed = distance;
     const bounds = this.arena
       ? { minX: this.arena.cx - this.arena.half, maxX: this.arena.cx + this.arena.half,
           minZ: this.arena.cz - this.arena.half, maxZ: this.arena.cz + this.arena.half }
       : { minX: -195, maxX: 195, minZ: -195, maxZ: 195 };
-    AIPathing.move(e, direction.x * speed, direction.z * speed, this.colliders, {
+    e.navTimer = Math.max(0, (e.navTimer || 0) - Math.max(0, dt));
+    const goalShift = e.navGoalCached ? Math.hypot(goal.x - e.navGoalCached.x, goal.z - e.navGoalCached.z) : Infinity;
+    if (!e.navRoute || e.navTimer <= 0 || goalShift > 3.0) {
+      e.navRoute = AIPathing.findPath(e, goal, this.colliders, { radius: 0.4, height: 1.9, bounds, cellSize: 1.5 });
+      e.navIndex = e.navRoute && e.navRoute.length > 1 ? 1 : 0;
+      e.navGoalCached = { x: goal.x, z: goal.z };
+      e.navTimer = 0.72;
+    }
+    let waypoint = goal;
+    if (e.navRoute && e.navRoute.length > 1) {
+      while (e.navIndex < e.navRoute.length - 1 && Math.hypot(e.navRoute[e.navIndex].x - e.x, e.navRoute[e.navIndex].z - e.z) < 0.9) e.navIndex++;
+      waypoint = e.navRoute[Math.min(e.navIndex, e.navRoute.length - 1)] || goal;
+    }
+    const direction = AIPathing.steer(e, waypoint, this.colliders, {
+      radius: 0.4, height: 1.9, preference: e.role === 'flanqueador' ? -1 : 1
+    });
+    AIPathing.move(e, direction.x * distance, direction.z * distance, this.colliders, {
       radius: 0.4, height: 1.9, maxStep: 0.16, side: e.strafe || 1, bounds
     });
   }
@@ -885,6 +920,17 @@ damagePlayer(amount) {
           this.revive(e);
         }
         continue;
+      }
+      if (e.burnT > 0 && e.alive) {
+        e.burnT = Math.max(0, e.burnT - dt);
+        if (e.burnT <= 0 && e.fireVisual) { e.group.remove(e.fireVisual); e.fireVisual.traverse(o => { o.geometry?.dispose?.(); }); e.fireVisual.children.forEach(o => o.material?.dispose?.()); e.fireVisual = null; }
+        e.burnTick = (e.burnTick || 0) - dt;
+        if (e.fireVisual) { e.fireVisual.rotation.y += dt * 3; e.fireVisual.scale.y = 0.9 + Math.sin(performance.now() * 0.02) * 0.12; }
+        if (e.burnTick <= 0) {
+          e.burnTick = 0.35;
+          e.hp -= (e.burnDamage || 8) * 0.35;
+          if (e.hp <= 0) { this.kill(e); continue; }
+        }
       }
       this.updateEnemy(e, dt, pos);
     }

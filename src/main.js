@@ -126,6 +126,8 @@ weapon.onRecoil = (pitch, yaw) => {
 weapon.onFireDamage = (x, z, radius, damage) => {
   enemies.damageArea(x, z, radius, damage);
   zombies.damageArea(x, z, radius, damage);
+  enemies.igniteArea?.(x, z, radius, 9);
+  zombies.igniteArea?.(x, z, radius, 10);
 };
 
 const squad = createSquad(THREE, scene, world, state, camera);
@@ -212,6 +214,8 @@ weapon.onExplode = (x, z, radius, damage) => {
   spawnDebris(pieces, x, z);
   enemies.damageArea(x, z, radius, damage);
   zombies.damageArea(x, z, radius, damage);
+  enemies.igniteArea?.(x, z, radius, 9);
+  zombies.igniteArea?.(x, z, radius, 10);
 };
 
 applySettings(settings);
@@ -258,6 +262,9 @@ const settingsMenu = createSettings({
   onClose: event => {
     paused = false;
     if (started && !controls.isTouch) {
+      // A close-button click is a fresh browser gesture and can relock immediately.
+      // Escape itself is not a valid pointer-lock gesture; in that case the next
+      // click on the game canvas acquires the lock through Controls' pending handler.
       controls.activate({ requestLock: false });
       if (event?.type === 'click') controls.requestLock();
       else if (event?.type === 'keydown') message.textContent = 'CLIQUE NA TELA PARA RETOMAR A MIRA';
@@ -280,6 +287,7 @@ document.addEventListener('keydown', e => {
   if (settingsMenu.isOpen()) settingsMenu.hide(e);
   else settingsMenu.show();
 }, true);
+
 
 const mainMenu = createMenu({
   onPlay: (mode, diff, mapId) => startGame(mode, diff, mapId),
@@ -310,7 +318,8 @@ function startGame(chosen, diff, mapId = null) {
   }
   world.setBaseMapVisible?.(mode !== 'zombies');
   matchStart = performance.now();
-  enemies.noRevive = mode === 'squad';
+  enemies.noRevive = false;
+  enemies.downMode = mode === 'squad';
   if (mode !== 'squad') {
     // No CS a dificuldade escolhida no menu também vale para os CT
     enemies.tuning = mode === 'cs'

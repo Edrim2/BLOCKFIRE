@@ -131,7 +131,7 @@ export class Zombies {
     addRun(rightStart, aEnd);
 
     const sillH = 0.72;
-    const lintelBottom = 2.85;
+    const lintelBottom = 4.22;
     if (axis === 'x') {
       this.addBox(center, floorY + sillH / 2, fixed, windowWidth, sillH, 0.42, color, false);
       this.addBox(center, floorY + (wallHeight + lintelBottom) / 2, fixed,
@@ -172,8 +172,8 @@ export class Zombies {
       if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
       else child.material?.dispose?.();
     }
-    for (let i = 0; i < 4; i++) {
-      const y = 0.98 + i * 0.69;
+    for (let i = 0; i < 5; i++) {
+      const y = 1.08 + i * 0.61;
       const sx = window.axis === 'x' ? window.width : 0.16;
       const sz = window.axis === 'x' ? 0.16 : window.width;
       const plank = new T.Mesh(new T.BoxGeometry(sx, 0.18, sz), new T.MeshLambertMaterial({ color: 0x76583a }));
@@ -194,7 +194,7 @@ export class Zombies {
     const c = {
       minX: window.x - (window.axis === 'x' ? window.width / 2 : 0.28),
       maxX: window.x + (window.axis === 'x' ? window.width / 2 : 0.28),
-      minY: 0.68, maxY: 3.42, bottom: 0.68, top: 3.42,
+      minY: 0.68, maxY: 4.18, bottom: 0.68, top: 4.18,
       minZ: window.z - (window.axis === 'x' ? 0.28 : window.width / 2),
       maxZ: window.z + (window.axis === 'x' ? 0.28 : window.width / 2),
       barricade: window
@@ -337,10 +337,11 @@ export class Zombies {
       barrier.collider.noBulletHole = true;
     };
     addAntiVault(ox + 5.48, 4.5, oz - 4.2, 0.34, 9.0, 13.0);
-    addAntiVault(ox + 19.92, 4.5, oz - 4.2, 0.34, 9.0, 13.0);
     addAntiVault(ox + 12.7, 4.5, oz - 10.62, 14.5, 9.0, 0.34);
     addAntiVault(ox + 8.55, 4.5, oz + 2.22, 6.2, 9.0, 0.34);
     addAntiVault(ox + 16.85, 4.5, oz + 2.22, 6.2, 9.0, 0.34);
+    addAntiVault(ox + 10.55, 3.1, oz + 7.4, 0.28, 6.2, 10.2);
+    addAntiVault(ox + 14.85, 3.1, oz + 7.4, 0.28, 6.2, 10.2);
 
     const crateSet = [];
     const crateSpecs = [
@@ -445,6 +446,7 @@ export class Zombies {
     boxLight.position.set(this.mysteryBox.x, 1.55, this.mysteryBox.z);
     this.mapGroup.add(boxLight);
 
+    // Pack station: kill nearby zombies to charge its machine, then spend points to upgrade.
     this.packMachine = { x: ox + 12.5, z: oz - 5.8, y: 3.82, interactionY: 5.5, price: 4000, kills: 0, required: 20, ready: false, mesh: new T.Group() };
     const packBody = new T.Mesh(new T.BoxGeometry(1.35, 1.7, 1.0), new T.MeshLambertMaterial({ color: 0x34434b, metalness: 0.25 }));
     packBody.position.y = 0.95;
@@ -454,6 +456,7 @@ export class Zombies {
     this.packMachine.mesh.position.set(this.packMachine.x, this.packMachine.y || 0, this.packMachine.z);
     this.mapGroup.add(this.packMachine.mesh);
 
+    // Spawn positions sit inside each enclosed corridor, not beyond the map or in the main room.
     this.spawnPoints = this.windows.map(window => ({
       x: window.outside.x + window.outward.x * 3.6,
       z: window.outside.z + window.outward.z * 3.6,
@@ -515,12 +518,30 @@ export class Zombies {
     this.addWallRun('x', oz + 24, -28, 28, 0, 4.4, 0, 6.2, wall);
     this.addWallRun('z', ox - 29, -24, 24, 0, 4.4, 0, 6.2, wall);
     this.addWallRun('z', ox + 29, -24, 24, 0, 4.4, 0, 6.2, wall);
+    const makeRoofSpawnHall = (axis, sign) => {
+      const length = 14, width = 6.2, height = 4.6;
+      if (axis === 'x') {
+        const cx = ox + sign * 36;
+        this.addBox(cx, -0.16, oz, length, 0.32, width, 0x454b50, false);
+        for (const zSide of [-1,1]) this.addBox(cx, height/2, oz + zSide*width/2, length, height, 0.35, 0x4a5358, true);
+        this.addBox(ox + sign*43, height/2, oz, 0.35, height, width, 0x4a5358, true);
+        this.addBox(cx, height + 0.05, oz, length, 0.25, width, 0x30383b, false);
+      } else {
+        const cz = oz + sign * 31;
+        this.addBox(ox, -0.16, cz, width, 0.32, length, 0x454b50, false);
+        for (const xSide of [-1,1]) this.addBox(ox + xSide*width/2, height/2, cz, 0.35, height, length, 0x4a5358, true);
+        this.addBox(ox, height/2, oz + sign*38, width, height, 0.35, 0x4a5358, true);
+        this.addBox(ox, height + 0.05, cz, width, 0.25, length, 0x30383b, false);
+      }
+    };
+    makeRoofSpawnHall('x', -1); makeRoofSpawnHall('x', 1);
+    makeRoofSpawnHall('z', -1); makeRoofSpawnHall('z', 1);
     for (const [x,z,sx,sz,h] of [[-24,-18,7,5,5],[-23,17,8,6,4.6],[22,-16,8,7,5.2],[22,16,7,5,4.4],[0,-19,9,4,3.8]]) {
       this.addBox(ox+x,h/2,oz+z,sx,h,sz,0x343d43,true);
       this.addBox(ox+x,h+0.08,oz+z,sx+0.28,0.16,sz+0.28,0x717a7d,false);
     }
     this.addBox(ox - 10, 1.75, oz - 4, 14, 0.22, 16, 0x596166, true);
-    for (let i=0;i<7;i++) this.addBox(ox-10, (i+1)*0.25-0.125, oz+7.2-i*1.55, 3.2,0.25,1.56,0x747b7e,true);
+    for (let i=0;i<7;i++) this.addBox(ox-10, (i+1)*0.266-0.133, oz+7.2-i*1.55, 3.2,0.266,1.56,0x747b7e,true);
     this.addBox(ox + 10, 3.35, oz + 4, 13, 0.22, 15, 0x545e63, true);
     for (let i=0;i<13;i++) this.addBox(ox+10, (i+1)*0.25-0.125, oz+14-i*0.82, 2.8,0.25,0.84,0x737a7d,true);
     this.addBox(ox-10,2.55,oz-12,14,1.15,0.20,0x252e33,true);
@@ -691,6 +712,7 @@ export class Zombies {
       legs.push({ group: legGroup, hitbox: hit, hp: 36, side, detached: false });
     }
 
+    // Decorative asymmetry: torn shoulder pad, strap, or a small pouch.
     if (Math.random() < 0.55) addPart('shoulder-pad', 0.25, 0.16, 0.29, Math.random() < 0.5 ? -0.39 : 0.39, 1.48, 0, darkMat);
     if (Math.random() < 0.5) addPart('belt-pouch', 0.19, 0.19, 0.13, 0.34, 0.82, -0.05, bloodMat);
     if (Math.random() < 0.45) {
@@ -713,8 +735,8 @@ export class Zombies {
     group.position.set(x, 0, z);
     this.mapGroup.add(group);
     const waveFactor = Math.max(0, this.wave - 1);
-    const baseHp = 100 + waveFactor * 24 + Math.pow(waveFactor, 1.18) * 5;
-    const archetypeHp = archetype === 'brute' ? 2.25 : archetype === 'runner' ? 0.72 : archetype === 'armored' ? 1.55 : archetype === 'exploder' ? 0.82 : 1;
+    const baseHp = 82 + waveFactor * 10 + Math.pow(waveFactor, 1.12) * 2.2;
+    const archetypeHp = archetype === 'brute' ? 1.75 : archetype === 'runner' ? 0.68 : archetype === 'armored' ? 1.28 : archetype === 'exploder' ? 0.78 : 1;
     const archetypeSpeed = archetype === 'brute' ? 0.72 : archetype === 'runner' ? 1.62 : archetype === 'armored' ? 0.88 : archetype === 'exploder' ? 1.12 : 1;
     const zombie = {
       group, type: archetype, hp: Math.round(baseHp * archetypeHp),
@@ -871,6 +893,26 @@ export class Zombies {
     zombie.burnT = Math.max(zombie.burnT || 0, 3.2);
     zombie.burnTick = Math.min(zombie.burnTick || 0, 0.08);
     zombie.burnDamage = Math.max(zombie.burnDamage || 0, damagePerSecond);
+    if (!zombie.fireVisual) {
+      const T = this.THREE;
+      const flameMat = new T.MeshBasicMaterial({ color: 0xff7424, transparent: true, opacity: 0.82 });
+      const flameGroup = new T.Group();
+      for (let i = 0; i < 3; i++) {
+        const flame = new T.Mesh(new T.ConeGeometry(0.12 + i * 0.025, 0.48 + i * 0.08, 5), flameMat);
+        flame.position.set((i - 1) * 0.2, 1.45 + (i % 2) * 0.16, 0.08);
+        flame.rotation.z = (i - 1) * 0.22;
+        flameGroup.add(flame);
+      }
+      zombie.group.add(flameGroup);
+      zombie.fireVisual = flameGroup;
+    }
+  }
+
+  igniteArea(x, z, radius, damagePerSecond = 10) {
+    for (const zombie of this.list) {
+      if (!zombie.alive) continue;
+      if (Math.hypot(zombie.group.position.x - x, zombie.group.position.z - z) <= radius) this.ignite(zombie, damagePerSecond);
+    }
   }
 
   damageArea(x, z, radius, damage) {
@@ -1041,13 +1083,9 @@ export class Zombies {
     if (!found) return false;
     if (found.type === 'window') {
       const w = found.object;
-      const repairCost = 10;
-      if ((this.state.points || 0) < repairCost) {
-        this.onMessage?.('PONTOS INSUFICIENTES');
-        return true;
-      }
-      this.state.points -= repairCost;
+      const repairReward = 50;
       w.hp = Math.min(w.maxHp, w.hp + 52);
+      this.state.points = (this.state.points || 0) + repairReward;
       if (!w.collider || w.broken) this.makeWindowBoards(w);
       w.broken = false;
       w.boardGroup.visible = true;
@@ -1055,7 +1093,7 @@ export class Zombies {
         this.colliders.push(w.collider);
         if (!this.mapColliders.includes(w.collider)) this.mapColliders.push(w.collider);
       }
-      this.onMessage?.('BARRICADA RECONSTRUÍDA');
+      this.onMessage?.(`BARRICADA RECONSTRUÍDA · +${repairReward} PONTOS`);
     } else if (found.type === 'unlock') {
       const unlock = found.object;
       if ((this.state.points || 0) < unlock.price) {
@@ -1177,6 +1215,8 @@ export class Zombies {
     for (const zombie of alive) {
       if (zombie.burnT > 0) {
         zombie.burnT -= dt;
+        if (zombie.burnT <= 0 && zombie.fireVisual) { zombie.group.remove(zombie.fireVisual); zombie.fireVisual.traverse(o => { o.geometry?.dispose?.(); }); zombie.fireVisual.children.forEach(o => o.material?.dispose?.()); zombie.fireVisual = null; }
+        if (zombie.fireVisual) { zombie.fireVisual.rotation.y += dt * 2.8; zombie.fireVisual.scale.y = 0.9 + Math.sin(performance.now() * 0.018) * 0.14; }
         zombie.burnTick -= dt;
         if (zombie.burnTick <= 0) {
           zombie.burnTick = 0.35;

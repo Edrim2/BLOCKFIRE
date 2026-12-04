@@ -49,7 +49,6 @@ export class AIPathing {
     return best || { x: dx / length, z: dz / length };
   }
 
-
   static findPath(position, target, colliders, options = {}) {
     const cell = Math.max(0.8, options.cellSize ?? 1.35);
     const radius = options.radius ?? 0.38;

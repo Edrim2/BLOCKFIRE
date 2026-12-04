@@ -317,6 +317,13 @@ const PRESETS = [
     fireRate: 0.17, pellets: 1, spread: 0.006, moveSpread: 0.045, range: 125,
     mag: 20, reload: 2.55, reserve: 7, recoil: 0.095, pull: 0.035,
     barrel: 0.92, body: 0x735638, pattern: [[0.025,0],[0.03,0.003],[0.035,-0.002]], sound: rifleSound
+  },
+  {
+    name: 'KONGSBERG M59', damage: 92, auto: false,
+    fireRate: 1.25, pellets: 1, spread: 0.012, moveSpread: 0.075, range: 155,
+    mag: 5, reload: 3.1, reserve: 3, recoil: 0.29, pull: 0.09,
+    barrel: 1.12, body: 0x66543b, scope: true, scopeFov: 28, aimFov: 28,
+    pattern: [[0.11,0]], sound: sniperSound
   }
 ];
 
@@ -736,6 +743,7 @@ window.addEventListener('pointercancel', e => {
     this.aiming = on;
     this.scoped = on;
     const p = this.preset;
+    // The render update eases the FOV; never snap it on the input event.
     this.camera.updateMatrixWorld(true);
 
     if (this.scopeBtn) {
@@ -1499,6 +1507,20 @@ this.model.add(
     part(0x8c969d, -0.095, -0.025, -0.56, 0.035, 0.07, 0.055);
 
     this.muzzle.position.set(0, 0.025, -1.08);
+    break;
+  }
+
+  case 'KONGSBERG M59': {
+    part(0x70563a, 0, -0.015, 0.36, 0.18, 0.20, 0.62);
+    part(0x30383a, 0, -0.015, -0.16, 0.19, 0.19, 0.52);
+    part(0x171d20, 0, 0.12, -0.18, 0.14, 0.055, 0.38);
+    tube(metal, 0, 0.025, -1.22, 0.043, 1.5);
+    part(0x242a2d, 0, 0.18, -0.36, 0.12, 0.08, 0.52);
+    tube(0x171d20, 0, 0.30, -0.34, 0.072, 0.56);
+    part(0x30383a, 0, 0.21, -0.08, 0.12, 0.10, 0.10);
+    part(0x70563a, 0, -0.22, 0.34, 0.16, 0.24, 0.36);
+    part(0x242a2d, 0.13, 0.02, -0.28, 0.22, 0.045, 0.08);
+    this.muzzle.position.set(0, 0.025, -1.95);
     break;
   }
 
@@ -2478,6 +2500,7 @@ updateIce(dt) {
     }
 
     if (hit.object.userData.enemy) {
+      if (p.incendiary) this.enemies?.ignite?.(hit.object.userData.enemy, Math.max(8, p.damage * 0.22));
       const actualDamage = p.damage * (hit.object.userData.head ? 2.5 : 1);
       const killed = this.enemies.applyHit(hit.object, p.damage);
       this.spawnParticles(hit.point, 0xff4a3a, 8, 3, 0.4);

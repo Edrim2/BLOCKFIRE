@@ -144,7 +144,7 @@ function drawWeaponPreview(canvas, kind, yaw = 0) {
     box(-0.67,0.03,0,0.65,0.27,0.30,wood); box(0.02,0.04,0,0.76,0.28,0.32,dark); cylinderX(0.90,0.08,-0.08,0.82,0.06,metal,8); cylinderX(0.90,0.08,0.08,0.82,0.06,metal,8); box(0.40,-0.18,0,0.45,0.18,0.29,wood); box(-0.03,-0.27,0,0.22,0.42,0.24,rubber);
   } else if(kind==='smg'){
     box(-0.52,0.02,0,0.48,0.24,0.27,rubber); box(0.04,0.04,0,0.75,0.29,0.33,black); cylinderX(0.83,0.06,0,0.54,0.055,metal,8); box(-0.03,-0.30,0.02,0.20,0.43,0.20,metal); box(0.12,0.29,0,0.38,0.12,0.22,dark); cylinderX(0.12,0.32,0,0.34,0.055,metal,10);
-  } else if(kind==='sniper'){
+  } else if(kind==='sniper' || kind==='m59'){
     box(-0.72,0.02,0,0.85,0.27,0.30,wood); box(0.02,0.06,0,0.90,0.26,0.34,olive); cylinderX(1.03,0.10,0,1.05,0.055,metal,10); cylinderX(0.10,0.36,0,0.64,0.11,black,12); cylinderX(0.10,0.36,0,0.72,0.045,metal,10); box(0.10,0.23,-0.04,0.08,0.22,0.08,metal); box(0.10,0.23,0.04,0.08,0.22,0.08,metal); box(0.25,-0.20,0,0.16,0.40,0.22,rubber); box(0.70,-0.17,0,0.08,0.25,0.12,metal);
   } else if(kind==='raygun') {
     box(-0.34,0.02,0,0.55,0.25,0.31,olive); box(0.05,0.10,0,0.72,0.32,0.38,'#397c57'); cylinderX(0.53,0.12,0,0.5,0.14,'#76e0a0',9); box(-0.05,-0.25,0,0.23,0.38,0.25,black); box(0.03,0.32,0,0.42,0.08,0.16,metal);
@@ -189,7 +189,8 @@ const ARMORY_ITEMS = [
   ['RAY GUN','raygun','145 por tiro','20','130 m','2,7 s','0,19 s'],
   ['DOUBLE BARREL','doublebarrel','8 × 12 por tiro + fogo','2','29 m','2,65 s','0,68 s'],
   ['LEFAUCHEUX M1854','lefaucheux','58 por tiro','6','66 m','2,5 s','0,38 s'],
-  ['FN FAL','fnfal','42 por tiro','20','125 m','2,55 s','0,17 s']
+  ['FN FAL','fnfal','42 por tiro','20','125 m','2,55 s','0,17 s'],
+  ['KONGSBERG M59','m59','92 por tiro','5','155 m','3,1 s','1,25 s']
 ];
 
 export function createMenu({ onPlay, onSettings }) {

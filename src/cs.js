@@ -681,11 +681,13 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     } else if (item.kind === 'armor') {
       const before = armor;
       armor = 100;
-      undo = () => { armor = before; };
+      const oldHp = state.hp;
+      state.hp = Math.min(175, state.hp + 50);
+      undo = () => { armor = before; state.hp = oldHp; };
     } else if (item.kind === 'helmet') {
       helmet = true;
       const oldHp = state.hp;
-      state.hp = Math.min(125, state.hp + 25);
+      state.hp = Math.min(175, state.hp + 25);
       undo = () => { helmet = false; state.hp = oldHp; };
     } else if (item.kind === 'kit') {
       kit = true;
@@ -926,7 +928,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     }
     lastRoundPlayerDead = false;
     spectating = false;
-    state.hp = helmet ? 125 : 100;
+    state.hp = 100 + (armor > 0 ? 50 : 0) + (helmet ? 25 : 0);
 
     if (weaponRef) {
       applyWeaponSet();
@@ -1011,7 +1013,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     phase = 'warmup'; phaseT = TIMES.warmup;
     playerRef.frozen = true;
     weaponRef.locked = true;
-    state.hp = helmet ? 125 : 100;
+    state.hp = 100 + (armor > 0 ? 50 : 0) + (helmet ? 25 : 0);
     lastRoundPlayerDead = false;
     applyWeaponSet();
     syncUtilityAmmo();
@@ -1065,7 +1067,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       onSelect: weapon.onSelect
     };
     weapon.onExplode = (x, z, radius, damage) => enemies.damageArea(x, z, radius, damage);
-    weapon.onFireDamage = (x, z, radius, damage) => enemies.damageArea(x, z, radius, damage);
+    weapon.onFireDamage = (x, z, radius, damage) => { enemies.damageArea(x, z, radius, damage); enemies.igniteArea?.(x, z, radius, 9); };
     weapon.onUtilityShot = onUtilityShot;
     weapon.onUtilityExplode = onUtilityExplode;
     weapon.onSelect = (nextIndex, previousIndex) => {

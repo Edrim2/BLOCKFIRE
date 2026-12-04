@@ -14,10 +14,10 @@ export const REVIVE = {
   range: 1.8,          // distância para começar a reviver
   searchRange: 45,     // até onde um companheiro procura caídos
   downHp: 60,          // vida do caído: tiros nele podem finalizá-lo
-  wallLife: 9,         // duração da parede de gelo de cobertura
+  wallLife: 6,         // duração da parede de gelo de cobertura
   wallDistance: 2.4,   // distância da parede até o caído
-  wallWidth: 4.2,
-  wallHeight: 2.4,
+  wallWidth: 4.6,
+  wallHeight: 2.6,
   wallThick: 0.4
 };
 
@@ -173,7 +173,7 @@ export function placeCoverWall(ctx, target, who, dirX, dirZ, avoid = []) {
     ctx.scene.add(mesh);
     ctx.colliders.push(collider);
 
-    const wall = { mesh, material, collider, life: REVIVE.wallLife, hp: 140, maxHp: 140 };
+    const wall = { mesh, material, collider, life: REVIVE.wallLife, hp: 220, maxHp: 220 };
     collider.iceWall = wall;
     ctx.walls.push(wall);
     return wall;
