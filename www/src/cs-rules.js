@@ -30,10 +30,10 @@ export const KILL_REWARD = {
 
 // Bônus de rodada
 export const ROUND_REWARD = {
-  winElimination: 3250,
-  winBomb: 3500,
-  winDefuse: 3500,
-  winTime: 3250,
+  winElimination: 1600,
+  winBomb: 1800,
+  winDefuse: 1800,
+  winTime: 1500,
   plant: 300,      // T mesmo perdendo a rodada
   defuse: 300      // CT que desarmou
 };
@@ -48,6 +48,7 @@ export const SHOP_ITEMS = [
   { id: 'shotgun',  name: 'ESPINGARDA',  price: 1200, kind: 'weapon', idx: 2 },
   { id: 'rifle',    name: 'RIFLE',       price: 2700, kind: 'weapon', idx: 1 },
   { id: 'sniper',   name: 'SNIPER',      price: 4750, kind: 'weapon', idx: 5 },
+  { id: 'm59',      name: 'KONGSBERG M59', price: 5100, kind: 'weapon', idx: 13 },
   { id: 'kevlar',   name: 'COLETE',      price: 650,  kind: 'armor' },
   { id: 'helmet',   name: 'CAPACETE',    price: 350,  kind: 'helmet' },
   { id: 'kit',      name: 'KIT DESARME', price: 400,  kind: 'kit' },
@@ -61,7 +62,7 @@ export const findItem = (id) => SHOP_ITEMS.find((i) => i.id === id) || null;
 
 // Dano por arma (o weapons.js tem os mesmos valores; aqui é para os testes e regras)
 export const WEAPON_DAMAGE = {
-  pistol: 40, rifle: 30, shotgun: 22, smg: 18, sniper: 100, grenade: 80
+  pistol: 40, rifle: 30, shotgun: 22, smg: 18, sniper: 100, m59: 92, grenade: 80
 };
 
 // Multiplicadores de dano na cabeça

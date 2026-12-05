@@ -843,6 +843,7 @@ export function createWorld(THREE, scene) {
       for (let x=-20;x<=20;x+=4) box(x,0.012,0,.035,.018,40,trim);
       for (let z=-18;z<=18;z+=4) box(0,.013,z,44,.018,.035,trim);
       for (const [x,z,h] of [[-14,-8,1.2],[-7,-8,2.2],[0,-8,3.2],[7,-8,2.2],[14,-8,1.2],[-14,9,1.2],[14,9,1.2]]) box(x,h/2,z,2,h,2,gray);
+      preview.userData.logicMarkers=[{type:'player-spawn',name:'Spawn do jogador',x:0,z:5,y:0}];
       return preview;
     }
     // The city geometry is the actual generated world used by Survival/City.
@@ -856,6 +857,11 @@ export function createWorld(THREE, scene) {
       preview.add(clone);
     }
     preview.userData.mode = mode; preview.userData.mapId = mapId;
+    if(mode==='sobrevivencia'&&mapId==='cidade'){
+      preview.userData.logicMarkers=[{type:'player-spawn',name:'Spawn do jogador',x:0,z:0,y:0},...spawns.map(([x,z],index)=>({type:'npc-spawn',name:`Spawn de inimigos ${index+1}`,x,z,y:0}))];
+    }else if(mode==='treino'&&mapId==='dev'){
+      preview.userData.logicMarkers=[{type:'player-spawn',name:'Spawn do jogador',x:0,z:5,y:0}];
+    }
     return preview;
   };
 

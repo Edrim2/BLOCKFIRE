@@ -1,3 +1,5 @@
+import { getMap as getCSMap, MATERIALS as CS_MATERIALS } from './cs-maps.js';
+
 // Mapa do BLOCKFIRE v5: 400 x 400 com cidade em grade. Todos os prédios e
 // barracos têm interior com porta, paredes e mobília. Exporta createWorld e
 // retorna { colliders, targets, windows, spawns, sky }.
@@ -23,6 +25,7 @@ function mulberry32(seed) {
 }
 
 export function createWorld(THREE, scene) {
+  const sceneChildrenBeforeWorld = new Set(scene.children);
   const colliders = [];
   const targets = [];
   const windows = [];
@@ -60,6 +63,10 @@ export function createWorld(THREE, scene) {
       collider = {
         minX: x - sx / 2,
         maxX: x + sx / 2,
+        minY: y - sy / 2,
+        maxY: y + sy / 2,
+        bottom: y - sy / 2,
+        top: y + sy / 2,
         minZ: z - sz / 2,
         maxZ: z + sz / 2
       };
@@ -81,6 +88,8 @@ export function createWorld(THREE, scene) {
     const mesh = new THREE.Mesh(BOX, mat(color));
     mesh.position.set(x, y, z);
     mesh.scale.set(sx, sy, sz);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
   };
@@ -89,6 +98,8 @@ export function createWorld(THREE, scene) {
     const mesh = new THREE.Mesh(CONE, mat(color));
     mesh.position.set(x, y, z);
     mesh.scale.set(radius, height, radius);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     scene.add(mesh);
   };
 
@@ -112,6 +123,8 @@ export function createWorld(THREE, scene) {
 
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
   };
@@ -134,6 +147,10 @@ export function createWorld(THREE, scene) {
       it.collider = {
         minX: x - sx / 2,
         maxX: x + sx / 2,
+        minY: y - sy / 2,
+        maxY: y + sy / 2,
+        bottom: y - sy / 2,
+        top: y + sy / 2,
         minZ: z - sz / 2,
         maxZ: z + sz / 2
       };
@@ -198,7 +215,7 @@ export function createWorld(THREE, scene) {
   };
 
   // ---------- Céu ----------
-  const skyGeo = new THREE.SphereGeometry(190, 16, 10);
+  const skyGeo = new THREE.SphereGeometry(190, 48, 32);
   const skyPos = skyGeo.attributes.position;
   const skyColors = [];
   const skyTop = new THREE.Color(0x4f8fd6);
@@ -213,12 +230,14 @@ export function createWorld(THREE, scene) {
     skyGeo,
     new THREE.MeshBasicMaterial({
       vertexColors: true,
-      side: THREE.BackSide,
+      side: THREE.DoubleSide,
       depthWrite: false,
-      fog: false
+      fog: false,
+      toneMapped: false
     })
   );
   sky.renderOrder = -1;
+  sky.frustumCulled = false;
   scene.add(sky);
 
   // ---------- Chão, ruas e faixas ----------
@@ -289,11 +308,11 @@ export function createWorld(THREE, scene) {
       if (horizontal) {
         mesh.position.set(c, gy, fixed);
         mesh.scale.set(len, gh, 0.08);
-        collider = { minX: c - len / 2, maxX: c + len / 2, minZ: fixed - 0.04, maxZ: fixed + 0.04, glass: true };
+        collider = { minX: c - len / 2, maxX: c + len / 2, minY: sillY, maxY: lintelY, bottom: sillY, top: lintelY, minZ: fixed - 0.04, maxZ: fixed + 0.04, glass: true };
       } else {
         mesh.position.set(fixed, gy, c);
         mesh.scale.set(0.08, gh, len);
-        collider = { minX: fixed - 0.04, maxX: fixed + 0.04, minZ: c - len / 2, maxZ: c + len / 2, glass: true };
+        collider = { minX: fixed - 0.04, maxX: fixed + 0.04, minY: sillY, maxY: lintelY, bottom: sillY, top: lintelY, minZ: c - len / 2, maxZ: c + len / 2, glass: true };
       }
 
       scene.add(mesh);
@@ -389,6 +408,16 @@ export function createWorld(THREE, scene) {
   };
   car(-4.2, 40, 0xb03a2e);
   car(4.4, -44, 0x3a6fb0);
+  // Postes e placas de rua para quebrar as grandes áreas vazias entre quarteirões.
+  for (const [x, z] of [[-62, -62], [62, -62], [-62, 62], [62, 62], [0, -62], [0, 62]]) {
+    block(x, 3.0, z, 0.18, 6.0, 0.18, 0x30363a, true);
+    block(x, 6.1, z, 0.85, 0.18, 0.85, 0xd8d4b8);
+    block(x, 5.75, z, 0.55, 0.12, 0.55, 0xeee2b7);
+  }
+  // Barreiras urbanas e pequenos canteiros junto às esquinas.
+  for (const [x, z, sx, sz] of [[-54, -12, 5, 1], [54, 12, 5, 1], [-12, 54, 1, 5], [12, -54, 1, 5]]) {
+    block(x, 0.65, z, sx, 1.3, sz, 0x70777b, true);
+  }
 
   for (const z of [-42, -28, 24, 42]) {
     for (const x of [-8, 8]) {
@@ -404,6 +433,17 @@ export function createWorld(THREE, scene) {
   block(9.5, 0.4, 27, 2.0, 0.8, 0.5, 0x7a5a3a, true);
 
   block(33, 0.6, 9, 20, 1.2, 0.4, 0x6b6f75, true);
+  // Faixas e coberturas do estande de tiro: três corredores com separadores baixos.
+  block(24, 0.04, 25, 0.16, 0.08, 22, 0xd9d5c6);
+  block(30, 0.04, 25, 0.16, 0.08, 22, 0xd9d5c6);
+  block(36, 0.04, 25, 0.16, 0.08, 22, 0xd9d5c6);
+  for (const x of [21, 27, 33, 39]) {
+    block(x, 0.55, 23, 0.22, 1.1, 18, 0x777e82, true);
+    block(x, 1.18, 23, 0.32, 0.12, 18, 0xc7b98c);
+  }
+  // Bancadas laterais para dar profundidade visual à área de treino.
+  block(18.7, 0.55, 30, 1.0, 1.1, 5.5, 0x6b5744, true);
+  block(41.3, 0.55, 30, 1.0, 1.1, 5.5, 0x6b5744, true);
   for (const z of [16, 22, 28, 34]) {
     for (const x of [24, 30, 36]) {
       targets.push(targetMesh(x, 1, z, 1.2, 2, 1.2, 0xe34d4d));
@@ -590,7 +630,7 @@ export function createWorld(THREE, scene) {
     occupy(x - 1, x + 1, z - 1, z + 1);
     trunks.push({ x, y: 1, z, sx: 0.4, sy: 2, sz: 0.4, color: 0x5d4632 });
     canopies.push({ x, y: 3.6, z, sx: 1.3, sy: 3.2, sz: 1.3, color: 0x2f6b3a });
-    colliders.push({ minX: x - 0.2, maxX: x + 0.2, minZ: z - 0.2, maxZ: z + 0.2 });
+    colliders.push({ minX: x - 0.2, maxX: x + 0.2, minY: 0, maxY: 2, bottom: 0, top: 2, minZ: z - 0.2, maxZ: z + 0.2 });
   }
 
   // ---------- Peças em lote ----------
@@ -691,5 +731,136 @@ export function createWorld(THREE, scene) {
     [-12, -34], [12, -34], [-60, 120], [60, -120]
   );
 
-  return { colliders, targets, windows, spawns, sky, explode };
+  // ---------- Mapa de desenvolvimento / treino graybox ----------
+  const devSpawns = [[-1000, -1000], [-1004, -1000], [-996, -1000]];
+  let devGroup = null;
+  const devColliders = [];
+  const devTargets = [];
+  const devOrigin = { x: -1000, z: -1000 };
+  const enterDeveloperMap = () => {
+    exitDeveloperMap();
+    devGroup = new THREE.Group();
+    scene.add(devGroup);
+    const gray = new THREE.MeshLambertMaterial({ color: 0x777b7d });
+    const floorMat = new THREE.MeshLambertMaterial({ color: 0x606568 });
+    const trim = new THREE.MeshLambertMaterial({ color: 0x969b9d });
+    const targetMat = new THREE.MeshLambertMaterial({ color: 0xb0b4b5 });
+    const add = (x, y, z, sx, sy, sz, material, collision = false) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
+      mesh.position.set(devOrigin.x + x, y, devOrigin.z + z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      devGroup.add(mesh);
+      if (collision) {
+        const c = { minX: mesh.position.x-sx/2, maxX: mesh.position.x+sx/2,
+          minY: y-sy/2, maxY: y+sy/2, bottom: y-sy/2, top: y+sy/2,
+          minZ: mesh.position.z-sz/2, maxZ: mesh.position.z+sz/2, noBulletHole: true };
+        colliders.push(c); devColliders.push(c);
+      }
+      return mesh;
+    };
+    add(0, -0.12, 0, 46, 0.24, 42, floorMat, false);
+    // Four solid perimeter walls plus a ceiling make this an enclosed test room.
+    add(0, 3.0, -21, 46, 6, 0.6, gray, true);
+    add(0, 3.0, 21, 46, 6, 0.6, gray, true);
+    add(-23, 3.0, 0, 0.6, 6, 42, gray, true);
+    add(23, 3.0, 0, 0.6, 6, 42, gray, true);
+    add(0, 6.15, 0, 46, 0.3, 42, gray, false);
+    // Gray developer grid and numbered lane blocks.
+    for (let x = -20; x <= 20; x += 4) add(x, 0.012, 0, 0.035, 0.018, 40, trim, false);
+    for (let z = -18; z <= 18; z += 4) add(0, 0.013, z, 44, 0.018, 0.035, trim, false);
+    for (const [x,z,h] of [[-14,-8,1.2],[-7,-8,2.2],[0,-8,3.2],[7,-8,2.2],[14,-8,1.2],[-14,9,1.2],[14,9,1.2]]) {
+      add(x, h/2, z, 2, h, 2, gray, true);
+    }
+    for (let i = 0; i < 7; i++) {
+      const x = -15 + i * 5;
+      const target = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.2, 0.14), targetMat.clone());
+      target.position.set(devOrigin.x + x, 1.1, devOrigin.z - 16);
+      target.castShadow = true; target.receiveShadow = true;
+      target.userData.devTarget = true;
+      devGroup.add(target);
+      targets.push(target); devTargets.push(target);
+    }
+    for (let i = 0; i < 4; i++) {
+      const target = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), targetMat.clone());
+      target.position.set(devOrigin.x - 12 + i*8, 1.2, devOrigin.z + 14);
+      target.castShadow = true; target.receiveShadow = true;
+      target.userData.devTarget = true;
+      devGroup.add(target);
+      targets.push(target); devTargets.push(target);
+    }
+    return { x: devOrigin.x, y: 1.7, z: devOrigin.z + 5 };
+  };
+  const exitDeveloperMap = () => {
+    for (const c of devColliders) { const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }
+    devColliders.length = 0;
+    for (const t of devTargets) { const i = targets.indexOf(t); if (i >= 0) targets.splice(i, 1); }
+    devTargets.length = 0;
+    if (devGroup) {
+      scene.remove(devGroup);
+      devGroup.traverse(o => { if (o.isMesh) { o.geometry?.dispose?.(); if (Array.isArray(o.material)) o.material.forEach(m=>m.dispose()); else o.material?.dispose?.(); } });
+    }
+    devGroup = null;
+  };
+
+  const baseMapObjects = scene.children.filter(object =>
+    !sceneChildrenBeforeWorld.has(object) && !object.isLight
+  );
+  const setBaseMapVisible = visible => {
+    for (const object of baseMapObjects) object.visible = !!visible;
+  };
+
+  // Isolated geometry snapshots for the Workshop's map viewport.
+  // Cloned objects share static geometry/materials with the game world; the preview
+  // renderer never disposes those shared resources.
+  const createMapPreviewGroup = (mode = 'sobrevivencia', mapId = 'cidade') => {
+    const preview = new THREE.Group();
+    preview.name = `WorkshopMapPreview_${mode}_${mapId}`;
+    if (mode === 'cs') {
+      const map = getCSMap(mapId);
+      const [groundW, groundD] = map.ground || [140, 180];
+      const ground = new THREE.Mesh(new THREE.BoxGeometry(groundW, .25, groundD), new THREE.MeshLambertMaterial({ color: 0x68645a }));
+      ground.position.y = -.14; preview.add(ground);
+      for (const block of map.blocks || []) {
+        const [x,z,w,h,d,material='concreto'] = block;
+        const color = CS_MATERIALS[material] || 0x8a8a83;
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshLambertMaterial({ color }));
+        mesh.position.set(x,h/2,z); preview.add(mesh);
+      }
+      return preview;
+    }
+    if ((mode === 'treino' && mapId === 'dev') || mapId === 'dev') {
+      const box = (x, y, z, sx, sy, sz, color) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshLambertMaterial({ color }));
+        mesh.position.set(x, y, z);
+        mesh.castShadow = false; mesh.receiveShadow = false; preview.add(mesh);
+      };
+      const gray = 0x777b7d, floor = 0x606568, trim = 0x969b9d;
+      box(0, -0.12, 0, 46, 0.24, 42, floor);
+      box(0, 3, -21, 46, 6, 0.6, gray); box(0, 3, 21, 46, 6, 0.6, gray);
+      box(-23, 3, 0, 0.6, 6, 42, gray); box(23, 3, 0, 0.6, 6, 42, gray);
+      box(0, 6.15, 0, 46, 0.3, 42, gray);
+      for (let x=-20;x<=20;x+=4) box(x,0.012,0,.035,.018,40,trim);
+      for (let z=-18;z<=18;z+=4) box(0,.013,z,44,.018,.035,trim);
+      for (const [x,z,h] of [[-14,-8,1.2],[-7,-8,2.2],[0,-8,3.2],[7,-8,2.2],[14,-8,1.2],[-14,9,1.2],[14,9,1.2]]) box(x,h/2,z,2,h,2,gray);
+      return preview;
+    }
+    // The city geometry is the actual generated world used by Survival/City.
+    // For CS/Squad/Zombies, retain the same full-size top-down context and label
+    // the selected mode in userData; each mode's runtime map is instantiated by
+    // its own mode controller during a match.
+    for (const object of baseMapObjects) {
+      if (object === sky) continue;
+      const clone = object.clone(true);
+      clone.traverse(child => { if (child.isMesh) { child.castShadow = false; child.receiveShadow = false; } });
+      preview.add(clone);
+    }
+    preview.userData.mode = mode; preview.userData.mapId = mapId;
+    return preview;
+  };
+
+  return {
+    colliders, targets, windows, spawns, sky, explode, devSpawns,
+    enterDeveloperMap, exitDeveloperMap, setBaseMapVisible, createMapPreviewGroup
+  };
 }

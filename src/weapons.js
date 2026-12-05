@@ -1072,16 +1072,21 @@ createGrenadeMesh(type) {
     add(0xb9a66b, 0.17, 0.18, 0.04, 0.045, 0.07, 0.07);
 
   } else if (type === 'molotov') {
+    // Glass bottle.
     add(0x435c39, 0, -0.035, 0, 0.25, 0.28, 0.20);
 
+    // Bottle shoulders.
     add(0x526b43, 0, 0.13, 0, 0.18, 0.12, 0.16);
 
+    // Neck and cap.
     add(0x3b5032, 0, 0.235, 0, 0.09, 0.12, 0.09);
     add(0x34261d, 0, 0.31, 0, 0.11, 0.045, 0.11);
 
+    // Cloth around the neck.
     add(0xd5c29a, 0, 0.28, 0.045, 0.14, 0.07, 0.045);
     add(0xb9a27b, 0, 0.34, 0, 0.08, 0.11, 0.08);
 
+    // Flame.
     add(0xd85b20, 0, 0.405, 0, 0.075, 0.12, 0.055);
     add(0xffb83d, 0, 0.465, 0, 0.04, 0.075, 0.035);
 
@@ -1860,6 +1865,8 @@ part(
       this.weaponGroup.add(mesh);
     }
 
+    const muzzleOffset=modelEdit.muzzlePos||[0,0,0];
+    if(this.muzzle)this.muzzle.position.add(new T.Vector3(Number(muzzleOffset[0])||0,Number(muzzleOffset[1])||0,Number(muzzleOffset[2])||0));
     this.flash = new this.THREE.Group();
     const a = new this.THREE.Mesh(this.gunBox, this.flashMat);
     a.scale.set(0.52, 0.08, 0.08);
@@ -3121,7 +3128,7 @@ updateModel() {
       if (t <= a.t) b=a;
       else if (t >= b.t) a=b;
       else for (let i=0;i<sorted.length-1;i++) if(t>=sorted[i].t&&t<=sorted[i+1].t){a=sorted[i];b=sorted[i+1];break;}
-      const span=Math.max(0.0001,b.t-a.t),f=(t-a.t)/span;
+      const span=Math.max(0.0001,b.t-a.t);let f=(t-a.t)/span;const easing=a.easing||'linear';if(easing==='smooth')f=f*f*(3-2*f);else if(easing==='easeIn')f=f*f;else if(easing==='easeOut')f=1-(1-f)*(1-f);else if(easing==='easeInOut')f=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;
       const mix=(x,y,d)=>Number(x??d)*(1-f)+Number(y??d)*f;
       const ap=a.pos||[0,0,0],bp=b.pos||[0,0,0],ar=a.rot||[0,0,0],br=b.rot||[0,0,0],as=a.scale||[1,1,1],bs=b.scale||[1,1,1];
       return {pos:[0,1,2].map(i=>mix(ap[i],bp[i],0)),rot:[0,1,2].map(i=>mix(ar[i],br[i],0)),scale:[0,1,2].map(i=>mix(as[i],bs[i],1))};
@@ -3630,7 +3637,7 @@ export function createWeaponAnimationPreviewModel(THREE, index, camera = null) {
     }
     builder.camera.updateMatrixWorld(true);
     builder.updateModel();
-    builder.model.visible = true; 
+    builder.model.visible = true; // Keep the full action visible in the isolated Workshop preview.
     builder.model.updateMatrixWorld(true);
   };
   setAction('idle', 1, 1);

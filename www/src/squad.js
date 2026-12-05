@@ -1,3 +1,4 @@
+import { AIPathing } from './ai.js';
 // Modo Squad: mapa híbrido e pequeno (pátio com rampa em escada, deque elevado, prédio com
 // escada até o telhado, blocos de cobertura e muros baixos). Fica longe da cidade, em (600, 600).
 // Rodadas: quem elimina o time adversário vence a rodada e ganha 1 ponto. Vence a partida
@@ -9,6 +10,7 @@
 // Se ninguém do time sobrar de pé, os caídos morrem juntos.
 
 import { REVIVE, createTimerLabel, cancelRescue, chooseRescue, stepRescue, placeCoverWall } from './revive.js';
+import { Allies } from './allies.js';
 
 // Níveis de dificuldade: inimigos e seu time (aliados)
 export const DIFFICULTY = {
@@ -51,6 +53,8 @@ const SAVE_KEY = 'blockfire-squad';
 export function createSquad(THREE, scene, world, state, camera) {
   const colliders = world.colliders;
   const items = [];
+  const squadMapColliders = [];
+  const forestMeshes = [];
   const BOX = new THREE.BoxGeometry(1, 1, 1);
 
   // Números pseudoaleatórios fixos: o mapa é igual em todos os celulares
@@ -63,13 +67,18 @@ export function createSquad(THREE, scene, world, state, camera) {
   // Bloco sólido com altura: pode ser escalado se o topo for baixo
   const solid = (x, z, sx, h, sz, color) => {
     items.push({ x: OX + x, y: h / 2, z: OZ + z, sx, sy: h, sz, color });
-    colliders.push({
+    const collider = {
       minX: OX + x - sx / 2,
       maxX: OX + x + sx / 2,
+      minY: 0,
+      maxY: h,
+      bottom: 0,
+      top: h,
       minZ: OZ + z - sz / 2,
-      maxZ: OZ + z + sz / 2,
-      top: h
-    });
+      maxZ: OZ + z + sz / 2
+    };
+    colliders.push(collider);
+    squadMapColliders.push(collider);
   };
 
   // Só visual, sem colisão
@@ -77,45 +86,48 @@ export function createSquad(THREE, scene, world, state, camera) {
     items.push({ x: OX + x, y, z: OZ + z, sx, sy, sz, color });
   };
 
-  // ---------- Mapa ----------
-  deco(0, -0.1, 0, 90, 0.2, 90, 0x7a7a74);     // chão
-  deco(-8, 0.02, 0, 26, 0.04, 18, 0x4f4a44);   // faixa escura do pátio
+  // ---------- Mapa: Floresta ----------
+  // Dense woodland arena with uneven rocky elevation, tree trunks and low bushes.
+  deco(0, -0.12, 0, 100, 0.24, 100, 0x344333); // forest floor
+  deco(0, -0.015, 0, 58, 0.035, 58, 0x46513a); // central clearing
 
-  // Rampa em escada, de x -20 a -8, que sobe até o deque
+  // Low rock shelves create readable elevation changes without trapping movement.
   for (let i = 0; i < 6; i++) {
-    solid(-20 + i * 2 + 1, 0, 2, (i + 1) * 0.5, 12, 0x9a9488);
+    const x = -27 + i * 2.15;
+    solid(x, -12, 2.2, 0.35 + i * 0.18, 8.5, i % 2 ? 0x62675a : 0x737363);
   }
-  // Deque elevado, ligado ao topo da rampa
-  solid(-4, 0, 8, 3, 12, 0xb9b3a7);
-
-  // Prédio central e escada até o telhado
-  solid(16, 0, 12, 6, 12, 0xb9b3a7);
-  for (let i = 0; i < 12; i++) {
-    solid(3 + i * 0.583 + 0.29, 0, 0.6, (i + 1) * 0.5, 10, 0x8f8a80);
+  for (let i = 0; i < 5; i++) {
+    const z = 15 + i * 1.9;
+    solid(24, z, 8.0, 0.45 + i * 0.22, 2.0, i % 2 ? 0x62675a : 0x777766);
   }
+  // Natural boulder cover, with gaps between clusters for alternate routes.
+  const rockSpots = [
+    [-30,-25,5,1.8,4],[-22,22,4,1.2,3],[-12,-31,5,2.1,4],[13,-27,6,1.5,4],
+    [31,-17,4,1.3,5],[30,25,6,2.0,4],[4,31,5,1.4,4],[-34,5,4,1.1,5],
+    [-8,13,3.5,0.85,3],[17,7,4,1.25,3]
+  ];
+  for (const [x,z,w,h,d] of rockSpots) solid(x,z,w,h,d,0x686d60);
 
-  // Blocos de cobertura espalhados, fora do pátio e do prédio
-  const coverColors = [0x5d5a54, 0x6b6660, 0x7b7468];
-  for (let i = 0; i < 10; i++) {
-    let x = 0;
-    let z = 0;
-    for (let tries = 0; tries < 20; tries++) {
-      x = (rnd() * 2 - 1) * 34;
-      z = (rnd() * 2 - 1) * 34;
-      const nearCenter = Math.abs(x) < 7 && Math.abs(z) < 7;
-      const nearDeque = x > -12 && x < 2 && z > -8 && z < 8;
-      const nearBuilding = Math.abs(x - 16) < 8 && Math.abs(z) < 8;
-      if (!nearCenter && !nearDeque && !nearBuilding) break;
+  // Randomized tree placements use a fixed seed for consistent multiplayer layouts.
+  const treeSpots = [];
+  for (let i = 0; i < 62; i++) {
+    let x = (rnd() * 2 - 1) * 43;
+    let z = (rnd() * 2 - 1) * 43;
+    if (Math.hypot(x, z + 30) < 10 || (Math.abs(x) < 7 && Math.abs(z) < 7)) {
+      x += x < 0 ? -12 : 12;
+      z += z < 0 ? -10 : 10;
     }
-    const h = [1.2, 1.2, 2.4][i % 3];
-    solid(x, z, 3, h, 3, coverColors[i % 3]);
+    treeSpots.push({ x, z, h: 7 + rnd() * 6, r: 0.28 + rnd() * 0.18, crown: 2.0 + rnd() * 1.4 });
   }
 
-  // Muros baixos (dá para escalar pulando)
-  solid(-24, 16, 10, 1.1, 0.6, 0x6b6660);
-  solid(24, -20, 0.6, 1.1, 10, 0x6b6660);
-  solid(-16, -28, 8, 1.1, 0.6, 0x6b6660);
-  solid(26, 24, 9, 1.1, 0.6, 0x6b6660);
+  // Bushes form concealment pockets near the rocks and around the clearing edge.
+  const bushSpots = [];
+  for (let i = 0; i < 36; i++) {
+    let x = (rnd() * 2 - 1) * 38;
+    let z = (rnd() * 2 - 1) * 38;
+    if (Math.hypot(x, z + 30) < 7) x += x < 0 ? -9 : 9;
+    bushSpots.push({ x, z, r: 0.9 + rnd() * 0.8 });
+  }
 
   // Desenha tudo em um lote
   const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -134,7 +146,37 @@ export function createSquad(THREE, scene, world, state, camera) {
   });
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
   scene.add(mesh);
+
+  // Tree trunks have compact collision footprints; crowns and bushes visually conceal players.
+  for (const tree of treeSpots) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(tree.r * 0.82, tree.r, tree.h, 7),
+      new THREE.MeshLambertMaterial({ color: 0x51402d }));
+    trunk.position.set(OX + tree.x, tree.h / 2, OZ + tree.z);
+    trunk.castShadow = true; trunk.receiveShadow = true; scene.add(trunk); forestMeshes.push(trunk);
+    const crownMat = new THREE.MeshLambertMaterial({ color: [0x263d2a,0x304a2e,0x3c5130][Math.floor(rnd()*3)] });
+    for (let c = 0; c < 3; c++) {
+      const crown = new THREE.Mesh(new THREE.ConeGeometry(tree.crown * (1 - c * 0.12), tree.h * 0.38, 7), crownMat);
+      crown.position.set(OX + tree.x + (rnd()-0.5)*0.65, tree.h * 0.63 + c * tree.h * 0.12, OZ + tree.z + (rnd()-0.5)*0.65);
+      crown.castShadow = true; crown.receiveShadow = true; scene.add(crown); forestMeshes.push(crown);
+    }
+    const collider = { minX: OX + tree.x - tree.r, maxX: OX + tree.x + tree.r, minY: 0, maxY: tree.h, bottom: 0, top: tree.h, minZ: OZ + tree.z - tree.r, maxZ: OZ + tree.z + tree.r };
+    colliders.push(collider); squadMapColliders.push(collider);
+  }
+  for (const bush of bushSpots) {
+    const bushMat = new THREE.MeshLambertMaterial({ color: 0x3e5b35, transparent: true, opacity: 0.92 });
+    const group = new THREE.Group();
+    for (let i = 0; i < 5; i++) {
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(bush.r * (0.48 + rnd()*0.18), 7, 6), bushMat);
+      leaf.position.set((rnd()-0.5)*bush.r*1.4, 0.45 + rnd()*0.65, (rnd()-0.5)*bush.r*1.4);
+      leaf.castShadow = true; group.add(leaf);
+    }
+    group.position.set(OX + bush.x, 0, OZ + bush.z); scene.add(group); forestMeshes.push(group);
+    const collider = { minX: OX + bush.x - bush.r*0.8, maxX: OX + bush.x + bush.r*0.8, minY: 0, maxY: 1.15, bottom: 0, top: 1.15, minZ: OZ + bush.z - bush.r*0.8, maxZ: OZ + bush.z + bush.r*0.8 };
+    colliders.push(collider); squadMapColliders.push(collider);
+  }
 
   // ---------- Suprimentos ----------
   const pickups = [];
@@ -142,13 +184,19 @@ export function createSquad(THREE, scene, world, state, camera) {
     const x = OX + (rnd() * 2 - 1) * 30;
     const z = OZ + (rnd() * 2 - 1) * 30;
     const type = i % 2 ? 'ammo' : 'heal';
-    const pm = new THREE.Mesh(
-      BOX,
-      new THREE.MeshLambertMaterial({ color: type === 'heal' ? 0x3fd06b : 0xffd34d })
-    );
-    pm.scale.set(0.7, 0.7, 0.7);
-    pm.position.set(x, 0.7, z);
-    scene.add(pm);
+    const pm = new THREE.Group();
+    const color = type === 'heal' ? 0x36c96a : 0xe8b92e;
+    const body = new THREE.Mesh(BOX, new THREE.MeshLambertMaterial({ color, roughness: 0.78 }));
+    body.scale.set(0.72, 0.58, 0.72); pm.add(body);
+    const markMat = new THREE.MeshBasicMaterial({ color: type === 'heal' ? 0xffffff : 0x34302a });
+    if (type === 'heal') {
+      const v = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.42,0.09), markMat);
+      const h = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.13,0.09), markMat);
+      v.position.z = -0.38; h.position.z = -0.38; pm.add(v,h);
+    } else {
+      for (let b=0;b<3;b++) { const bullet = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.32,8), markMat); bullet.rotation.z = Math.PI/2; bullet.position.set((b-1)*0.18,0.02,-0.38); pm.add(bullet); }
+    }
+    pm.position.set(x, 0.7, z); scene.add(pm);
     pickups.push({ mesh: pm, type, taken: false, baseY: 0.7 });
   }
 
@@ -207,43 +255,18 @@ export function createSquad(THREE, scene, world, state, camera) {
 
   // ---------- Aliados ----------
   const allies = [];
-  const allyBody = new THREE.MeshLambertMaterial({ color: 0x2f6fd0 });
-  const allySkin = new THREE.MeshLambertMaterial({ color: 0xd9a77e });
-  const allyLegs = new THREE.MeshLambertMaterial({ color: 0x2d3446 });
+  // Reutiliza o mesmo modelo CT tático que aparece no modo CS.
+  const allyModelFactory = new Allies(THREE, scene, colliders);
 
   const makeAlly = () => {
-    const group = new THREE.Group();
-    group.rotation.order = 'YXZ'; // a queda acontece no sentido em que ele olha
-
-    // Pernas separadas em dois pivôs, para balançar ao andar
-    const legL = new THREE.Group();
-    legL.position.set(-0.17, 0.98, 0);
-    const legR = new THREE.Group();
-    legR.position.set(0.17, 0.98, 0);
-    group.add(legL, legR);
-    for (const leg of [legL, legR]) {
-      const part = new THREE.Mesh(BOX, allyLegs);
-      part.position.set(0, -0.49, 0);
-      part.scale.set(0.28, 0.98, 0.3);
-      leg.add(part);
-    }
-    group.userData.legs = [legL, legR];
-
-    const parts = [
-      [allyBody, 0, 1.2, 0, 0.7, 0.9, 0.4],
-      [allySkin, 0, 1.85, 0, 0.42, 0.42, 0.42]
-    ];
-    for (const [material, x, y, z, sx, sy, sz] of parts) {
-      const part = new THREE.Mesh(BOX, material);
-      part.position.set(x, y, z);
-      part.scale.set(sx, sy, sz);
-      group.add(part);
-    }
+    const group = allyModelFactory.makeGroup();
     scene.add(group);
     return {
       group,
       x: OX,
       z: OZ,
+      renderX: OX,
+      renderZ: OZ,
       lx: OX,
       lz: OZ,
       walk: 0,
@@ -255,9 +278,9 @@ export function createSquad(THREE, scene, world, state, camera) {
       downed: false,
       downT: 0,
       fallT: 0,
-      reviver: null, // quem está socorrendo este aliado
+      reviver: null,
       reviveProgress: 0,
-      rescue: null, // quem este aliado está socorrendo
+      rescue: null,
       rescueCd: 0,
       timer: null
     };
@@ -282,14 +305,30 @@ export function createSquad(THREE, scene, world, state, camera) {
   // Papéis: cada aliado decide sozinho, de acordo com o seu papel
   const ROLES = ['ataque', 'cobertura', 'flanco'];
 
-  // Anda sem atravessar paredes (objetos com topo acima de 0,6 bloqueiam)
+  // Shared steering + collision handling keeps Squad allies consistent with CS and horde bots.
   const moveAlly = (a, dx, dz) => {
-    const r = 0.5;
-    const blockedAt = (x, z) => colliders.some(co =>
-      x + r > co.minX && x - r < co.maxX && z + r > co.minZ && z - r < co.maxZ && (co.top ?? 99) > 0.6
-    );
-    if (!blockedAt(a.x + dx, a.z)) a.x += dx;
-    if (!blockedAt(a.x, a.z + dz)) a.z += dz;
+    const distance = Math.hypot(dx, dz);
+    if (distance < 0.001) return false;
+    const options = { radius: 0.5, height: 1.85, maxStep: 0.18, side: a.role === 'flanco' ? -1 : 1, preference: a.role === 'flanco' ? -1 : 1 };
+    const direct = { x: a.x + dx, z: a.z + dz };
+    if (!AIPathing.blocked(direct.x, direct.z, colliders, options.radius, 0, options.height)) {
+      a.navStuck = 0;
+      return AIPathing.moveTowards(a, direct, distance, colliders, options);
+    }
+    // If an ice wall or obstacle blocks the direct step, find a short alternate route around it.
+    a.navStuck = (a.navStuck || 0) + 1;
+    a.navTimer = Math.max(0, (a.navTimer || 0) - 0.016);
+    if (!a.navRoute || a.navTimer <= 0) {
+      const target = { x: a.x + dx / distance * 9, z: a.z + dz / distance * 9 };
+      a.navRoute = AIPathing.findPath(a, target, colliders, { ...options, cellSize: 1.2, bounds: { minX: OX - 48, maxX: OX + 48, minZ: OZ - 48, maxZ: OZ + 48 } });
+      a.navIndex = a.navRoute && a.navRoute.length > 1 ? 1 : 0;
+      a.navTimer = 0.42;
+    }
+    if (a.navRoute && a.navRoute.length > 1) {
+      while (a.navIndex < a.navRoute.length - 1 && Math.hypot(a.navRoute[a.navIndex].x - a.x, a.navRoute[a.navIndex].z - a.z) < 0.85) a.navIndex++;
+    }
+    const waypoint = a.navRoute?.[Math.min(a.navIndex || 0, a.navRoute.length - 1)] || direct;
+    return AIPathing.moveTowards(a, waypoint, distance, colliders, options);
   };
 
   let allyDmgMul = 1;
@@ -362,6 +401,10 @@ export function createSquad(THREE, scene, world, state, camera) {
     const swing = Math.sin(a.phase) * 0.55 * a.walk;
     legs[0].rotation.x = swing;
     legs[1].rotation.x = -swing;
+    const arm = a.group?.userData?.arm;
+    const supportArm = a.group?.userData?.supportArm;
+    if (arm) arm.rotation.x += (Math.sin(a.phase * 0.5) * 0.025 * a.walk - arm.rotation.x) * Math.min(1, dt * 6);
+    if (supportArm) supportArm.rotation.x += (-0.10 + Math.sin(a.phase * 0.5 + 0.3) * 0.02 * a.walk - supportArm.rotation.x) * Math.min(1, dt * 6);
   };
 
   const updateDownedAlly = (a, dt) => {
@@ -448,6 +491,17 @@ export function createSquad(THREE, scene, world, state, camera) {
         }
       }
 
+      // Squad allies can deploy the same 4.6 m ice cover as player/NPC walls when pressured.
+      a.iceCd = Math.max(0, (a.iceCd || 0) - dt);
+      if (foe && foeDist < 13 && a.iceCd <= 0 && !busy) {
+        const avoidPts = [{ x: pos.x, z: pos.z }];
+        for (const mate of allies) if (!mate.dead) avoidPts.push({ x: mate.x, z: mate.z });
+        for (const enemy of enemies.list) if (enemy.alive) avoidPts.push({ x: enemy.x, z: enemy.z });
+        const wallCtx = { THREE, scene, colliders, walls: enemies.iceWalls, box: BOX };
+        const wall = placeCoverWall(wallCtx, { x: a.x, z: a.z }, { x: a.x, z: a.z }, foe.x - a.x, foe.z - a.z, avoidPts);
+        if (wall) a.iceCd = 12;
+      }
+
       if (!busy) {
         let tx = a.x;
         let tz = a.z;
@@ -493,7 +547,10 @@ export function createSquad(THREE, scene, world, state, camera) {
         }
       }
 
-      a.group.position.set(a.x, 0, a.z);
+      const renderAlpha = 1 - Math.exp(-dt * 18);
+      a.renderX = (a.renderX ?? a.x) + (a.x - (a.renderX ?? a.x)) * renderAlpha;
+      a.renderZ = (a.renderZ ?? a.z) + (a.z - (a.renderZ ?? a.z)) * renderAlpha;
+      a.group.position.set(a.renderX, 0, a.renderZ);
       a.group.rotation.x = 0;
       animateAlly(a, dt);
       if (busy) {
@@ -668,7 +725,8 @@ export function createSquad(THREE, scene, world, state, camera) {
 
   const placeEnemies = (enemies) => {
     enemies.reset();
-    enemies.noRevive = true;
+    enemies.noRevive = false;
+    enemies.downMode = true;
     for (const [x, z] of ENEMY_SPAWNS) enemies.spawn(OX + x, OZ + z);
   };
 
@@ -683,6 +741,13 @@ export function createSquad(THREE, scene, world, state, camera) {
     for (const a of allies) {
       a.x = PLAYER_SPAWN.x;
       a.z = PLAYER_SPAWN.z - 4;
+      a.renderX = a.x;
+      a.renderZ = a.z;
+      a.group.position.set(a.x, 0, a.z);
+      a.lx = a.x;
+      a.lz = a.z;
+      a.vx = 0;
+      a.vz = 0;
       a.hp = allyHpMax;
       a.dead = false;
       a.cd = 0.5;
@@ -815,6 +880,19 @@ export function createSquad(THREE, scene, world, state, camera) {
     updateAllies(dt, pos, enemies);
     updatePlayerRescue(dt, pos, enemies);
 
+    // Enemies understand the shrinking safe zone and reposition instead of camping outside it.
+    const safeRadius = Math.max(2, PHASES[phase].radius - 2.5);
+    for (const foe of enemies.list) {
+      if (!foe.alive || foe.down) continue;
+      const dx = foe.x - OX, dz = foe.z - OZ;
+      const d = Math.hypot(dx, dz);
+      if (d > safeRadius) {
+        const target = { x: OX + dx / (d || 1) * safeRadius, z: OZ + dz / (d || 1) * safeRadius };
+        AIPathing.moveTowards(foe, target, Math.min(d - safeRadius, dt * 3.2), colliders, { radius: 0.48, height: 1.85, maxStep: 0.2 });
+        foe.group.position.set(foe.x, foe.slideT > 0 ? -0.14 : 0, foe.z);
+      }
+    }
+
     // Vitória na rodada: todos os inimigos caíram de vez
     if (!enemies.list.some(e => e.alive)) {
       ours += 1;
@@ -943,18 +1021,50 @@ export function createSquad(THREE, scene, world, state, camera) {
     }
 
     // Remove os objetos do mapa Squad.
-    if (mesh.parent) {
-      scene.remove(mesh);
+    if (mesh.parent) scene.remove(mesh);
+    for (const object of forestMeshes) {
+      if (object.parent) object.parent.remove(object);
+      object.traverse?.(child => {
+        child.geometry?.dispose?.();
+        if (Array.isArray(child.material)) child.material.forEach(m => m.dispose?.());
+        else child.material?.dispose?.();
+      });
     }
+    forestMeshes.length = 0;
+    for (const collider of squadMapColliders) {
+      const idx = colliders.indexOf(collider);
+      if (idx >= 0) colliders.splice(idx, 1);
+    }
+    squadMapColliders.length = 0;
 
     // Limpa referências de resgate.
     resetPlayerUnit();
+  };
+
+  const createWorkshopPreviewGroup = () => {
+    const preview = new THREE.Group();
+    preview.name = 'WorkshopForestPreview';
+    const addClone = object => {
+      const clone = object.clone(true);
+      clone.traverse(child => { if (child.isMesh) {
+        child.geometry = child.geometry?.clone?.() || child.geometry;
+        if (Array.isArray(child.material)) child.material = child.material.map(m => m?.clone?.() || m);
+        else child.material = child.material?.clone?.() || child.material;
+        child.castShadow = false; child.receiveShadow = false;
+      } });
+      preview.add(clone);
+    };
+    addClone(mesh);
+    for (const object of forestMeshes) addClone(object);
+    preview.position.set(-OX, 0, -OZ);
+    return preview;
   };
 
   return {
     enter,
     exit,
     update,
+    createWorkshopPreviewGroup,
     getScore,
     getPlayerDown,
     isPlayerIncapacitated,

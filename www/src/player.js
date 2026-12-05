@@ -6,6 +6,12 @@ export class Player {
     this.height = 1.7;
     this.radius = 0.45;
     this.stepHeight = 0.55;
+    this.stepUpSpeed = 8.5;
+    this.wallJumpForce = 8.1;
+    this.wallJumpPush = 8.0;
+    this.wallContactTimer = 0;
+    this.wallJumpCooldown = 0;
+    this.wallNormal = new THREE.Vector3(0, 0, 1);
 
     this.crouch = 0;
     this.crouching = false;
@@ -167,12 +173,21 @@ export class Player {
   canOccupy(x, z, colliders) {
     for (const c of colliders) {
       if (!this.circleIntersectsBox(x, z, c)) continue;
-      if (!Number.isFinite(c.top)) return false;
 
-      const allowedStep = this.onGround && this.velocity.y <= 0
-        ? this.stepHeight
-        : 0.02;
-      if (c.top > this.feetY + allowedStep) return false;
+      const bottom = Number.isFinite(c.bottom) ? c.bottom : 0;
+      const top = Number.isFinite(c.top) ? c.top : Infinity;
+      const playerBottom = this.feetY;
+      const playerTop = this.feetY + this.height;
+
+      // A box below the feet or above the head does not obstruct horizontal movement.
+      if (top <= playerBottom + 0.025 || bottom >= playerTop - 0.025) continue;
+
+      const canStepUp = this.onGround && this.velocity.y <= 0 &&
+        bottom <= playerBottom + 0.06 &&
+        top <= playerBottom + this.stepHeight;
+      if (canStepUp) continue;
+
+      return false;
     }
     return true;
   }
@@ -208,6 +223,15 @@ export class Player {
       }
     }
 
+    if (!this.onGround && (blockedX || blockedZ)) {
+      if (blockedX && (!blockedZ || Math.abs(dx) >= Math.abs(dz))) {
+        this.wallNormal.set(-Math.sign(dx || 1), 0, 0);
+      } else {
+        this.wallNormal.set(0, 0, -Math.sign(dz || 1));
+      }
+      this.wallContactTimer = 0.16;
+    }
+
     return {
       blockedX,
       blockedZ,
@@ -220,6 +244,8 @@ export class Player {
     let groundY = 0;
     for (const c of colliders) {
       if (!Number.isFinite(c.top) || c.top > maxHeight) continue;
+      const bottom = Number.isFinite(c.bottom) ? c.bottom : 0;
+      if (bottom > this.feetY + 0.06) continue;
       if (this.circleIntersectsBox(this.camera.position.x, this.camera.position.z, c)) {
         groundY = Math.max(groundY, c.top);
       }
@@ -260,6 +286,8 @@ export class Player {
     }
 
     this.slideCooldown = Math.max(0, this.slideCooldown - dt);
+    this.wallContactTimer = Math.max(0, this.wallContactTimer - dt);
+    this.wallJumpCooldown = Math.max(0, this.wallJumpCooldown - dt);
     const crouchTarget = this.crouching ? 1 : 0;
     this.crouch += (crouchTarget - this.crouch) * Math.min(1, dt * 12);
     this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
@@ -337,9 +365,29 @@ export class Player {
       if (result.blockedZ) this.velocity.z = 0;
     }
 
+    // A jump pressed just as the player touches a wall is buffered briefly.
+    if (
+      !this.onGround && this.allowParkour && this.jumpBuffer > 0 &&
+      this.wallContactTimer > 0 && this.wallJumpCooldown <= 0
+    ) {
+      // Push away from the contacted surface, not back into it.
+      this.velocity.x = this.wallNormal.x * this.wallJumpPush - this.direction.x * 0.5;
+      this.velocity.z = this.wallNormal.z * this.wallJumpPush - this.direction.z * 0.5;
+      this.velocity.y = this.wallJumpForce;
+      this.jumpBuffer = 0;
+      this.wallContactTimer = 0;
+      this.wallJumpCooldown = 0.72;
+      this.isSliding = false;
+      this.slideTiltTarget = 0;
+    }
+
     if (this.onGround) {
       const groundY = this.findGroundY(this.feetY + this.stepHeight, colliders);
-      if (this.feetY - groundY <= this.stepHeight) {
+      if (groundY > this.feetY + 0.015) {
+        // Climb steps over a few frames instead of snapping the camera upward.
+        this.feetY += Math.min(groundY - this.feetY, this.stepUpSpeed * dt);
+        this.velocity.y = 0;
+      } else if (groundY >= this.feetY - this.stepHeight) {
         this.feetY = groundY;
         this.velocity.y = 0;
       } else {

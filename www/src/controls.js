@@ -11,6 +11,28 @@ export class Controls {
 
     this.keys = {};
     this.active = false;
+    this.pendingPointerLock = false;
+    this.lockRequestInFlight = false;
+    this.lockRequestStartedAt = 0;
+    this._pendingLockHandler = event => {
+      if (!this.pendingPointerLock || !this.active || this.isTouch) return;
+      const target = event?.target;
+      // Accept the next gameplay click even when it lands on a non-interactive HUD
+      // element layered above the canvas. Never steal clicks from real UI controls.
+      if (target?.closest?.('button, input, select, textarea, a, [data-no-pointer-lock], .bf-menu')) return;
+      this.requestLock();
+    };
+    // Browsers require a new pointer gesture after Escape exits pointer lock.
+    document.addEventListener('pointerdown', this._pendingLockHandler, true);
+    document.addEventListener('pointerlockchange', () => {
+      this.lockRequestInFlight = false;
+      if (document.pointerLockElement === this.element) this.pendingPointerLock = false;
+      else if (this.active && !this.isTouch) this.pendingPointerLock = true;
+    });
+    document.addEventListener('pointerlockerror', () => {
+      this.lockRequestInFlight = false;
+      if (this.active && !this.isTouch) this.pendingPointerLock = true;
+    });
 
     this.yaw = 0;
     this.pitch = 0;
@@ -168,16 +190,55 @@ this.recoilCurrentYaw = 0;
       `translate(${dx}px, ${dy}px)`;
   }
 
-  activate() {
+  activate({ requestLock = true } = {}) {
     this.active = true;
+    if (this.isTouch) return;
+    if (requestLock) this.requestLock();
+    else this.pendingPointerLock = true;
+  }
 
-    if (!this.isTouch) {
-      this.element.requestPointerLock?.();
+  requestLock() {
+    if (!this.active || this.isTouch || document.pointerLockElement === this.element) {
+      if (document.pointerLockElement === this.element) this.pendingPointerLock = false;
+      return true;
+    }
+    if (this.lockRequestInFlight) {
+      if (performance.now() - this.lockRequestStartedAt < 700) return false;
+      this.lockRequestInFlight = false;
+    }
+    try {
+      this.lockRequestStartedAt = performance.now();
+      this.lockRequestInFlight = true;
+      this.pendingPointerLock = true;
+      const result = this.element.requestPointerLock?.();
+      window.setTimeout(() => {
+        if (this.lockRequestInFlight && document.pointerLockElement !== this.element) {
+          this.lockRequestInFlight = false;
+          this.pendingPointerLock = true;
+        }
+      }, 800);
+      if (result && typeof result.then === 'function') {
+        result.then(() => {
+          this.lockRequestInFlight = false;
+          if (document.pointerLockElement === this.element) this.pendingPointerLock = false;
+        }).catch(() => {
+          this.lockRequestInFlight = false;
+          this.pendingPointerLock = true;
+        });
+      }
+      // Older implementations return void; pointerlockchange/error settles the request.
+      return true;
+    } catch (err) {
+      this.lockRequestInFlight = false;
+      this.pendingPointerLock = true;
+      return false;
     }
   }
 
   deactivate() {
     this.active = false;
+    this.pendingPointerLock = false;
+    this.lockRequestInFlight = false;
     this.keys = {};
     this.moveX = 0;
     this.moveZ = 0;
@@ -187,22 +248,29 @@ this.recoilCurrentYaw = 0;
 
   rotate(dx, dy) {
     this.yaw -= dx * 0.002 * this.sensitivity;
-    this.pitch -= dy * 0.002 * this.sensitivity;
-
-    this.pitch = Math.max(
-      -Math.PI / 2 + 0.01,
-      Math.min(Math.PI / 2 - 0.01, this.pitch)
-    );
-
+    const pitchDelta = -dy * 0.002 * this.sensitivity;
+    // Looking down cancels upward recoil first, so recoil cannot pin the camera.
+    let remaining = pitchDelta;
+    if (pitchDelta < 0) {
+      const cancel = Math.min(-pitchDelta, Math.max(this.recoilCurrentPitch, this.recoilTargetPitch));
+      this.recoilCurrentPitch = Math.max(0, this.recoilCurrentPitch - cancel);
+      this.recoilTargetPitch = Math.max(0, this.recoilTargetPitch - cancel);
+      // Never let the smoothed target pull the camera back up after manual input.
+      this.recoilTargetPitch = Math.min(this.recoilTargetPitch, this.recoilCurrentPitch);
+      remaining += cancel;
+    }
+    this.pitch += remaining;
+    const verticalLimit = Math.PI / 2 - 0.01;
+    this.pitch = Math.max(-verticalLimit, Math.min(verticalLimit, this.pitch));
     this.apply();
   }
 
   // Recuo da arma: sobe a mira e volta devagar (padrão previsível do CS)
 recoil(pitchKick, yawKick = 0) {
-  this.recoilTargetPitch = Math.min(
-    0.65,
-    this.recoilTargetPitch + pitchKick
-  );
+  // No arbitrary weapon cap: available vertical camera travel is the only ceiling.
+  const verticalLimit = Math.PI / 2 - 0.01;
+  const availableUp = Math.max(0, verticalLimit - this.pitch);
+  this.recoilTargetPitch = Math.max(0, Math.min(availableUp, this.recoilTargetPitch + pitchKick));
 
   this.recoilTargetYaw = Math.max(
     -0.25,
@@ -221,9 +289,14 @@ recover(pitchBack, yawBack = 0) {
 
 apply() {
   this.camera.rotation.order = 'YXZ';
-
   this.camera.rotation.y = this.yaw + this.recoilCurrentYaw;
-  this.camera.rotation.x = this.pitch + this.recoilCurrentPitch;
+  const verticalLimit = Math.PI / 2 - 0.01;
+  const availableUp = Math.max(0, verticalLimit - this.pitch);
+  // Discard recoil that cannot be seen at the camera's upper limit. This keeps
+  // downward mouse input responsive instead of storing a hidden recoil debt.
+  this.recoilTargetPitch = Math.max(0, Math.min(this.recoilTargetPitch, availableUp));
+  this.recoilCurrentPitch = Math.max(0, Math.min(this.recoilCurrentPitch, availableUp));
+  this.camera.rotation.x = Math.max(-verticalLimit, Math.min(verticalLimit, this.pitch + this.recoilCurrentPitch));
 }
 
 update(dt = 1 / 60) {
