@@ -54,7 +54,7 @@
     <button class="wbtn" id="selPeido">Peido 💨</button>
   </div>
   <button class="small" id="btnReset">Resetar desbloqueios</button>
-  <button id="btnPlay">JOGAR</button>
+  <div class="row"><button id="btnPlay">JOGAR</button><button class="small" id="btnBack">VOLTAR AO MENU</button></div>
 </div>
 
 <div id="hurt"></div>
@@ -665,10 +665,12 @@ function checkWin() {
 }
 
 function showCenter(html) {
-  centerEl.innerHTML = html;
+  centerEl.innerHTML = `${html}<br><button id="backMenu" class="small">VOLTAR AO MENU</button>`;
   centerEl.style.display = 'block';
   const btn = document.getElementById('again');
   if (btn) btn.onclick = startMatch;
+  const back = document.getElementById('backMenu');
+  if (back) back.onclick = () => { window.location.href = '../index.html'; };
 }
 function hideCenter() { centerEl.style.display = 'none'; }
 
@@ -889,6 +891,7 @@ function startMatch() {
 }
 
 $('btnPlay').onclick = startMatch;
+$('btnBack').onclick = () => { window.location.href = '../index.html'; };
 renderMenu();
 
 // ===================== EFEITOS E HUD =====================

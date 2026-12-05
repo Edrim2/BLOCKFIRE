@@ -345,6 +345,10 @@ mainMenu.hide();
 showLogin(() => mainMenu.show());
 
 function startGame(chosen, diff, mapId = null) {
+  if (chosen === 'battle-royale') {
+    window.location.href = new URL('./src/battle-royale.html', window.location.href).href;
+    return;
+  }
   if (workshopMapResult) {
     if (workshopMapResult.group) {
       scene.remove(workshopMapResult.group);

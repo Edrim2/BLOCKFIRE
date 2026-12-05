@@ -40,11 +40,38 @@ const renderer = new THREE.WebGLRenderer({
 
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.autoUpdate = true;
+renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.BasicShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 game.appendChild(renderer.domElement);
+
+// Screen-space ambient occlusion (SSAO). It adds contact shading to corners,
+// floor/wall intersections and props; the low preset disables it for speed.
+let aoComposer = null;
+let aoPass = null;
+void (async () => {
+  try {
+    const [{ EffectComposer }, { RenderPass }, { SSAOPass }] = await Promise.all([
+      import('three/addons/postprocessing/EffectComposer.js'),
+      import('three/addons/postprocessing/RenderPass.js'),
+      import('three/addons/postprocessing/SSAOPass.js')
+    ]);
+    aoComposer = new EffectComposer(renderer);
+    aoComposer.addPass(new RenderPass(scene, camera));
+    aoPass = new SSAOPass(scene, camera, Math.max(1, innerWidth), Math.max(1, innerHeight));
+    aoPass.enabled = settings.quality !== 'baixo';
+    aoPass.kernelRadius = 7;
+    aoPass.minDistance = 0.001;
+    aoPass.maxDistance = 0.12;
+    aoComposer.addPass(aoPass);
+    aoComposer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1));
+    aoComposer.setSize(innerWidth, innerHeight);
+  } catch (error) {
+    console.warn('SSAO indisponível; usando renderização normal:', error);
+  }
+})();
+let shadowRefreshFrame = 0;
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x59616a, 1.05));
 
@@ -112,8 +139,13 @@ function applySettings(s) {
   // Keep shadows, but use smaller maps on lower quality presets to reduce GPU work.
   const shadowSize = s.quality === 'baixo' ? 1024 : s.quality === 'medio' ? 1536 : 2048;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.autoUpdate = true;
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = THREE.BasicShadowMap;
+  if (aoComposer) {
+    aoPass.enabled = s.quality !== 'baixo';
+    aoComposer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1));
+    aoComposer.setSize(innerWidth, innerHeight);
+  }
   sun.castShadow = true;
   if (sun.shadow.mapSize.x !== shadowSize || sun.shadow.mapSize.y !== shadowSize) {
     sun.shadow.mapSize.set(shadowSize, shadowSize);
@@ -345,6 +377,8 @@ mainMenu.hide();
 showLogin(() => mainMenu.show());
 
 function startGame(chosen, diff, mapId = null) {
+  // Battle Royale is a self-contained ruleset with its own movement, bot AI,
+  // storm, weapon handling and HUD. Launch it as a dedicated page from the mode menu.
   if (chosen === 'battle-royale') {
     window.location.href = new URL('./src/battle-royale.html', window.location.href).href;
     return;
@@ -736,13 +770,15 @@ camOffset.y = Math.sin(bobPhase) * 0.04 * bobBlend;
 
   // Mantém o domo celeste centrado mesmo ao mudar para o mapa Squad.
   world.sky.position.copy(camera.position);
-  // Keep the light and shadow camera anchored to the active map, not the player.
-  // The renderer refreshes the shadow map every rendered frame so moving
-  // actors, doors, barricades and other dynamic geometry cast live shadows.
+  // Shadow maps are refreshed every second frame (third on low quality) to
+  // reduce the cost of animated lights and moving characters.
+  const shadowInterval = settings?.quality === 'baixo' ? 3 : 2;
+  if (shadowRefreshFrame++ % shadowInterval === 0) renderer.shadowMap.needsUpdate = true;
 
   updateHud();
   updateDownedHud();
-  renderer.render(scene, camera);
+  if (aoComposer && aoPass?.enabled) aoComposer.render();
+  else renderer.render(scene, camera);
 }
 
 requestAnimationFrame(loop);
@@ -751,6 +787,7 @@ window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  if (aoComposer) aoComposer.setSize(innerWidth, innerHeight);
 });
 
 // Salvamento automático do progresso (a cada 20 segundos e ao sair do app)

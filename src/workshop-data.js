@@ -1,4 +1,3 @@
-// Shared persistence and runtime hooks for the in-game Workshop.
 function createWorkshopDataGeometry(THREE, type, w, h, d, segments = 16) {
   const radial = Math.max(3, Math.min(64, Math.round(Number(segments) || 16)));
   const thickness = Math.max(0.025, Math.min(w, h, d) * 0.14);

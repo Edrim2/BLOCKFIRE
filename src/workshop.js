@@ -37,7 +37,7 @@ function makeViewport(THREE, host, { perspective = true, map = false } = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setClearColor(map ? 0x111d22 : 0x09141b, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  host.prepend(renderer.domElement);
+  host.prepend(renderer.domElement); // Keep the viewport caption overlay above the canvas.
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(map ? 0x17242a : 0x0c1820);
   scene.add(new THREE.HemisphereLight(0xe5f4ff, 0x26313a, 1.65));
@@ -246,7 +246,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
         <button class="bfw-tab" data-tab="maps">MAPAS</button>
         <div style="height:1px;background:#ffffff22;margin:4px 0"></div>
         <label style="font-size:10px;opacity:.7">ARMA</label><select id="bfw-weapon"></select>
-        <label style="font-size:10px;opacity:.7;margin-top:4px">MAPA</label><select id="bfw-map"></select>
+        <label style="font-size:10px;opacity:.7;margin-top:4px">MAPA</label><select id="bfw-map"></select><button id="bfw-new-map">+ NOVO MAPA (BASE CINZA)</button>
         <label style="font-size:10px;opacity:.7;margin-top:4px">PASSO DO MOVIMENTO (SHIFT = PASSOS)</label><input id="bfw-shift-step" type="number" min="0.001" max="100" step="0.01" value="0.1" style="width:100%;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px">
         <div class="bfw-status" id="bfw-status">As alterações são salvas automaticamente neste navegador.</div>
       </aside>
@@ -254,7 +254,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
         <section class="bfw-view active" data-view="weapons">
           
           <div class="bfw-grid2"><div><div class="bfw-stage" id="bfw-weapon-stage"></div><div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-model-hands" checked> MOSTRAR MÃOS DO JOGADOR</label></div><div class="bfw-zoom"><label>ZOOM</label><input id="bfw-weapon-zoom" type="range" min="0.55" max="3.5" step="0.05" value="1"><output id="bfw-weapon-zoom-out">1.00×</output></div></div>
-          <div class="bfw-inspector"><div class="bfw-row"><div class="bfw-transform-tools"><button data-transform-mode="move" class="active">MOVER (W)</button><button data-transform-mode="rotate">GIRAR (E)</button><button data-transform-mode="scale">TAMANHO (R)</button></div><div style="flex:1;min-width:0"><div class="bfw-row"><label>SELECIONAR PARTE</label><select id="bfw-part"></select></div></div></div><div class="bfw-shape-tabs"><button data-shape-tab="basic" class="active">BÁSICAS</button><button data-shape-tab="polygons">TRIÂNGULOS E FORMAS</button><button data-shape-tab="special">VAZADAS E OUTRAS</button></div>
+          <div class="bfw-inspector"><div class="bfw-row"><div class="bfw-transform-tools"><button data-transform-mode="move" class="active">MOVER (W)</button><button data-transform-mode="rotate">GIRAR (E)</button><button data-transform-mode="scale">TAMANHO (R)</button></div><div style="flex:1;min-width:0"><div class="bfw-row"><label>PEÇAS (CTRL + CLIQUE)</label><select id="bfw-part" multiple size="6" title="Ctrl + clique para selecionar várias peças ou um grupo"></select></div></div></div><div class="bfw-shape-tabs"><button data-shape-tab="basic" class="active">BÁSICAS</button><button data-shape-tab="polygons">TRIÂNGULOS E FORMAS</button><button data-shape-tab="special">VAZADAS E OUTRAS</button></div>
             <div class="bfw-shape-group active" data-shape-group="basic"><button data-add-weapon="cube">+ CUBO</button><button data-add-weapon="cylinder">+ CILINDRO</button><button data-add-weapon="sphere">+ ESFERA</button><button data-add-weapon="generalMesh">+ FORMA LIVRE</button><button data-add-weapon="cone">+ CONE</button><button data-add-weapon="pyramid">+ PIRÂMIDE</button></div>
             <div class="bfw-shape-group" data-shape-group="polygons"><button data-add-weapon="triangle">+ TRIÂNGULO</button><button data-add-weapon="rightTriangle">+ TRIÂNGULO RETO</button><button data-add-weapon="equilateralTriangle">+ TRIÂNGULO EQUILÁTERO</button><button data-add-weapon="scaleneTriangle">+ TRIÂNGULO IRREGULAR</button><button data-add-weapon="trapezoid">+ TRAPÉZIO</button><button data-add-weapon="hexagon">+ HEXÁGONO</button><button data-add-weapon="pentagon">+ PENTÁGONO</button><button data-add-weapon="wedge">+ CUNHA</button><button data-add-weapon="octahedron">+ OCTAEDRO</button><button data-add-weapon="dodecahedron">+ DODECAEDRO</button><button data-add-weapon="icosahedron">+ ICOSAEDRO</button></div>
             <div class="bfw-shape-group" data-shape-group="special"><button data-add-weapon="hollowCube">+ CUBO VAZADO</button><button data-add-weapon="hollowCylinder">+ CILINDRO VAZADO</button><button data-add-weapon="torus">+ ANEL</button><button data-add-weapon="capsule">+ CÁPSULA</button><button data-add-weapon="arch">+ ARCO</button></div>
@@ -263,11 +263,11 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
             <div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-axis-visible" checked> MOSTRAR EIXOS X/Y/Z</label><label class="bfw-check"><input type="checkbox" id="bfw-grid-snap"> AJUSTAR À GRADE</label><label>PASSO DA GRADE</label><input id="bfw-grid-size" type="number" min="0.001" max="1" step="0.01" value="0.05" style="width:68px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"></div>
             <div class="bfw-row"><button id="bfw-group-parts">AGRUPAR SELEÇÃO</button><button id="bfw-ungroup-parts">DESAGRUPAR</button><button id="bfw-copy-parts">COPIAR</button><button id="bfw-paste-parts">COLAR</button></div>
             <div class="bfw-row"><label>NOME DA PARTE</label><input id="bfw-part-name" type="text" maxlength="48" style="flex:1;min-width:90px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"><button id="bfw-rename-part">RENOMEAR</button></div>
-            <div class="bfw-row"><label>LADOS DA FORMA</label><input id="bfw-cylinder-segments" type="number" min="3" max="64" value="12" step="1" style="width:65px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"><small>3–64 · 6 = hexágono</small></div><div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-show-fire-point" checked> MOSTRAR PONTO DE DISPARO</label></div><div class="bfw-fields" id="bfw-fire-point-controls"></div><div class="bfw-fields" id="bfw-model-controls"></div><div class="bfw-actions"><button id="bfw-reset-model">RESTAURAR EDIÇÕES DA ARMA</button></div><div class="bfw-partlist" id="bfw-partlist"></div></div></div>
+            <div class="bfw-row"><label>LADOS DA FORMA</label><input id="bfw-cylinder-segments" type="number" min="3" max="64" value="12" step="1" style="width:65px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"><small>3–64 · 6 = hexágono</small></div><div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-show-fire-point" checked> MOSTRAR PONTO DE DISPARO</label><label class="bfw-check"><input type="checkbox" id="bfw-show-aim-center-model"> MOSTRAR CENTRO DA CÂMERA AO MIRAR</label></div><div class="bfw-fields" id="bfw-fire-point-controls"></div><div class="bfw-fields" id="bfw-model-controls"></div><div class="bfw-actions"><button id="bfw-reset-model">RESTAURAR EDIÇÕES DA ARMA</button></div><div class="bfw-partlist" id="bfw-partlist"></div></div></div>
         </section>
         <section class="bfw-view" data-view="animation">
           <div class="bfw-row"><strong>ESTÚDIO DE ANIMAÇÃO PARA</strong> <span id="bfw-anim-weapon-label"></span></div>
-          <div class="bfw-row"><label>AÇÃO</label><select id="bfw-action">${ACTIONS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select><label>DURAÇÃO</label><input id="bfw-action-duration" type="number" min="0.1" max="5" step="0.05" value="1" style="width:64px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"><label>PEÇA</label><select id="bfw-anim-part"></select><label class="bfw-check"><input type="checkbox" id="bfw-hands" checked> MOSTRAR MÃOS</label></div>
+          <div class="bfw-row"><label>AÇÃO</label><select id="bfw-action">${ACTIONS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select><label>DURAÇÃO</label><input id="bfw-action-duration" type="number" min="0.1" max="5" step="0.05" value="1" style="width:64px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"><label>PEÇAS (CTRL + CLIQUE)</label><select id="bfw-anim-part" multiple size="4" style="min-width:145px;max-width:190px"></select><button id="bfw-anim-select-all" type="button">TODAS</button><button id="bfw-anim-select-none" type="button">LIMPAR</button><label class="bfw-check"><input type="checkbox" id="bfw-hands" checked> MOSTRAR MÃOS</label></div>
           <div class="bfw-grid2"><div><div class="bfw-stage" id="bfw-animation-stage"><div class="bfw-stage-label">PRÉVIA DA ANIMAÇÃO · ARRASTE PARA GIRAR</div></div><div class="bfw-actions"><button id="bfw-play-animation">▶ PLAY</button><button id="bfw-stop-animation">STOP</button><button id="bfw-bake-animation">ATUALIZAR QUADROS</button><button id="bfw-add-key">ADICIONAR QUADRO</button><button id="bfw-duplicate-key">DUPLICAR QUADRO</button><button id="bfw-delete-key">EXCLUIR QUADRO</button><button id="bfw-prev-key">QUADRO ANTERIOR</button><button id="bfw-next-key">PRÓXIMO QUADRO</button><button id="bfw-reset-key">RESTAURAR QUADRO</button><button id="bfw-default-pose">POSE INICIAL</button><button id="bfw-smooth-keys">SUAVIZAR QUADROS</button><button id="bfw-copy-keys">COPIAR QUADROS</button><button id="bfw-paste-keys">COLAR QUADROS</button></div><div class="bfw-row"><label>SUAVIZAÇÃO</label><select id="bfw-easing"><option value="linear">Linear</option><option value="smooth">Suave</option><option value="easeIn">Começar devagar</option><option value="easeOut">Terminar devagar</option><option value="easeInOut">Suave nos dois lados</option></select></div><div class="bfw-timeline"><label>PLAYHEAD / TEMPO</label><input type="range" id="bfw-time" min="0" max="1" step="0.001" value="0"></div><div class="bfw-row"><label>ZOOM DA LINHA DO TEMPO</label><input id="bfw-timeline-zoom" type="range" min="0.5" max="3" step="0.1" value="1"><output id="bfw-timeline-zoom-out">1.0×</output><span style="opacity:.65;font-size:10px">Clique numa faixa para criar um quadro · arraste para mudar o tempo · Ctrl+clique seleciona vários</span></div><div id="bfw-timeline-dots" class="bfw-timeline-editor" aria-label="Linha do tempo de animação"></div><div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-anim-axis-visible" checked> MOSTRAR EIXOS X/Y/Z</label><label class="bfw-check"><input type="checkbox" id="bfw-show-muzzle" checked> MARCAR SAÍDA DO DISPARO</label><label class="bfw-check"><input type="checkbox" id="bfw-show-aim-center"> MARCAR CENTRO DA CÂMERA AO MIRAR</label></div><div class="bfw-zoom"><label>ZOOM</label><input id="bfw-anim-zoom" type="range" min="0.55" max="3.5" step="0.05" value="1"><output id="bfw-anim-zoom-out">1.00×</output></div></div><div class="bfw-inspector"><div class="bfw-fields" id="bfw-animation-controls"></div><div class="bfw-partlist" id="bfw-key-list">Nenhum quadro-chave. Adicione um no tempo atual.</div></div></div>
         </section>
         <section class="bfw-view" data-view="maps">
@@ -293,6 +293,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   $('#bfw-shift-step').addEventListener('change',()=>{$('#bfw-shift-step').value=Math.max(.001,Math.min(100,Number($('#bfw-shift-step').value)||.1));});
   for (const [name, index] of WEAPONS) { const option = document.createElement('option'); option.value = String(index); option.textContent = name; weaponSelect.appendChild(option); }
   for (const [key, label] of MAPS) { const option = document.createElement('option'); option.value = key; option.textContent = label; mapSelect.appendChild(option); }
+  for (const [key, record] of Object.entries(data.maps || {})) { if (!key.startsWith('custom:')) continue; const option=document.createElement('option'); option.value=key; option.textContent=record?.name || key.slice(7); mapSelect.appendChild(option); }
   const ensureWeapon = index => {
     const key = String(index);
     data.weapons[key] ||= { model: {}, animation: {} };
@@ -317,13 +318,13 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   function undoProject(){if(!historyUndo.length)return;historyRedo.push(JSON.stringify(data));restoreHistory(historyUndo.pop());}
   function redoProject(){if(!historyRedo.length)return;historyUndo.push(JSON.stringify(data));restoreHistory(historyRedo.pop());}
 
-  // ───────────────────────────── Arma ─────────────────────────────
+  // ───────────────────────────── Weapon viewport ─────────────────────────────
   const weaponViewport = makeViewport(THREE, $('#bfw-weapon-stage'));
   let weaponGrid=null;
   function updateWeaponGrid(){if(weaponGrid){weaponViewport.scene.remove(weaponGrid);weaponGrid.geometry?.dispose?.();const mats=Array.isArray(weaponGrid.material)?weaponGrid.material:[weaponGrid.material];mats.forEach(m=>m?.dispose?.());weaponGrid=null;}if(!$('#bfw-grid-snap').checked)return;const step=Math.max(.001,Number($('#bfw-grid-size').value)||.05),divisions=Math.max(2,Math.min(500,Math.round(1/step)));weaponGrid=new THREE.GridHelper(1,divisions,0x59788a,0x2c4654);weaponGrid.position.y=-.36;weaponViewport.scene.add(weaponGrid);}
   let weaponModel = null, selectedPart = 'weapon', weaponDistance = 1, weaponYaw = -0.58, weaponPitch = 0.22, weaponDrag = null;
   let weaponFitDistance = 2.6, selectedPartObject = null;
-  let selectedWeaponParts = new Set(['weapon']), weaponClipboard = [];
+  let selectedWeaponParts = new Set(['weapon']), weaponClipboard = [], activeWeaponGroupId = null;
   const weaponGizmo = createSelectionGizmo(THREE, weaponViewport.scene);
   const weaponCamState = { target: new THREE.Vector3(0,0,0) };
   const weaponBase = new Map();
@@ -333,13 +334,15 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   }
   function refreshWeaponPartList() {
     const select=$('#bfw-part'),list=$('#bfw-partlist'),modelEdit=ensureWeapon(currentIndex()).model,current=selectedPart;
-    select.innerHTML='';const found=[];
+    select.multiple=true;select.size=6;select.title='Ctrl + clique para selecionar várias peças ou um grupo';select.innerHTML='';const found=[];
     if(weaponModel)weaponModel.traverse(object=>{if(!object.name||object===weaponModel||(!object.isMesh&&!object.isGroup)||!isWorkshopVisible(object))return;if(!found.some(v=>v.name===object.name))found.push(object);});
-    for(const group of modelEdit.groupSets||[]){const option=document.createElement('option');option.value=`group:${group.id}`;option.textContent=`▸ ${group.name} (${group.parts.length})`;select.appendChild(option);}
-    for(const object of found){const option=document.createElement('option');option.value=object.name;option.textContent=`${selectedWeaponParts.has(object.name)?'● ':'○ '}${modelEdit.partNames?.[object.name]||object.name} · ${object.isMesh?'PARTE':'GRUPO'}`;select.appendChild(option);}
+    for(const group of modelEdit.groupSets||[]){const option=document.createElement('option');option.value=`group:${group.id}`;option.textContent=`▸ ${group.name} (${group.parts.length})`;option.selected=activeWeaponGroupId===group.id;select.appendChild(option);}
+    for(const object of found){const option=document.createElement('option');option.value=object.name;option.textContent=`${selectedWeaponParts.has(object.name)?'● ':'○ '}${modelEdit.partNames?.[object.name]||object.name} · ${object.isMesh?'PARTE':'GRUPO'}`;option.selected=!activeWeaponGroupId&&selectedWeaponParts.has(object.name);select.appendChild(option);}
     if(found.some(v=>v.name===current))selectedPart=current;else selectedPart=found[0]?.name||'weapon';
     const validNames=new Set(found.map(object=>object.name));selectedWeaponParts=new Set([...selectedWeaponParts].filter(name=>validNames.has(name)));
-    if(!selectedWeaponParts.size)selectedWeaponParts.add(selectedPart);select.value=selectedPart;
+    if(!selectedWeaponParts.size)selectedWeaponParts.add(selectedPart);
+    const activeGroup=(modelEdit.groupSets||[]).find(group=>group.id===activeWeaponGroupId);
+    if(activeGroup){for(const option of select.options)option.selected=option.value===`group:${activeGroup.id}`;}
     selectedPartObject=weaponModel?.getObjectByName(selectedPart)||weaponModel;
     const partLines=found.map(v=>`${selectedWeaponParts.has(v.name)?'●':'○'} ${modelEdit.partNames?.[v.name]||v.name}${v.isMesh?' [parte]':' [grupo]'}`);
     const groupLines=(modelEdit.groupSets||[]).map(group=>`▸ ${group.name}: ${group.parts.join(', ')}`);
@@ -351,6 +354,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     clearPreviewGroup();
     weaponModel = createWeaponPreviewModel(THREE, currentIndex(), 'neutral', { includeHands: true });
     const entry = ensureWeapon(currentIndex()), rootEdit = entry.model;
+    // root pose is applied to the preview root only; mesh part transforms are applied by Weapon.buildModel.
     const weaponRoot = weaponModel.getObjectByName('weapon');
     if (weaponRoot) {
       weaponRoot.position.add(new THREE.Vector3(Number(rootEdit.x)||0, Number(rootEdit.y)||0, Number(rootEdit.z)||0));
@@ -388,7 +392,17 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     buildAnimationPartSelect();
   }
   const firePointMarker=new THREE.Mesh(new THREE.SphereGeometry(.035,14,10),new THREE.MeshBasicMaterial({color:0xff742e,depthTest:false,depthWrite:false}));firePointMarker.name='workshop-fire-point';firePointMarker.renderOrder=10030;firePointMarker.frustumCulled=false;weaponViewport.scene.add(firePointMarker);
+  const weaponAimMarker=new THREE.Group();
+  const weaponAimMat=new THREE.MeshBasicMaterial({color:0x70e4ff,depthTest:false,depthWrite:false,toneMapped:false});
+  const weaponAimRing=new THREE.Mesh(new THREE.TorusGeometry(.075,.008,6,24),weaponAimMat);
+  const weaponAimH=new THREE.Mesh(new THREE.BoxGeometry(.19,.007,.007),weaponAimMat);
+  const weaponAimV=new THREE.Mesh(new THREE.BoxGeometry(.007,.19,.007),weaponAimMat);
+  weaponAimRing.renderOrder=10031;weaponAimH.renderOrder=10031;weaponAimV.renderOrder=10031;weaponAimMarker.add(weaponAimRing,weaponAimH,weaponAimV);weaponAimMarker.visible=false;weaponAimMarker.frustumCulled=false;weaponViewport.scene.add(weaponAimMarker);
+  const weaponAimRayGeometry=new THREE.BufferGeometry();weaponAimRayGeometry.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,0,0],3));
+  const weaponAimRay=new THREE.Line(weaponAimRayGeometry,new THREE.LineBasicMaterial({color:0x70e4ff,transparent:true,opacity:.65,depthTest:false,depthWrite:false}));weaponAimRay.renderOrder=10030;weaponAimRay.visible=false;weaponViewport.scene.add(weaponAimRay);
   function updateFirePoint(){const muzzle=weaponModel?.getObjectByName('muzzle');firePointMarker.visible=!!($('#bfw-show-fire-point')?.checked&&muzzle);if(muzzle){weaponModel.updateMatrixWorld(true);muzzle.getWorldPosition(firePointMarker.position);}}
+  function updateWeaponAimCenter(){const enabled=$('#bfw-show-aim-center-model')?.checked&&!!weaponModel;weaponAimMarker.visible=weaponAimRay.visible=!!enabled;if(!enabled)return;weaponModel.updateMatrixWorld(true);const origin=weaponViewport.camera.position.clone();const direction=weaponViewport.camera.getWorldDirection(new THREE.Vector3()).normalize();const distance=weaponFitDistance*2.5;const point=origin.clone().addScaledVector(direction,distance);weaponAimMarker.position.copy(point);weaponAimMarker.quaternion.copy(weaponViewport.camera.quaternion);const positions=weaponAimRay.geometry.attributes.position;positions.setXYZ(0,origin.x,origin.y,origin.z);positions.setXYZ(1,point.x,point.y,point.z);positions.needsUpdate=true;weaponAimRay.geometry.computeBoundingSphere();}
+  $('#bfw-show-aim-center-model').addEventListener('change',()=>renderWeapon());
   function renderFirePointControls(){const box=$('#bfw-fire-point-controls');if(!box)return;box.innerHTML='';const model=ensureWeapon(currentIndex()).model;model.muzzlePos ||= [0,0,0];['X','Y','Z'].forEach((axis,i)=>{const field=document.createElement('div');field.className='bfw-field';const label=document.createElement('label');label.textContent=`PONTO DE DISPARO ${axis}`;const output=document.createElement('output');output.textContent=Number(model.muzzlePos[i]).toFixed(3);label.appendChild(output);const input=document.createElement('input');input.type='range';input.min=-1;input.max=1;input.step=.005;input.value=model.muzzlePos[i];input.addEventListener('input',()=>{model.muzzlePos[i]=Number(input.value);output.textContent=model.muzzlePos[i].toFixed(3);const muzzle=weaponModel?.getObjectByName('muzzle');if(muzzle){muzzle.userData.workshopMuzzleBase ||= muzzle.position.clone().sub(new THREE.Vector3(...model.muzzlePos));muzzle.position.copy(muzzle.userData.workshopMuzzleBase).add(new THREE.Vector3(...model.muzzlePos));updateFirePoint();}save();});field.append(label,input);box.appendChild(field);});}
   $('#bfw-show-fire-point').addEventListener('change',updateFirePoint);
   function updateWeaponCamera() {
@@ -402,7 +416,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     weaponViewport.camera.lookAt(weaponCamState.target);
     weaponViewport.camera.updateProjectionMatrix();
   }
-  function renderWeapon() { if (weaponModel) { updateWeaponCamera(); updateFirePoint(); weaponGizmo.update([...selectedWeaponParts].map(name=>weaponModel?.getObjectByName(name)),$('#bfw-axis-visible').checked); weaponViewport.renderer.render(weaponViewport.scene, weaponViewport.camera); } }
+  function renderWeapon() { if (weaponModel) { updateWeaponCamera(); updateFirePoint(); updateWeaponAimCenter(); weaponGizmo.update([...selectedWeaponParts].map(name=>weaponModel?.getObjectByName(name)),$('#bfw-axis-visible').checked); weaponViewport.renderer.render(weaponViewport.scene, weaponViewport.camera); } }
   function weaponObjectEdit(object) {
     const model = ensureWeapon(currentIndex()).model;
     if (object?.userData?.workshopCustom) return model.added.find(item => item.id === object.name) || null;
@@ -455,6 +469,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
           target.rotation.set(base.rot.x + edit.rot[0], base.rot.y + edit.rot[1], base.rot.z + edit.rot[2]);
         }
       } else {
+        // Exponential, incremental scaling avoids negative/huge factors during fast drags.
         const factor = Math.max(0.88, Math.min(1.14, Math.exp(Math.max(-0.13, Math.min(0.13, delta)))));
         if (target.userData?.workshopCustom) {
           const dimension = ['w', 'h', 'd'][idx];
@@ -471,6 +486,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
           edit.scale ||= [1, 1, 1];
           edit.scale[idx] = Math.max(0.05, Math.min(3, (Number(edit.scale[idx]) || 1) * factor));
           target.scale.set(base.scale.x * edit.scale[0], base.scale.y * edit.scale[1], base.scale.z * edit.scale[2]);
+          // Ctrl keeps the object centered; without Ctrl the opposite side stays closer to its original position.
           if (!modifiers.ctrlKey) {
             const baseSize = new THREE.Box3().setFromObject(target).getSize(new THREE.Vector3()).getComponent(idx);
             const shift = axisVec.clone().multiplyScalar(baseSize * (factor - 1) * 0.25);
@@ -548,31 +564,20 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   root.querySelectorAll('[data-shape-tab]').forEach(button=>button.addEventListener('click',()=>{root.querySelectorAll('[data-shape-tab]').forEach(item=>item.classList.toggle('active',item===button));root.querySelectorAll('[data-shape-group]').forEach(group=>group.classList.toggle('active',group.dataset.shapeGroup===button.dataset.shapeTab));}));
   let weaponTransformMode='move';
   root.querySelectorAll('[data-transform-mode]').forEach(button=>button.addEventListener('click',()=>{weaponTransformMode=button.dataset.transformMode;root.querySelectorAll('[data-transform-mode]').forEach(item=>item.classList.toggle('active',item===button));status(`Modo: ${{move:'Mover',rotate:'Girar',scale:'Tamanho'}[weaponTransformMode]}`);}));
-  $('#bfw-part').addEventListener('change',()=>{const value=$('#bfw-part').value;if(value.startsWith('group:')){const group=ensureWeapon(currentIndex()).model.groupSets.find(item=>`group:${item.id}`===value);selectedWeaponParts=new Set(group?.parts||[]);selectedPart=[...selectedWeaponParts][0]||'weapon';}else{selectedPart=value;selectedWeaponParts=new Set([selectedPart]);}refreshWeaponPartList();renderWeaponControls();});
-  $('#bfw-grid-snap').addEventListener('change',()=>{updateWeaponGrid();renderWeapon();});
-  $('#bfw-grid-size').addEventListener('change',()=>{updateWeaponGrid();renderWeapon();});
-  $('#bfw-axis-visible').addEventListener('change',()=>weaponGizmo.update([...selectedWeaponParts].map(name=>weaponModel?.getObjectByName(name)),$('#bfw-axis-visible').checked));
-  $('#bfw-cylinder-segments').addEventListener('change',()=>{const segments=Math.max(3,Math.min(64,Math.round(Number($('#bfw-cylinder-segments').value)||12)));$('#bfw-cylinder-segments').value=segments;const model=ensureWeapon(currentIndex()).model;for(const name of selectedWeaponParts){const item=model.added.find(value=>value.id===name),obj=weaponModel?.getObjectByName(name);if(!item||!obj||!['cylinder','hollowCylinder','pipe','cone','pyramid','torus','barrel','pillar','arch','capsule'].includes(item.type))continue;item.segments=segments;obj.geometry.dispose?.();obj.geometry=createWorkshopGeometry(THREE,item.type,Math.max(.025,Number(item.w)||.22),Math.max(.025,Number(item.h)||.18),Math.max(.025,Number(item.d)||.22),segments);}save();renderWeapon();});
-  $('#bfw-model-hands').addEventListener('change',()=>{weaponModel?.traverse(object=>{if(object.name==='leftHand'||object.name==='rightHand')object.visible=$('#bfw-model-hands').checked;});renderWeapon();});
-  root.querySelectorAll('[data-add-weapon]').forEach(btn=>btn.addEventListener('click',()=>{
-    const model=ensureWeapon(currentIndex()).model; const type=btn.dataset.addWeapon;
-    const id=`custom_${Date.now().toString(36)}_${Math.floor(Math.random()*9999)}`;
-    const item={id,type,x:snapToGrid(0.12,$('#bfw-grid-snap').checked,$('#bfw-grid-size').value),y:snapToGrid(0.14,$('#bfw-grid-snap').checked,$('#bfw-grid-size').value),z:snapToGrid(-0.42,$('#bfw-grid-snap').checked,$('#bfw-grid-size').value),w:0.22,h:0.18,d:0.22,segments:type==='generalMesh'?Math.max(3,Math.min(32,Number($('#bfw-general-sides').value)||6)):Math.max(3,Math.min(64,Number($('#bfw-cylinder-segments').value)||12)),color:0x59656d};model.added.push(item);
-    if($('#bfw-mirror-model').checked){const mirrorId=`${id}_espelho`;item.mirrorId=mirrorId;const mirror={...item,id:mirrorId,mirrorId:id,x:-item.x,rx:item.rx||0,ry:-(item.ry||0),rz:-(item.rz||0)};model.added.push(mirror);}
-    save(); selectedPart=id;selectedWeaponParts=new Set([id]);createWeaponScene();refreshWeaponPartList();$('#bfw-part').value=id;renderWeaponControls();
-  }));
-  $('#bfw-toggle-part-visibility').addEventListener('click',()=>{const model=ensureWeapon(currentIndex()).model;model.hiddenParts||=[];const objects=[...selectedWeaponParts].map(name=>weaponModel?.getObjectByName(name)).filter(Boolean);const hide=objects.some(obj=>obj.visible);for(const obj of objects){if(hide){if(!model.hiddenParts.includes(obj.name))model.hiddenParts.push(obj.name);obj.visible=false;}else{model.hiddenParts=model.hiddenParts.filter(name=>name!==obj.name);obj.visible=true;}}save();renderWeapon();});
-  $('#bfw-focus-part').addEventListener('click',()=>{const objects=[...selectedWeaponParts].map(name=>weaponModel?.getObjectByName(name)).filter(Boolean);if(!objects.length)return;const bounds=new THREE.Box3();for(const obj of objects)bounds.union(new THREE.Box3().setFromObject(obj));const size=bounds.getSize(new THREE.Vector3());weaponCamState.target.copy(bounds.getCenter(new THREE.Vector3()));weaponFitDistance=Math.max(size.x,size.y,size.z,.08)*2.4;weaponDistance=1;$('#bfw-weapon-zoom').value=1;$('#bfw-weapon-zoom-out').textContent='1.00×';renderWeapon();});
-  $('#bfw-delete-part').addEventListener('click',()=>{
+  function selectWeaponPart(name, additive=false){
     const model=ensureWeapon(currentIndex()).model;
-    const obj=weaponModel?.getObjectByName(selectedPart);
-    if (obj?.userData?.workshopCustom) { model.added=model.added.filter(item=>!selectedWeaponParts.has(item.id)); save();selectedWeaponParts=new Set(['weapon']);selectedPart='weapon';createWeaponScene(); }
-    else if (obj?.isMesh && obj.name) { model.hiddenParts ||= []; for(const name of selectedWeaponParts)if(!model.hiddenParts.includes(name))model.hiddenParts.push(name); save();selectedWeaponParts=new Set(['weapon']);selectedPart='weapon';createWeaponScene(); }
-    else status('Selecione uma parte ou forma criada para excluir/ocultar.');
-  });
+    const group=(model.groupSets||[]).find(item=>item.parts.includes(name));
+    const members=group?.parts||[name];
+    if(additive){const all=members.every(member=>selectedWeaponParts.has(member));for(const member of members){if(all)selectedWeaponParts.delete(member);else selectedWeaponParts.add(member);}activeWeaponGroupId=null;}
+    else{selectedWeaponParts=new Set(members);activeWeaponGroupId=group?.id||null;}
+    selectedPart=name||[...selectedWeaponParts][0]||'weapon';
+    if(!selectedWeaponParts.size){selectedWeaponParts.add('weapon');selectedPart='weapon';}
+    refreshWeaponPartList();renderWeaponControls();renderWeapon();
+  }
+  $('#bfw-part').addEventListener('change',()=>{const select=$('#bfw-part'),values=[...select.selectedOptions].map(option=>option.value),model=ensureWeapon(currentIndex()).model;selectedWeaponParts=new Set();activeWeaponGroupId=null;for(const value of values){if(value.startsWith('group:')){const group=(model.groupSets||[]).find(item=>`group:${item.id}`===value);if(group){activeWeaponGroupId=values.length===1?group.id:null;for(const name of group.parts)selectedWeaponParts.add(name);}}else selectedWeaponParts.add(value);}selectedPart=[...selectedWeaponParts][0]||'weapon';if(!selectedWeaponParts.size)selectedWeaponParts.add('weapon');refreshWeaponPartList();renderWeaponControls();renderWeapon();});
   $('#bfw-rename-part').addEventListener('click',()=>{const model=ensureWeapon(currentIndex()).model,label=$('#bfw-part-name').value.trim();if(!label||!selectedPart)return;model.partNames||={};model.partNames[selectedPart]=label;save();refreshWeaponPartList();});
-  $('#bfw-group-parts').addEventListener('click',()=>{if(selectedWeaponParts.size<2){status('Selecione duas ou mais peças com Ctrl + clique.');return;}const model=ensureWeapon(currentIndex()).model;model.groupSets||=[];model.groupSets.push({id:`grupo_${Date.now().toString(36)}`,name:`Grupo ${model.groupSets.length+1}`,parts:[...selectedWeaponParts]});save();status('Grupo lógico criado.');});
-  $('#bfw-ungroup-parts').addEventListener('click',()=>{const model=ensureWeapon(currentIndex()).model;model.groupSets=(model.groupSets||[]).filter(group=>!group.parts.some(name=>selectedWeaponParts.has(name)));save();status('Peças desagrupadas.');});
+  $('#bfw-group-parts').addEventListener('click',()=>{if(selectedWeaponParts.size<2){status('Selecione duas ou mais peças com Ctrl + clique.');return;}const model=ensureWeapon(currentIndex()).model;model.groupSets||=[];model.groupSets=model.groupSets.filter(group=>!group.parts.some(name=>selectedWeaponParts.has(name)));const group={id:`grupo_${Date.now().toString(36)}`,name:`Grupo ${model.groupSets.length+1}`,parts:[...selectedWeaponParts]};model.groupSets.push(group);activeWeaponGroupId=group.id;save();refreshWeaponPartList();renderWeaponControls();renderWeapon();$('#bfw-part').value=`group:${group.id}`;status('Grupo criado. Transformações agora afetam todas as peças do grupo.');});
+  $('#bfw-ungroup-parts').addEventListener('click',()=>{const model=ensureWeapon(currentIndex()).model;const groupId=activeWeaponGroupId;model.groupSets=(model.groupSets||[]).filter(group=>groupId?group.id!==groupId:!group.parts.some(name=>selectedWeaponParts.has(name)));activeWeaponGroupId=null;save();refreshWeaponPartList();renderWeaponControls();renderWeapon();status('Grupo removido. As peças continuam no modelo.');});
   $('#bfw-copy-parts').addEventListener('click',()=>{const model=ensureWeapon(currentIndex()).model;weaponClipboard=[...selectedWeaponParts].map(name=>{const object=weaponModel?.getObjectByName(name),custom=model.added.find(item=>item.id===name);if(custom)return{name,custom:JSON.parse(JSON.stringify(custom))};if(object?.isMesh){const material=Array.isArray(object.material)?object.material.find(m=>m?.color):object.material;return{name,mesh:{source:name,parent:object.parent?.name||'weapon',x:object.position.x,y:object.position.y,z:object.position.z,rx:object.rotation.x,ry:object.rotation.y,rz:object.rotation.z,w:object.scale.x,h:object.scale.y,d:object.scale.z,color:material?.color?.getHex?.()}};}return{name,edit:JSON.parse(JSON.stringify(model.parts[name]||model.groups?.[name]||null))};});status(`${weaponClipboard.length} peça(s) copiada(s).`);});
   $('#bfw-paste-parts').addEventListener('click',()=>{if(!weaponClipboard.length){status('Nada para colar.');return;}const model=ensureWeapon(currentIndex()).model,pasted=[];for(const clip of weaponClipboard){if(clip.custom){const copy={...clip.custom,id:`${clip.custom.id}_copia_${Date.now().toString(36)}`,x:Number(clip.custom.x)||0};model.added.push(copy);pasted.push(copy.id);}else if(clip.mesh){const copy={...clip.mesh,id:`${clip.name}_copia_${Date.now().toString(36)}`,type:'meshClone',x:Number(clip.mesh.x)||0};model.added.push(copy);pasted.push(copy.id);}else if(clip.edit){for(const targetName of selectedWeaponParts)model.parts[targetName]=JSON.parse(JSON.stringify(clip.edit));}}save();createWeaponScene();if(pasted.length){selectedWeaponParts=new Set(pasted);selectedPart=pasted[0];}refreshWeaponPartList();renderWeaponControls();status('Colagem concluída.');});
   $('#bfw-reset-model').addEventListener('click',()=>{data.weapons[String(currentIndex())].model={parts:{},added:[],partNames:{},groupSets:[]};save();createWeaponScene();});
@@ -617,7 +622,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     weaponPointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
     weaponPicker.setFromCamera(weaponPointer,weaponViewport.camera);
     const hit=weaponPicker.intersectObject(weaponModel,true).find(item=>item.object.name&&item.object.isMesh&&isWorkshopVisible(item.object));
-    if(hit){selectedPart=hit.object.name;if(event.ctrlKey||event.metaKey){if(selectedWeaponParts.has(selectedPart))selectedWeaponParts.delete(selectedPart);else selectedWeaponParts.add(selectedPart);}else selectedWeaponParts=new Set([selectedPart]);refreshWeaponPartList();renderWeaponControls();}
+    if(hit)selectWeaponPart(hit.object.name,!!(event.ctrlKey||event.metaKey));
   });
 
   // ───────────────────────────── Animation Studio ────────────────────────────
@@ -639,7 +644,9 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   const animationName=()=>$('#bfw-action').value;
   function updateAnimWeaponLabel(){const option=$('#bfw-weapon').selectedOptions?.[0];$('#bfw-anim-weapon-label').textContent=option?.textContent||'Arma atual';}
   updateAnimWeaponLabel();
-  const animPart=()=>$('#bfw-anim-part').value||'weapon';
+  const animParts=()=>[...$('#bfw-anim-part').selectedOptions].map(option=>option.value).filter(value=>value&&value!=='viewmodel');
+  const animPart=()=>animParts()[0]||$('#bfw-anim-part').value||'weapon';
+  function setAnimationPartSelection(names,allowEmpty=false){const select=$('#bfw-anim-part'),wanted=new Set(names.filter(Boolean));for(const option of select.options)option.selected=wanted.has(option.value);if(!allowEmpty&&!select.selectedOptions.length&&select.options.length)select.options[0].selected=true;}
   const actionEdit=()=>ensureWeapon(currentIndex()).animation;
   function updateAimMarkers(){
     if(!animModel||!animController)return;
@@ -680,13 +687,13 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   }
   function setAnimationHands(){const show=$('#bfw-hands').checked;animModel?.traverse(obj=>{if(obj.name==='leftHand'||obj.name==='rightHand')obj.visible=show;});}
   function buildAnimationPartSelect(){
-    const select=$('#bfw-anim-part');if(!select||!animModel)return;const current=select.value;select.innerHTML='';
+    const select=$('#bfw-anim-part');if(!select||!animModel)return;const current=animParts();if(!current.length&&select.value)current.push(select.value);select.multiple=true;select.size=4;select.title='Ctrl + clique para selecionar várias peças';select.innerHTML='';
     const seen=new Set(),model=ensureWeapon(currentIndex()).model,names=model.partNames||{},all=[];
     const rootOption=document.createElement('option');rootOption.value='viewmodel';rootOption.textContent='ARMA / CÂMERA';select.appendChild(rootOption);seen.add('viewmodel');
     animModel.traverse(obj=>{if(!obj.name||obj===animModel||seen.has(obj.name))return;if(obj.isMesh||['weapon','leftHand','rightHand','magazine','bolt','pump'].includes(obj.name)){seen.add(obj.name);all.push(obj);}});
     for(const group of model.groupSets||[]){const members=all.filter(obj=>group.parts.includes(obj.name));if(!members.length)continue;const optgroup=document.createElement('optgroup');optgroup.label=group.name;for(const obj of members){const option=document.createElement('option');option.value=obj.name;option.textContent=names[obj.name]||obj.name;optgroup.appendChild(option);}select.appendChild(optgroup);}
     const grouped=new Set((model.groupSets||[]).flatMap(group=>group.parts));const other=document.createElement('optgroup');other.label='OUTRAS PEÇAS';for(const obj of all){if(grouped.has(obj.name))continue;const option=document.createElement('option');option.value=obj.name;option.textContent=names[obj.name]||obj.name;other.appendChild(option);}if(other.children.length)select.appendChild(other);
-    if(seen.has(current))select.value=current;else select.value='weapon';renderAnimationControls();
+    const valid=current.filter(name=>seen.has(name));setAnimationPartSelection(valid.length?valid:['weapon']);renderAnimationControls();
   }
   function trackKeys(){const action=animationName();return actionEdit().tracks[action] ||= {};}
   function partTrack(){const part=animPart();return trackKeys()[part] ||= {keys:[],baseKeys:[]};}
@@ -704,7 +711,8 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
       const pose = animController.samplePose(part);
       if (pose) base.push({t, pos:[...pose.pos], rot:[...pose.rot], scale:[...pose.scale]});
     }
-
+    // Older hand-authored tracks stored offsets from the procedural pose.
+    // Convert them to absolute keys before attaching a baseline so nothing jumps.
     if (base.length && track.keys.length) {
       for (const key of track.keys) {
         const original = {pos:[...(key.pos||[0,0,0])],rot:[...(key.rot||[0,0,0])],scale:[...(key.scale||[1,1,1])]};
@@ -776,7 +784,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
       track.keys.push(key);
       track.keys.sort((a, b) => a.t - b.t);
     }
-    $('#bfw-anim-part').value = part;
+    setAnimationPartSelection([part]);
     selectedAnimKeyTime = key.t;
     selectedAnimKeys.clear();
     selectedAnimKeys.add(`${part}|${key.t}`);
@@ -848,10 +856,11 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
       label.className = 'bfw-tl-track-name';
       label.textContent = ensureWeapon(currentIndex()).model.partNames?.[part] || part;
       label.title = `${part} · clique para selecionar`;
-      label.addEventListener('click', () => {
-        $('#bfw-anim-part').value = part;
-        selectedAnimKeyTime = null; selectedAnimKeys.clear();
-        renderAnimationControls(); renderAnimationAt(animPosition);
+      label.addEventListener('click', event => {
+        const current=new Set(animParts());
+        if(event.ctrlKey||event.metaKey){if(current.has(part))current.delete(part);else current.add(part);setAnimationPartSelection([...current]);}
+        else setAnimationPartSelection([part]);
+        selectedAnimKeyTime=null;selectedAnimKeys.clear();renderAnimationControls();renderAnimationAt(animPosition);
       });
       row.appendChild(label);
       const lane = document.createElement('div');
@@ -938,6 +947,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
         for (const ref of timelineDrag.refs) selectedAnimKeys.add(`${ref.part}|${ref.key.t}`);
         selectedAnimKeyTime = primary.t;
         animPosition = primary.t; $('#bfw-time').value = animPosition;
+        // Merge coincident keys deterministically so interpolation never sees zero-length duplicates.
         for (const [, track] of Object.entries(trackKeys())) {
           const unique = [];
           for (const key of [...(track.keys || [])].sort((a, b) => a.t - b.t)) {
@@ -974,12 +984,12 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     }
     if(!animPlay){const keys=tracks[animPart()]?.keys||[];const selectedCount=selectedAnimKeys.size||((selectedAnimKeyTime!=null)?1:0);$('#bfw-key-list').textContent=keys.length?`${keys.length} quadro(s) nesta peça · ${selectedCount} selecionado(s)`:'Nenhum quadro nesta peça. Clique na faixa da peça para adicionar.';}
     updateTimelinePlayhead();
-    const selectedAnimObject=animModel.getObjectByName(animPart());animGizmo.update([selectedAnimObject],$('#bfw-anim-axis-visible').checked);
+    const selectedAnimObjects=animParts().map(name=>animModel.getObjectByName(name)).filter(Boolean);animGizmo.update(selectedAnimObjects,$('#bfw-anim-axis-visible').checked);
     renderAnim();
   }
   const animTarget=new THREE.Vector3(.28,-.27,.35);
   function updateAnimCamera(){const dist=animFitDistance/animDistance,cp=Math.cos(animPitch);animViewport.camera.position.set(animTarget.x+Math.sin(animYaw)*cp*dist,animTarget.y+Math.sin(animPitch)*dist,animTarget.z+Math.cos(animYaw)*cp*dist);animViewport.camera.lookAt(animTarget);}
-  function renderAnim(){if(animModel){updateAnimCamera();animGizmo.update([animModel.getObjectByName(animPart())],$('#bfw-anim-axis-visible').checked);updateAimMarkers();animViewport.renderer.render(animViewport.scene,animViewport.camera);}}
+  function renderAnim(){if(animModel){updateAnimCamera();animGizmo.update(animParts().map(name=>animModel.getObjectByName(name)).filter(Boolean),$('#bfw-anim-axis-visible').checked);updateAimMarkers();animViewport.renderer.render(animViewport.scene,animViewport.camera);}}
   let selectedAnimKeyTime=null;const selectedAnimKeys=new Set();let draggedAnimKey=null;
   function ensureAnimationKeyAtPlayhead(){
     const track=partTrack();
@@ -992,35 +1002,41 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   }
   function applyAnimationAxisDelta(axisIndex,delta,persist=false){
     if(Math.abs(delta)<1e-8)return;
-    const key=ensureAnimationKeyAtPlayhead(),target=animModel?.getObjectByName(animPart());
-    const localDelta=new THREE.Vector3(axisIndex===0?delta:0,axisIndex===1?delta:0,axisIndex===2?delta:0);
-    if(target?.parent)localDelta.applyQuaternion(target.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
-    const values=localDelta.toArray();for(let i=0;i<3;i++)key.pos[i]=(Number(key.pos[i])||0)+values[i];
-    animPosition=key.t;$('#bfw-time').value=key.t;
-    renderAnimationAt(animPosition);renderTimelineDots();
-    if(persist)save();
+    const parts=animParts().length?animParts():[animPart()];let firstKey=null;
+    for(const part of parts){
+      const track=trackKeys()[part] ||= {keys:[],baseKeys:[]};ensurePartBaseKeys(part,track);
+      let key=track.keys.find(item=>Math.abs(item.t-animPosition)<.015);
+      if(!key){const base=interpolatedKey(track.baseKeys,animPosition)||animController.samplePose(part)||{pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]};key={t:animPosition,pos:[...base.pos],rot:[...base.rot],scale:[...base.scale]};track.keys.push(key);track.keys.sort((a,b)=>a.t-b.t);}
+      const target=animModel?.getObjectByName(part);const localDelta=new THREE.Vector3(axisIndex===0?delta:0,axisIndex===1?delta:0,axisIndex===2?delta:0);
+      if(target?.parent)localDelta.applyQuaternion(target.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+      const values=localDelta.toArray();for(let i=0;i<3;i++)key.pos[i]=(Number(key.pos[i])||0)+values[i];if(!firstKey)firstKey=key;
+    }
+    if(firstKey){selectedAnimKeyTime=firstKey.t;animPosition=firstKey.t;$('#bfw-time').value=firstKey.t;}
+    renderAnimationAt(animPosition);renderTimelineDots();if(persist)save();
   }
 
   function renderAnimationControls(refreshTimeline = true){
     const box=$('#bfw-animation-controls');if(!box)return;box.innerHTML='';const keys=partTrack().keys;let key=selectedAnimKeyTime==null?null:keys.find(k=>Math.abs(k.t-selectedAnimKeyTime)<.002);if(!key)key=keys.find(k=>Math.abs(k.t-animPosition)<.015);const value=key||{pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]};$('#bfw-easing').value=key?.easing||'linear';
     const specs=[['POSIÇÃO X','pos',0,-1.5,1.5],['POSIÇÃO Y','pos',1,-1.5,1.5],['POSIÇÃO Z','pos',2,-1.5,1.5],['ROTAÇÃO X','rot',0,-3.14,3.14],['ROTAÇÃO Y','rot',1,-3.14,3.14],['ROTAÇÃO Z','rot',2,-3.14,3.14],['ESCALA X','scale',0,.2,2.5],['ESCALA Y','scale',1,.2,2.5],['ESCALA Z','scale',2,.2,2.5]];
     if(key){const field=document.createElement('div');field.className='bfw-field';const head=document.createElement('label');head.textContent='TEMPO DO QUADRO';const out=document.createElement('output');out.textContent=Number(key.t).toFixed(2)+'s';head.appendChild(out);const input=document.createElement('input');input.type='range';input.min=0;input.max=1;input.step=.01;input.value=key.t;input.addEventListener('input',()=>{key.t=Number(input.value);selectedAnimKeyTime=key.t;selectedAnimKeys.clear();selectedAnimKeys.add(`${animPart()}|${key.t}`);animPosition=key.t;$('#bfw-time').value=key.t;out.textContent=key.t.toFixed(2)+'s';keys.sort((a,b)=>a.t-b.t);save();renderAnimationAt(animPosition);renderTimelineDots();});field.append(head,input);box.appendChild(field);}
-    for(const [label,kind,index,min,max] of specs){const field=document.createElement('div');field.className='bfw-field';const head=document.createElement('label');head.textContent=label;const out=document.createElement('output');out.textContent=Number(value[kind][index]).toFixed(2);head.appendChild(out);const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=.01;input.value=value[kind][index];input.addEventListener('input',()=>{out.textContent=Number(input.value).toFixed(2);if(!key){const track=partTrack();ensurePartBaseKeys(animPart(),track);const base=interpolatedKey(track.baseKeys,animPosition);key={t:animPosition,pos:[...(base?.pos||[0,0,0])],rot:[...(base?.rot||[0,0,0])],scale:[...(base?.scale||[1,1,1])]};keys.push(key);}selectedAnimKeyTime=key.t;key[kind][index]=Number(input.value);keys.sort((a,b)=>a.t-b.t);save();renderAnimationAt(animPosition);renderTimelineDots();});field.append(head,input);box.appendChild(field);}
+    for(const [label,kind,index,min,max] of specs){const field=document.createElement('div');field.className='bfw-field';const head=document.createElement('label');head.textContent=label;const out=document.createElement('output');out.textContent=Number(value[kind][index]).toFixed(2);head.appendChild(out);const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=.01;input.value=value[kind][index];input.addEventListener('input',()=>{out.textContent=Number(input.value).toFixed(2);const parts=animParts().length?animParts():[animPart()];for(const part of parts){const track=trackKeys()[part] ||= {keys:[],baseKeys:[]};ensurePartBaseKeys(part,track);let targetKey=track.keys.find(item=>Math.abs(item.t-animPosition)<.015);if(!targetKey){const base=interpolatedKey(track.baseKeys,animPosition)||animController.samplePose(part);targetKey={t:animPosition,pos:[...(base?.pos||[0,0,0])],rot:[...(base?.rot||[0,0,0])],scale:[...(base?.scale||[1,1,1])]};track.keys.push(targetKey);}targetKey[kind][index]=Number(input.value);track.keys.sort((a,b)=>a.t-b.t);}selectedAnimKeyTime=animPosition;save();renderAnimationAt(animPosition);renderTimelineDots();});field.append(head,input);box.appendChild(field);}
     if (refreshTimeline) renderTimelineDots();
   }
   function previewAnimation(){animPlay=true;const duration=currentActionDuration();animStart=performance.now()-animPosition*duration*1000;cancelAnimationFrame(animFrame);const tick=now=>{if(!animPlay)return;const t=Math.min(1,(now-animStart)/(duration*1000));$('#bfw-time').value=t;animPosition=t;renderAnimationAt(t);if(t>=1){animPlay=false;return;}animFrame=requestAnimationFrame(tick);};animFrame=requestAnimationFrame(tick);}
   $('#bfw-hands').addEventListener('change',()=>{setAnimationHands();renderAnim();});
-  $('#bfw-anim-axis-visible').addEventListener('change',()=>{animGizmo.update([animModel?.getObjectByName(animPart())],$('#bfw-anim-axis-visible').checked);renderAnim();});
+  $('#bfw-anim-axis-visible').addEventListener('change',()=>{animGizmo.update(animParts().map(name=>animModel?.getObjectByName(name)).filter(Boolean),$('#bfw-anim-axis-visible').checked);renderAnim();});
   $('#bfw-show-muzzle').addEventListener('change',()=>{updateAimMarkers();renderAnim();});
   $('#bfw-show-aim-center').addEventListener('change',()=>{animController?.setAiming($('#bfw-show-aim-center').checked);renderAnimationAt(animPosition);updateAimMarkers();renderAnim();});
   $('#bfw-action').addEventListener('change',()=>{selectedAnimKeyTime=null;selectedAnimKeys.clear();animPosition=0;$('#bfw-time').value=0;$('#bfw-action-duration').value=currentActionDuration();ensureActionKeyframes(animationName());renderAnimationControls();renderAnimationAt(0);});
   $('#bfw-action-duration').addEventListener('change',()=>{const value=Math.max(.1,Math.min(5,Number($('#bfw-action-duration').value)||1));actionEdit().durations ||= {};actionEdit().durations[animationName()]=value;$('#bfw-action-duration').value=value;save();renderTimelineDots();});
   $('#bfw-anim-part').addEventListener('change',()=>{selectedAnimKeyTime=null;renderAnimationControls();renderAnimationAt(animPosition);});
+  $('#bfw-anim-select-all').addEventListener('click',()=>{setAnimationPartSelection([...$('#bfw-anim-part').options].map(option=>option.value).filter(value=>value&&value!=='viewmodel'));selectedAnimKeyTime=null;renderAnimationControls();renderAnimationAt(animPosition);});
+  $('#bfw-anim-select-none').addEventListener('click',()=>{setAnimationPartSelection([],true);selectedAnimKeyTime=null;renderAnimationControls();renderAnimationAt(animPosition);});
   const animCanvas=animViewport.renderer.domElement;
   let animAxisDrag=null, animSuppressNextClick=false;
   animCanvas.addEventListener('pointerdown',event=>{
     if(event.button!==0)return;
-    const targets=[animModel?.getObjectByName(animPart())].filter(Boolean);
+    const targets=animParts().map(name=>animModel?.getObjectByName(name)).filter(Boolean);
     animGizmo.update(targets,$('#bfw-anim-axis-visible').checked);
     const drag=beginGizmoAxisDrag(THREE,event,animViewport,animGizmo,targets,animCanvas);
     if(!drag)return;
@@ -1041,12 +1057,12 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   animCanvas.addEventListener('pointercancel',finishAnimAxisDrag,true);
 
   const animPicker=new THREE.Raycaster(),animPointer=new THREE.Vector2();
-  $('#bfw-animation-stage').addEventListener('click',event=>{if(animSuppressNextClick){animSuppressNextClick=false;return;}if(!animModel)return;const rect=animViewport.renderer.domElement.getBoundingClientRect();animPointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);animPicker.setFromCamera(animPointer,animViewport.camera);const hit=animPicker.intersectObject(animModel,true).find(item=>item.object.name&&item.object.isMesh);if(hit){$('#bfw-anim-part').value=hit.object.name;renderAnimationControls();renderAnimationAt(animPosition);}});
+  $('#bfw-animation-stage').addEventListener('click',event=>{if(animSuppressNextClick){animSuppressNextClick=false;return;}if(!animModel)return;const rect=animViewport.renderer.domElement.getBoundingClientRect();animPointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);animPicker.setFromCamera(animPointer,animViewport.camera);const hit=animPicker.intersectObject(animModel,true).find(item=>item.object.name&&item.object.isMesh);if(hit){const current=new Set(animParts());if(event.ctrlKey||event.metaKey){if(current.has(hit.object.name))current.delete(hit.object.name);else current.add(hit.object.name);setAnimationPartSelection([...current]);}else setAnimationPartSelection([hit.object.name]);selectedAnimKeyTime=null;renderAnimationControls();renderAnimationAt(animPosition);}});
   $('#bfw-time').addEventListener('input',()=>{animPlay=false;cancelAnimationFrame(animFrame);animPosition=Number($('#bfw-time').value);const current=partTrack().keys.find(k=>Math.abs(k.t-animPosition)<.015);selectedAnimKeyTime=current?.t??null;renderAnimationControls();renderAnimationAt(animPosition);});
   $('#bfw-timeline-zoom').addEventListener('input',()=>{timelineZoom=Number($('#bfw-timeline-zoom').value)||1;$('#bfw-timeline-zoom-out').textContent=`${timelineZoom.toFixed(1)}×`;renderTimelineDots();});
   $('#bfw-play-animation').addEventListener('click',previewAnimation);
   $('#bfw-stop-animation').addEventListener('click',()=>{animPlay=false;cancelAnimationFrame(animFrame);renderAnimationAt(animPosition);});
-  $('#bfw-add-key').addEventListener('click',()=>{createAnimationKey(animPart(),animPosition);});
+  $('#bfw-add-key').addEventListener('click',()=>{const parts=animParts().length?animParts():[animPart()];for(const part of parts)createAnimationKey(part,animPosition);setAnimationPartSelection(parts);});
   $('#bfw-delete-key').addEventListener('click',()=>{const target=selectedAnimKeyTime??animPosition;if(selectedAnimKeys.size){for(const [part,track] of Object.entries(trackKeys()))track.keys=(track.keys||[]).filter(k=>!selectedAnimKeys.has(`${part}|${k.t}`));selectedAnimKeys.clear();}else{const track=partTrack();track.keys=track.keys.filter(k=>Math.abs(k.t-target)>.002);}selectedAnimKeyTime=null;save();renderAnimationControls();renderAnimationAt(animPosition);});
   function jumpAnimationKey(direction){const keys=[...partTrack().keys].sort((a,b)=>a.t-b.t);if(!keys.length)return;const current=selectedAnimKeyTime??animPosition;const next=direction>0?keys.find(k=>k.t>current+.002):[...keys].reverse().find(k=>k.t<current-.002);const key=next||(direction>0?keys[keys.length-1]:keys[0]);selectedAnimKeyTime=key.t;animPosition=key.t;$('#bfw-time').value=key.t;renderAnimationControls();renderAnimationAt(key.t);}
   $('#bfw-prev-key').addEventListener('click',()=>jumpAnimationKey(-1));$('#bfw-next-key').addEventListener('click',()=>jumpAnimationKey(1));
@@ -1083,6 +1099,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     try {
       const key=currentMapKey();
       if (mapBaseCache.has(key)) mapBase=mapBaseCache.get(key);
+      else if(mode==='custom'){mapBase=new THREE.Group();mapBase.name=data.maps[key]?.name||'Novo mapa';const floor=new THREE.Mesh(new THREE.BoxGeometry(200,1,200),new THREE.MeshStandardMaterial({color:0x858b8e,roughness:.96,metalness:0}));floor.name='Baseplate cinza';floor.position.set(0,-.5,0);floor.receiveShadow=true;floor.castShadow=false;mapBase.add(floor);mapBase.userData.logicMarkers=[];mapBaseCache.set(key,mapBase);}
       else { mapBase=getMapPreviewGroup?.(mode,id) || null; if(mapBase)mapBaseCache.set(key,mapBase); }
     } catch(error){ console.warn('Workshop map preview:',error); }
     if(!mapBase){mapBase=new THREE.Group();const floor=new THREE.Mesh(new THREE.BoxGeometry(400,.25,400),new THREE.MeshStandardMaterial({color:0x39454a}));floor.position.y=-.18;mapBase.add(floor);}
@@ -1219,6 +1236,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   $('#bfw-map-copy').addEventListener('click',()=>{if(mapBaseSelected){mapClipboard={base:true,edit:JSON.parse(JSON.stringify(mapRecord().baseEdits[mapBaseSelected.userData.workshopMapId]||{pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]}))};}else if(mapSelected>=0)mapClipboard={base:false,items:[...(mapSelectedSet.size?mapSelectedSet:[mapSelected])].map(index=>JSON.parse(JSON.stringify(mapItems()[index])))};status(mapClipboard?'Objeto copiado.':'Selecione um objeto para copiar.');});
   $('#bfw-map-paste').addEventListener('click',()=>{if(!mapClipboard){status('Nada para colar.');return;}if(mapClipboard.base&&mapBaseSelected){mapRecord().baseEdits[mapBaseSelected.userData.workshopMapId]=JSON.parse(JSON.stringify(mapClipboard.edit));buildMapPreview();}else if(!mapClipboard.base){mapSelectedSet.clear();for(const source of mapClipboard.items||[mapClipboard.item]){const item={...source,name:`${source.name||source.type}_copia`,x:(source.x||0)+2};mapItems().push(item);mapSelectedSet.add(mapItems().length-1);}syncMapLogic();mapSelected=mapSelectedSet.size?[...mapSelectedSet].at(-1):-1;mapBaseSelected=null;renderMapProps();renderMapControls();renderMap();}save();});
   mapSelect.addEventListener('change',()=>{buildMapPreview();});
+  $('#bfw-new-map').addEventListener('click',()=>{const name=(window.prompt('Nome do novo mapa:','Meu mapa')||'').trim();if(!name)return;const slug=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||`mapa-${Date.now().toString(36)}`;let key=`custom:${slug}`,suffix=2;while(data.maps[key])key=`custom:${slug}-${suffix++}`;data.maps[key]={name,template:'gray-baseplate',props:[],baseEdits:{},logic:[],hiddenBase:[],defaultMarkersInitialized:true,defaultMarkersVersion:2};const option=document.createElement('option');option.value=key;option.textContent=name;mapSelect.appendChild(option);mapSelect.value=key;mapBaseCache.delete(key);mapSelected=-1;mapSelectedSet.clear();mapBaseSelected=null;save();buildMapPreview();status(`Mapa criado com baseplate cinza.`);});
   bindZoom('#bfw-map-zoom','#bfw-map-zoom-out',v=>{mapDistance=v;renderMap();});
 
   // ───────────────────────────── Shared UI / export ──────────────────────────
@@ -1249,7 +1267,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   $('#bfw-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#bfw-code').value);status('Código copiado.');}catch(error){$('#bfw-code').select();status('Selecione o código e pressione Ctrl+C.');}});
   $('#bfw-close').addEventListener('click',()=>{animPlay=false;cancelAnimationFrame(animFrame);root.style.display='none';if(studioFrame)cancelAnimationFrame(studioFrame);studioFrame=0;onClose();});
   refreshWeapon();
-  let studioFrame=0;const studioTick=()=>{if(root.style.display==='none'){studioFrame=0;return;}if(root.querySelector('[data-view=\"weapons\"]')?.classList.contains('active'))renderWeapon();else if(root.querySelector('[data-view=\"animation\"]')?.classList.contains('active')){updateAnimCamera();animGizmo.update([animModel?.getObjectByName(animPart())],$('#bfw-anim-axis-visible').checked);renderAnim();}else if(root.querySelector('[data-view=\"maps\"]')?.classList.contains('active'))renderMap();studioFrame=requestAnimationFrame(studioTick);};
+  let studioFrame=0;const studioTick=()=>{if(root.style.display==='none'){studioFrame=0;return;}if(root.querySelector('[data-view=\"weapons\"]')?.classList.contains('active'))renderWeapon();else if(root.querySelector('[data-view=\"animation\"]')?.classList.contains('active')){updateAnimCamera();animGizmo.update(animParts().map(name=>animModel?.getObjectByName(name)).filter(Boolean),$('#bfw-anim-axis-visible').checked);renderAnim();}else if(root.querySelector('[data-view=\"maps\"]')?.classList.contains('active'))renderMap();studioFrame=requestAnimationFrame(studioTick);};
   return {
     show(){root.style.display='flex';refreshWeapon();showTab('weapons');if(!studioFrame)studioFrame=requestAnimationFrame(studioTick);},
     hide(){animPlay=false;cancelAnimationFrame(animFrame);root.style.display='none';},

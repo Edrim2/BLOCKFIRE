@@ -10,6 +10,7 @@ const FLOOR_H = 4.5;
 const UPPER_H = 9;
 const CHEST_H = 0.7;
 const GRID = 12;
+const RENDER_CHUNK = 100;
 const SIDEWALK = 10;
 const SIDEWALK_Y = 0.06;
 const TOWER_H = 22;
@@ -132,25 +133,44 @@ export function buildBRMap(scene, seed = 7) {
     return found;
   }
   function bucket(material, geometry) {
-    if (!buckets.has(material)) buckets.set(material, []);
-    buckets.get(material).push(geometry);
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const center = geometry.boundingBox.getCenter(new THREE.Vector3());
+    const key = `${Math.floor((center.x + HALF) / RENDER_CHUNK)},${Math.floor((center.z + HALF) / RENDER_CHUNK)}`;
+    if (!buckets.has(material)) buckets.set(material, new Map());
+    const chunks = buckets.get(material);
+    if (!chunks.has(key)) chunks.set(key, []);
+    chunks.get(key).push(geometry);
   }
   function box(x0, y0, z0, x1, y1, z1, material, collide = true) {
     const ax = Math.min(x0, x1), bx = Math.max(x0, x1);
     const ay = Math.min(y0, y1), by = Math.max(y0, y1);
     const az = Math.min(z0, z1), bz = Math.max(z0, z1);
     if (collide) addCollider(ax, ay, az, bx, by, bz);
-    const geometry = new THREE.BoxGeometry(Math.max(0.01, bx - ax), Math.max(0.01, by - ay), Math.max(0.01, bz - az));
-    fixUV(geometry, material.userData.uvs || 3);
-    geometry.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
-    bucket(material, geometry);
+    for (let tx = ax; tx < bx - 0.0001; tx += RENDER_CHUNK) {
+      const tx1 = Math.min(bx, tx + RENDER_CHUNK);
+      for (let tz = az; tz < bz - 0.0001; tz += RENDER_CHUNK) {
+        const tz1 = Math.min(bz, tz + RENDER_CHUNK);
+        const geometry = new THREE.BoxGeometry(Math.max(0.01, tx1 - tx), Math.max(0.01, by - ay), Math.max(0.01, tz1 - tz));
+        fixUV(geometry, material.userData.uvs || 3);
+        geometry.translate((tx + tx1) / 2, (ay + by) / 2, (tz + tz1) / 2);
+        geometry.computeBoundingBox();
+        bucket(material, geometry);
+      }
+    }
   }
   function flat(x0, z0, x1, z1, y, material) {
-    const geometry = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
-    geometry.rotateX(-Math.PI / 2);
-    fixUV(geometry, material.userData.uvs || 3);
-    geometry.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
-    bucket(material, geometry);
+    for (let tx = x0; tx < x1 - 0.0001; tx += RENDER_CHUNK) {
+      const tx1 = Math.min(x1, tx + RENDER_CHUNK);
+      for (let tz = z0; tz < z1 - 0.0001; tz += RENDER_CHUNK) {
+        const tz1 = Math.min(z1, tz + RENDER_CHUNK);
+        const geometry = new THREE.PlaneGeometry(tx1 - tx, tz1 - tz);
+        geometry.rotateX(-Math.PI / 2);
+        fixUV(geometry, material.userData.uvs || 3);
+        geometry.translate((tx + tx1) / 2, y, (tz + tz1) / 2);
+        geometry.computeBoundingBox();
+        bucket(material, geometry);
+      }
+    }
   }
   function glassPane(x0, y0, z0, x1, y1, z1) {
     const minX = Math.min(x0, x1), maxX = Math.max(x0, x1);
@@ -357,13 +377,17 @@ export function buildBRMap(scene, seed = 7) {
     }
   }
 
-  // Merge static geometry per material to keep the dense city inexpensive to render.
-  for (const [material, geometries] of buckets) {
-    const merged = mergeGeometries(geometries, false);
-    for (const geometry of geometries) geometry.dispose();
-    if (!merged) continue;
-    const mesh = new THREE.Mesh(merged, material);
-    mesh.castShadow = true; mesh.receiveShadow = true; root.add(mesh);
+  for (const [material, chunks] of buckets) {
+    for (const [chunkKey, geometries] of chunks) {
+      const merged = mergeGeometries(geometries, false);
+      for (const geometry of geometries) geometry.dispose();
+      if (!merged) continue;
+      merged.computeBoundingSphere();
+      const mesh = new THREE.Mesh(merged, material);
+      mesh.name = `city-chunk-${chunkKey}`;
+      mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = true;
+      root.add(mesh);
+    }
   }
   buckets.clear();
   return { root, colliders, chests, near, breakGlass, openChest, resetWorld, update };

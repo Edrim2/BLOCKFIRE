@@ -7,6 +7,7 @@
 // a parte visual/jogo, para as regras poderem ser testadas no Node.
 
 import { Allies } from './allies.js';
+import { AIPathing } from './ai.js';
 import { MAPS, MATERIALS } from './cs-maps.js';
 import {
   TIMES,
@@ -333,6 +334,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
   let bombT = 0;
   let tLoss = 0, ctLoss = 0;
   let prevEnemyAlive = 0;
+  let ctEnemyPool = [];
   let armor = 0, helmet = false, kit = false;
   let nades = { he: 0, flash: 0, smoke: 0, molotov: 0 };
   let blindT = 0;
@@ -406,6 +408,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       if (i >= 0) colliders.splice(i, 1);
     }
     mapColliders = [];
+    AIPathing.invalidate(colliders);
   }
 
   function buildMap(map) {
@@ -466,6 +469,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     }
 
     sitesEl.textContent = `A ${map.sites.A.x},${map.sites.A.z} · B ${map.sites.B.x},${map.sites.B.z}`;
+    AIPathing.invalidate(colliders);
   }
 
   // ---------- HUD: helpers ----------
@@ -835,7 +839,8 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
 
   function placeEnemies() {
     const enemies = enemiesRef;
-    for (const e of enemies.list) scene.remove(e.group);
+    const reusable = ctEnemyPool.length ? ctEnemyPool.slice(0, 5) : enemies.list.filter(e => e.team === 'CT' || e.csManaged).slice(0, 5);
+    for (const e of enemies.list) if (!reusable.includes(e)) scene.remove(e.group);
     enemies.list.length = 0;
     enemies.hitboxes.length = 0;
     enemies.noRevive = true;
@@ -844,13 +849,46 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     const spawn = { x: OX + currentMap.ctSpawn.x, z: OZ + currentMap.ctSpawn.z };
     for (let i = 0; i < 5; i++) {
       const spot = freeSpot(spawn.x + (i - 2) * 3, spawn.z + ((i % 2) * 2 - 1));
-      enemies.spawn(spot.x, spot.z, 'CT');
-      const e = enemies.list[enemies.list.length - 1];
+      let e = reusable[i];
+      if (!e) {
+        enemies.spawn(spot.x, spot.z, 'CT');
+        e = enemies.list[enemies.list.length - 1];
+        e.csManaged = true;
+      } else {
+        scene.add(e.group);
+        e.x = spot.x; e.z = spot.z; e.homeX = spot.x; e.homeZ = spot.z; e.yaw = 0;
+        e.group.position.set(spot.x, 0, spot.z);
+        e.group.rotation.set(0, 0, 0);
+        e.group.visible = true;
+        e.hp = 100 * (enemies.tuning?.hp || 1);
+        e.alive = true; e.dead = false; e.down = false; e.state = 'idle'; e.cooldown = 1 + Math.random();
+        e.lastSeen = null; e.lostT = 0; e.deathT = 0; e.targetRef = null;
+        e.cachedTarget = null; e.targetVisible = false; e.sensorT = Math.random() * 0.14; e.blindT = 0;
+        e.moveVX = 0; e.moveVZ = 0; e.burstLeft = 0; e.burstPause = 0;
+        e.patrolT = 0; e.slideT = 0; e.slideCooldown = 2 + Math.random() * 3;
+        e.slideVX = 0; e.slideVZ = 0; e.underFire = 0; e.iceCd = 0;
+        e.rescueTarget = null; e.navRoute = null; e.navTimer = 0; e.navGoal = null; e.navGoalCached = null;
+        e.alertStamp = -1; e.csManaged = true;
+        e.legL?.rotation.set(0, 0, 0); e.legR?.rotation.set(0, 0, 0); e.arm?.rotation.set(0, 0, 0);
+        for (const hitbox of e.hitboxes || []) {
+          hitbox.visible = true;
+          hitbox.userData.enemy = e;
+          enemies.hitboxes.push(hitbox);
+        }
+        enemies.list.push(e);
+      }
+      e.x = spot.x; e.z = spot.z; e.group.position.set(spot.x, 0, spot.z);
       e.index = i;
       e.role = i < 2 ? 'cauteloso' : (i < 4 ? 'agressivo' : 'flanqueador');
       e.hasKit = i < 2 || Math.random() < 0.35;
+      e.team = 'CT';
       e.ctSite = i % 2 === 0 ? 'A' : 'B';
+      const routeSite = sitePos(e.ctSite);
+      const routeOffset = (i - 2) * 2.2;
+      e.navRoute = []; e.navGoalCached = { x: routeSite.x + routeOffset, z: routeSite.z + routeOffset };
+      e.navTimer = 0.12 + Math.random() * 0.85;
     }
+    ctEnemyPool = reusable.length >= 5 ? reusable : enemies.list.slice(0, 5);
     prevEnemyAlive = enemies.list.length;
   }
 

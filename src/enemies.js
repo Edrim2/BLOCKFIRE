@@ -238,6 +238,7 @@ export class Enemies {
       const idx = this.colliders.indexOf(w.collider);
       if (idx >= 0) this.colliders.splice(idx, 1);
     }
+    AIPathing.invalidate(this.colliders);
 
     this.iceWalls.length = 0;
 
@@ -374,6 +375,7 @@ export class Enemies {
     }
 
     // Preserve the player as a fallback so an occluded enemy can investigate the last known area.
+    e.targetVisible = !!best;
     if (!best) best = candidates[0];
     e.targetRef = best;
     return best;
@@ -418,6 +420,7 @@ export class Enemies {
     const wall = { mesh, material, collider, life: 6, hp: 220, maxHp: 220 };
     collider.iceWall = wall;
     this.colliders.push(collider);
+    AIPathing.invalidate(this.colliders);
     this.iceWalls.push(wall);
 
     e.iceCd = 10;
@@ -434,6 +437,7 @@ export class Enemies {
         w.material.dispose();
         const idx = this.colliders.indexOf(w.collider);
         if (idx >= 0) this.colliders.splice(idx, 1);
+        AIPathing.invalidate(this.colliders);
         this.iceWalls.splice(i, 1);
       }
     }
@@ -523,7 +527,6 @@ export class Enemies {
     return true;
   }
 
-  // Levanta um caído com 40% da vida
   reviveFromDown(d) {
     d.down = false;
     d.alive = true;
@@ -536,7 +539,6 @@ export class Enemies {
   }
 
 
-  // Teste exato: o segmento cruza a caixa de colisão?
   segmentHitsBox(x0, z0, x1, z1, c) {
     const m = 0.02;
     const minX = c.minX - m, maxX = c.maxX + m;
@@ -573,10 +575,16 @@ export class Enemies {
 
   lineOfSight(x0, z0, x1, z1) {
     if (this.smokeBlocks && this.smokeBlocks(x0, z0, x1, z1)) return false;
-    return !this.colliders.some(c => this.segmentHitsBox(x0, z0, x1, z1, c));
+    const candidates = AIPathing.candidatesInBounds(
+      this.colliders, Math.min(x0, x1) - 0.5, Math.min(z0, z1) - 0.5,
+      Math.max(x0, x1) + 0.5, Math.max(z0, z1) + 0.5
+    );
+    for (const collider of candidates) {
+      if (this.segmentHitsBox(x0, z0, x1, z1, collider)) return false;
+    }
+    return true;
   }
 
-  // Shared AI navigation: smooth acceleration, obstacle steering and sub-stepped movement.
   moveEnemy(e, dx, dz, dt = 0) {
     if (dt > 0) {
       const alpha = 1 - Math.exp(-dt * 10);
@@ -640,7 +648,6 @@ damagePlayer(amount) {
   }
 }
 
-  // Rastro com núcleo e halo, que some aos poucos
   tracer(from, to) {
     const THREE = this.THREE;
     const fullLength = from.distanceTo(to);
@@ -666,7 +673,6 @@ damagePlayer(amount) {
     this.tracers.push({ group, core, glow, life: 0.11, max: 0.11 });
   }
 
-  // Enemy fire uses a controlled burst, with aim error affected by distance and movement.
   shoot(e, pos, dist, tgt) {
     e.recoil = Math.min(0.55, (e.recoil || 0) + 0.32);
     e.group.updateMatrixWorld(true);
@@ -703,10 +709,16 @@ damagePlayer(amount) {
     if (e.rescueTarget && this.handleRescue(e, dt)) return;
 
     e.blindT = Math.max(0, (e.blindT || 0) - dt);
-    const target = this.pickTarget(e, playerPos);
+    e.sensorT = (e.sensorT || 0) - dt;
+    if (e.sensorT <= 0 || !e.cachedTarget || (e.cachedTarget.ally && (e.cachedTarget.ally.hp <= 0 || e.cachedTarget.ally.dead || e.cachedTarget.ally.down))) {
+      e.cachedTarget = this.pickTarget(e, playerPos);
+      e.sensorT = 0.12 + Math.random() * 0.035;
+    }
+    const target = e.cachedTarget;
+    if (target.player) { target.x = playerPos.x; target.y = playerPos.y; target.z = playerPos.z; }
+    else if (target.ally) { target.x = target.ally.x; target.y = 1.3; target.z = target.ally.z; }
     const targetDist = Math.hypot(target.x - e.x, target.z - e.z);
-    const sees = e.blindT <= 0 && targetDist < SHOOT_RANGE &&
-      this.lineOfSight(e.x, e.z, target.x, target.z);
+    const sees = e.blindT <= 0 && e.targetVisible && targetDist < SHOOT_RANGE;
 
     if (sees) {
       e.state = 'combat';

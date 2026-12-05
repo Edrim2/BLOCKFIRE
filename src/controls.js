@@ -17,12 +17,9 @@ export class Controls {
     this._pendingLockHandler = event => {
       if (!this.pendingPointerLock || !this.active || this.isTouch) return;
       const target = event?.target;
-      // Accept the next gameplay click even when it lands on a non-interactive HUD
-      // element layered above the canvas. Never steal clicks from real UI controls.
       if (target?.closest?.('button, input, select, textarea, a, [data-no-pointer-lock], .bf-menu')) return;
       this.requestLock();
     };
-    // Browsers require a new pointer gesture after Escape exits pointer lock.
     document.addEventListener('pointerdown', this._pendingLockHandler, true);
     document.addEventListener('pointerlockchange', () => {
       this.lockRequestInFlight = false;

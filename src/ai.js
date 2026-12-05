@@ -1,9 +1,88 @@
-// Shared navigation/steering core used by hostile AI in Survival, CS, Squad and Zombies.
-// It is intentionally independent of a specific character rig or game mode.
+const SPATIAL_CELL = 12;
+const colliderIndexes = new WeakMap();
+
+function getColliderIndex(colliders) {
+  if (!Array.isArray(colliders) || colliders.length < 80) return null;
+  const first = colliders[0], last = colliders[colliders.length - 1];
+  let cached = colliderIndexes.get(colliders);
+  if (cached && cached.length === colliders.length && cached.first === first && cached.last === last) return cached;
+  const cells = new Map(), large = [];
+  for (const collider of colliders) {
+    if (!collider || !Number.isFinite(collider.minX) || !Number.isFinite(collider.maxX) ||
+        !Number.isFinite(collider.minZ) || !Number.isFinite(collider.maxZ)) continue;
+    const x0 = Math.floor(collider.minX / SPATIAL_CELL), x1 = Math.floor(collider.maxX / SPATIAL_CELL);
+    const z0 = Math.floor(collider.minZ / SPATIAL_CELL), z1 = Math.floor(collider.maxZ / SPATIAL_CELL);
+    const cellCount = (x1 - x0 + 1) * (z1 - z0 + 1);
+    if (cellCount > 144) { large.push(collider); continue; }
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+      const key = `${x},${z}`;
+      let list = cells.get(key);
+      if (!list) cells.set(key, list = []);
+      list.push(collider);
+    }
+  }
+  cached = { length: colliders.length, first, last, cells, large };
+  colliderIndexes.set(colliders, cached);
+  return cached;
+}
+
+function colliderCandidates(colliders, minX, minZ, maxX, maxZ) {
+  if (!Array.isArray(colliders)) return [];
+  const index = getColliderIndex(colliders);
+  if (!index) return colliders;
+  const out = [...index.large];
+  const seen = new Set(out);
+  const x0 = Math.floor(minX / SPATIAL_CELL), x1 = Math.floor(maxX / SPATIAL_CELL);
+  const z0 = Math.floor(minZ / SPATIAL_CELL), z1 = Math.floor(maxZ / SPATIAL_CELL);
+  if ((x1 - x0 + 1) * (z1 - z0 + 1) > 900) return colliders;
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+    const list = index.cells.get(`${x},${z}`);
+    if (!list) continue;
+    for (const collider of list) if (!seen.has(collider)) { seen.add(collider); out.push(collider); }
+  }
+  return out;
+}
+
+function heapPush(heap, value) {
+  let index = heap.length;
+  heap.push(value);
+  while (index > 0) {
+    const parent = (index - 1) >> 1;
+    if (heap[parent].f <= value.f) break;
+    heap[index] = heap[parent]; index = parent;
+  }
+  heap[index] = value;
+}
+
+function heapPop(heap) {
+  const first = heap[0], tail = heap.pop();
+  if (heap.length && tail) {
+    let index = 0;
+    while (true) {
+      const left = index * 2 + 1, right = left + 1;
+      if (left >= heap.length) break;
+      let child = left;
+      if (right < heap.length && heap[right].f < heap[left].f) child = right;
+      if (heap[child].f >= tail.f) break;
+      heap[index] = heap[child]; index = child;
+    }
+    heap[index] = tail;
+  }
+  return first;
+}
 
 export class AIPathing {
+  static invalidate(colliders) {
+    if (colliders && typeof colliders === 'object') colliderIndexes.delete(colliders);
+  }
+
+  static candidatesInBounds(colliders, minX, minZ, maxX, maxZ) {
+    return colliderCandidates(colliders, minX, minZ, maxX, maxZ);
+  }
+
   static blocked(x, z, colliders, radius = 0.38, feetY = 0, height = 1.8) {
-    for (const c of colliders || []) {
+    const candidates = colliderCandidates(colliders, x - radius, z - radius, x + radius, z + radius);
+    for (const c of candidates || []) {
       if (x + radius <= c.minX || x - radius >= c.maxX ||
           z + radius <= c.minZ || z - radius >= c.maxZ) continue;
       const bottom = Number.isFinite(c.bottom) ? c.bottom : 0;
@@ -50,8 +129,6 @@ export class AIPathing {
   }
 
 
-  // A* route search for agents that are boxed in by walls or need to take an alternate corridor.
-  // It is used on demand (not every frame) by agents with a route cache.
   static findPath(position, target, colliders, options = {}) {
     const cell = Math.max(0.8, options.cellSize ?? 1.35);
     const radius = options.radius ?? 0.38;
@@ -78,7 +155,6 @@ export class AIPathing {
       return this.blocked(p.x, p.z, colliders, radius, feetY, height);
     };
 
-    // If the target is embedded in a collider, select the closest reachable cell around it.
     if (!inside(goal) || isBlocked(goal)) {
       let replacement = null;
       for (let r = 1; r <= 5 && !replacement; r++) {
@@ -105,7 +181,8 @@ export class AIPathing {
       return Math.max(dx,dz)+(Math.SQRT2-1)*Math.min(dx,dz);
     };
     const startKey = key(start), goalKey = key(goal);
-    const open = [{ node: start, g: 0, f: heuristic(start, goal) }];
+    const open = [];
+    heapPush(open, { node: start, g: 0, f: heuristic(start, goal) });
     const cameFrom = new Map();
     const gScore = new Map([[startKey, 0]]);
     const closed = new Set();
@@ -113,8 +190,7 @@ export class AIPathing {
     let iterations = 0;
 
     while (open.length && iterations++ < 1500) {
-      open.sort((a,b) => a.f - b.f);
-      const current = open.shift();
+      const current = heapPop(open);
       const currentKey = key(current.node);
       if (closed.has(currentKey)) continue;
       if (currentKey === goalKey) { found = true; break; }
@@ -124,14 +200,13 @@ export class AIPathing {
         const next = { x: current.node.x + dx, z: current.node.z + dz };
         if (!inside(next) || closed.has(key(next))) continue;
         if (isBlocked(next)) continue;
-        // Prevent diagonal corner-cutting through two touching walls.
         if (dx && dz && (isBlocked({x:current.node.x+dx,z:current.node.z}) || isBlocked({x:current.node.x,z:current.node.z+dz}))) continue;
         const nextKey = key(next);
         const tentative = current.g + cost;
         if (tentative >= (gScore.get(nextKey) ?? Infinity)) continue;
         cameFrom.set(nextKey, current.node);
         gScore.set(nextKey, tentative);
-        open.push({ node: next, g: tentative, f: tentative + heuristic(next, goal) });
+        heapPush(open, { node: next, g: tentative, f: tentative + heuristic(next, goal) });
       }
     }
     if (!found) return null;

@@ -357,6 +357,7 @@ export class Allies {
     const cover = { mesh, material, collider, life: 8, hp: 140, maxHp: 140 };
     collider.iceWall = cover;
     this.colliders.push(collider);
+    AIPathing.invalidate(this.colliders);
     this.covers.push(cover);
   }
 
@@ -405,7 +406,7 @@ export class Allies {
       a.rescue = null;
       a.reviveT = 0;
       a.coverDone = false;
-      a.vx = 0; a.vz = 0; a.target = null; a.recoil = 0; a.walk = 0; a.phase = 0;
+      a.vx = 0; a.vz = 0; a.target = null; a.targetScanT = Math.random() * 0.12; a.recoil = 0; a.walk = 0; a.phase = 0;
       a.cd = 0.5 + i * 0.2;
       a.index = i;
       a.role = ROLES[i % ROLES.length];
@@ -558,7 +559,12 @@ export class Allies {
       if (downed) return;
 
       a.cd = Math.max(0, a.cd - dt);
-      const target = this.bestTarget(a, enemies);
+      a.targetScanT = (a.targetScanT || 0) - dt;
+      if (a.targetScanT <= 0 || !a.target || !a.target.alive || a.target.dead || a.target.hp <= 0) {
+        this.bestTarget(a, enemies);
+        a.targetScanT = 0.14 + Math.random() * 0.06;
+      }
+      const target = a.target;
       if (target && a.cd <= 0) {
         const distance = Math.hypot(target.x - a.x, target.z - a.z);
         const movingSpeed = Math.hypot(a.vx || 0, a.vz || 0);
@@ -579,6 +585,7 @@ export class Allies {
         c.material.dispose();
         const idx = this.colliders.indexOf(c.collider);
         if (idx >= 0) this.colliders.splice(idx, 1);
+        AIPathing.invalidate(this.colliders);
         this.covers.splice(i, 1);
       }
     }

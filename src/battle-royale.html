@@ -75,7 +75,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
-import { buildBRMap, HALF, isFree } from './br-map.js';
+import { buildBRMap, HALF } from './br-map.js';
 
 // ===================== CONSTANTES =====================
 const PR = 0.35, PH = 1.7, STEP = 0.55, G = 26, JUMP = 11.5, DJUMP = 10;
@@ -186,7 +186,7 @@ const selRifle = $('selRifle'), selPeido = $('selPeido');
 
 // ===================== CENA =====================
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -200,6 +200,29 @@ scene.fog = new THREE.Fog(0xc4d8e8, 320, 700);
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1200);
 const fps = new PointerLockControls(camera, canvas);
 
+let brComposer = null;
+renderer.shadowMap.autoUpdate = false;
+void (async () => {
+  try {
+    const [{ EffectComposer }, { RenderPass }, { SSAOPass }] = await Promise.all([
+      import('three/addons/postprocessing/EffectComposer.js'),
+      import('three/addons/postprocessing/RenderPass.js'),
+      import('three/addons/postprocessing/SSAOPass.js')
+    ]);
+    brComposer = new EffectComposer(renderer);
+    brComposer.addPass(new RenderPass(scene, camera));
+    const ao = new SSAOPass(scene, camera, Math.max(1, innerWidth), Math.max(1, innerHeight));
+    ao.kernelRadius = 6;
+    ao.minDistance = 0.001;
+    ao.maxDistance = 0.10;
+    brComposer.addPass(ao);
+    brComposer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1));
+    brComposer.setSize(innerWidth, innerHeight);
+  } catch (error) {
+    console.warn('SSAO indisponível no Battle Royale:', error);
+  }
+})();
+
 scene.add(new THREE.HemisphereLight(0xffffff, 0x777777, 0.9));
 const sun = new THREE.DirectionalLight(0xfff1dc, 1.3);
 sun.position.set(-80, 120, 80);
@@ -209,14 +232,25 @@ Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 260, bottom: -26
 scene.add(sun);
 
 const map = buildBRMap(scene);
+renderer.shadowMap.needsUpdate = true;
 const raycaster = new THREE.Raycaster();
+
+// Spawn checks use the map's spatial grid instead of scanning every collider.
+function isSpawnFree(x, z, radius = 2.5) {
+  for (const collider of map.near(x, z, radius)) {
+    if (collider.max.y < 0.5) continue;
+    if (x > collider.min.x - radius && x < collider.max.x + radius &&
+        z > collider.min.z - radius && z < collider.max.z + radius) return false;
+  }
+  return true;
+}
 
 // pontos de spawn: cruzamentos das ruas (x e z = -250 + 25k)
 const spawnPts = [];
 for (let k = 1; k <= 19; k++)
   for (let j = 1; j <= 19; j++) {
     const x = -HALF + 25 * k, z = -HALF + 25 * j;
-    if (isFree(map.colliders, x, z, 2.5)) spawnPts.push({ x, z });
+    if (isSpawnFree(x, z, 2.5)) spawnPts.push({ x, z });
   }
 
 // ===================== STEREG (item de desbloqueio) =====================
@@ -359,9 +393,10 @@ function makeBody(name, color, isBot) {
   const mesh = new THREE.Group();
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, 0.4), new THREE.MeshLambertMaterial({ color }));
   torso.position.y = 0.55;
-  torso.castShadow = true;
+  torso.castShadow = false;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), headMat);
   head.position.y = 1.3;
+  head.castShadow = false;
   mesh.add(torso, head);
   charGroup.add(mesh);
   const b = {
@@ -1001,13 +1036,14 @@ renderer.setAnimationLoop(() => {
   stormMesh.scale.set(zone.r, 1, zone.r);
   updateFx(dt);
   updateHud();
-  renderer.render(scene, camera);
+  if (brComposer) brComposer.render(); else renderer.render(scene, camera);
 });
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  if (brComposer) brComposer.setSize(window.innerWidth, window.innerHeight);
 });
 </script>
 </body>
