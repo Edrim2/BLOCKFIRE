@@ -770,6 +770,15 @@ export class Zombies {
         object.castShadow = false; object.receiveShadow = false;
       });
       preview.userData.mapOrigin = { ...this.origin };
+      const ox=this.origin.x,oz=this.origin.z;
+      const playerSpawn=key==='barn'?{x:0,z:3.8}:{x:0,z:4.2};
+      const markers=[{type:'player-spawn',name:'Spawn do jogador',x:playerSpawn.x,z:playerSpawn.z,y:0}];
+      (this.spawnPoints||[]).forEach((spawn,index)=>markers.push({type:'zombie-spawn',name:`Spawn de zumbis ${index+1}`,x:spawn.x-ox,z:spawn.z-oz,y:0}));
+      (this.windows||[]).forEach((window,index)=>markers.push({type:'window',name:`Janela ${index+1}`,x:window.x-ox,z:window.z-oz,y:0}));
+      (this.wallWeapons||[]).forEach((weapon,index)=>markers.push({type:'weapon-wall',name:`Parede de armas ${weapon.name||index+1}`,x:(weapon.x??weapon.panelX)-ox,z:weapon.z-oz,y:weapon.upper?3.8:1.5}));
+      if(this.mysteryBox)markers.push({type:'mystery-box',name:'Caixa misteriosa',x:this.mysteryBox.x-ox,z:this.mysteryBox.z-oz,y:0});
+      if(this.packMachine)markers.push({type:'pack-a-punch',name:'Pack-a-Punch',x:this.packMachine.x-ox,z:this.packMachine.z-oz,y:this.packMachine.y||0});
+      preview.userData.logicMarkers=markers;
       this.workshopPreviewCache.set(key, preview);
       return preview;
     } finally {

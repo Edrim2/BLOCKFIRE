@@ -16,7 +16,7 @@ const CSS = `
 .bfw{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;background:#091117;color:#edf3f5;font:13px system-ui,Arial,sans-serif;user-select:none}
 .bfw *{box-sizing:border-box}.bfw-head{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#121e26;border-bottom:1px solid #df902c;gap:10px;flex-shrink:0}
 .bfw-head strong{font-size:17px;letter-spacing:2px}.bfw-head small{opacity:.62}.bfw button,.bfw select,.bfw input{font:inherit}.bfw button{border:1px solid #ffffff2b;background:#263943;color:#fff;border-radius:5px;padding:7px 10px;cursor:pointer}.bfw button:hover{border-color:#e9a34b}.bfw button.active{border-color:#ffad3a;background:#554021}.bfw select{background:#1b2b34;color:#fff;border:1px solid #ffffff35;border-radius:5px;padding:7px;max-width:100%}
-.bfw-main{display:grid;grid-template-columns:205px minmax(0,1fr);gap:10px;padding:10px;min-height:0;flex:1}.bfw-side,.bfw-panel{background:#121e26;border:1px solid #ffffff19;border-radius:7px;min-height:0;overflow:auto}.bfw-side{padding:11px;display:flex;flex-direction:column;gap:8px}.bfw-panel{padding:12px}.bfw-side button{text-align:left}.bfw-field{background:#1a2a33;border-radius:5px;padding:7px;min-width:0}.bfw-field label{display:flex;justify-content:space-between;gap:6px;font-size:10px;opacity:.85;margin-bottom:5px}.bfw-field output{color:#ffc46e;font-variant-numeric:tabular-nums}.bfw-field input{width:100%;margin:0}.bfw-field input[type=number]{background:#0a151b;border:1px solid #ffffff2a;color:#fff;border-radius:4px;padding:5px}.bfw-title{font-weight:900;letter-spacing:1.4px;margin:0 0 4px;font-size:17px}.bfw-hint{opacity:.64;font-size:11px;margin:0 0 10px;line-height:1.4}.bfw-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.bfw-view{display:none}.bfw-view.active{display:block}.bfw-grid2{display:grid;grid-template-columns:minmax(300px,1.25fr) minmax(260px,1fr);gap:10px}.bfw-stage{position:relative;background:radial-gradient(ellipse at 50% 35%,#263c48,#081116 72%);border:1px solid #ffffff25;border-radius:7px;overflow:hidden;min-height:300px;height:min(54vh,540px)}.bfw-stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}.bfw-stage canvas:active{cursor:grabbing}.bfw-stage-label{position:absolute;left:10px;top:8px;z-index:2;color:#dce8ed;background:#071015aa;padding:4px 7px;border-radius:4px;font-size:10px;letter-spacing:1px;pointer-events:none}.bfw-inspector{display:flex;flex-direction:column;gap:8px;min-width:0}.bfw-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.bfw-actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.bfw-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:7px 0}.bfw-row label{font-size:11px;opacity:.78}.bfw-row select{flex:1;min-width:120px}.bfw-check{display:inline-flex;gap:6px;align-items:center;font-size:11px}.bfw-check input{accent-color:#f5a33a}.bfw-zoom{display:flex;align-items:center;gap:8px;margin-top:8px}.bfw-zoom input{flex:1;min-width:100px}.bfw-partlist{max-height:165px;overflow:auto;background:#0b151b;border:1px solid #ffffff1b;border-radius:5px;padding:6px;font:10px ui-monospace,monospace;white-space:normal}.bfw-timeline{display:grid;grid-template-columns:90px 1fr;gap:9px;align-items:center;margin:8px 0}.bfw-timeline input{width:100%}.bfw-maptools{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.bfw-tool-group{display:none;gap:5px;flex-wrap:wrap}.bfw-tool-group.active{display:flex}.bfw-maptools button{font-size:11px}.bfw-map-category-tabs{margin:8px 0 4px}.bfw-map-category-tabs button{font-size:11px}.bfw-tool-group button{font-size:11px}.bfw-status{min-height:18px;font-size:10px;color:#a7e8a5;line-height:1.4}.bfw-select-outline{pointer-events:none}.bfw-timeline-row{display:flex;align-items:center;gap:6px;margin:3px 0}.bfw-timeline-row span{width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bfw-key-dot{width:10px;height:10px;padding:0;border-radius:50%;background:#ffb347;border:1px solid #fff8;min-width:10px}.bfw-key-dot.active{background:#fff;border-color:#ffb347;box-shadow:0 0 0 2px #ffb347}.bfw-shape-tabs{display:flex;gap:5px;flex-wrap:wrap;margin:2px 0 7px}.bfw-shape-tabs button{font-size:11px}.bfw-shape-group{display:none;gap:5px;flex-wrap:wrap;margin-bottom:8px}.bfw-shape-group.active{display:flex}.bfw-transform-tools{display:flex;flex-direction:column;gap:5px;min-width:76px}.bfw-transform-tools button{font-weight:800}.bfw-transform-tools button.active{background:#765026;border-color:#ffc46e}.bfw-export{width:100%;min-height:220px;background:#071015;color:#b7d5c6;border:1px solid #ffffff2b;border-radius:6px;padding:10px;font:11px ui-monospace,monospace;white-space:pre;overflow:auto}
+.bfw-main{display:grid;grid-template-columns:205px minmax(0,1fr);gap:10px;padding:10px;min-height:0;flex:1}.bfw-side,.bfw-panel{background:#121e26;border:1px solid #ffffff19;border-radius:7px;min-height:0;overflow:auto}.bfw-side{padding:11px;display:flex;flex-direction:column;gap:8px}.bfw-panel{padding:12px}.bfw-side button{text-align:left}.bfw-field{background:#1a2a33;border-radius:5px;padding:7px;min-width:0}.bfw-field label{display:flex;justify-content:space-between;gap:6px;font-size:10px;opacity:.85;margin-bottom:5px}.bfw-field output{color:#ffc46e;font-variant-numeric:tabular-nums}.bfw-field input{width:100%;margin:0}.bfw-field input[type=number]{background:#0a151b;border:1px solid #ffffff2a;color:#fff;border-radius:4px;padding:5px}.bfw-title{font-weight:900;letter-spacing:1.4px;margin:0 0 4px;font-size:17px}.bfw-hint{opacity:.64;font-size:11px;margin:0 0 10px;line-height:1.4}.bfw-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.bfw-view{display:none}.bfw-view.active{display:block}.bfw-grid2{display:grid;grid-template-columns:minmax(300px,1.25fr) minmax(260px,1fr);gap:10px}.bfw-stage{position:relative;background:radial-gradient(ellipse at 50% 35%,#263c48,#081116 72%);border:1px solid #ffffff25;border-radius:7px;overflow:hidden;min-height:300px;height:min(54vh,540px)}.bfw-stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}.bfw-stage canvas:active{cursor:grabbing}.bfw-stage-label{position:absolute;left:10px;top:8px;z-index:2;color:#dce8ed;background:#071015aa;padding:4px 7px;border-radius:4px;font-size:10px;letter-spacing:1px;pointer-events:none}.bfw-inspector{display:flex;flex-direction:column;gap:8px;min-width:0}.bfw-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.bfw-actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.bfw-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:7px 0}.bfw-row label{font-size:11px;opacity:.78}.bfw-row select{flex:1;min-width:120px}.bfw-check{display:inline-flex;gap:6px;align-items:center;font-size:11px}.bfw-check input{accent-color:#f5a33a}.bfw-zoom{display:flex;align-items:center;gap:8px;margin-top:8px}.bfw-zoom input{flex:1;min-width:100px}.bfw-partlist{max-height:165px;overflow:auto;background:#0b151b;border:1px solid #ffffff1b;border-radius:5px;padding:6px;font:10px ui-monospace,monospace;white-space:normal}.bfw-timeline{display:grid;grid-template-columns:90px 1fr;gap:9px;align-items:center;margin:8px 0}.bfw-timeline input{width:100%}.bfw-maptools{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.bfw-tool-group{display:none;gap:5px;flex-wrap:wrap}.bfw-tool-group.active{display:flex}.bfw-maptools button{font-size:11px}.bfw-map-category-tabs{margin:8px 0 4px}.bfw-map-category-tabs button{font-size:11px}.bfw-tool-group button{font-size:11px}.bfw-status{min-height:18px;font-size:10px;color:#a7e8a5;line-height:1.4}.bfw-select-outline{pointer-events:none}.bfw-timeline-row{display:flex;align-items:center;gap:6px;margin:3px 0}.bfw-timeline-row span{width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bfw-key-dot{width:10px;height:10px;padding:0;border-radius:50%;background:#ffb347;border:1px solid #fff8;min-width:10px}.bfw-key-dot.active{background:#fff;border-color:#ffb347;box-shadow:0 0 0 2px #ffb347}.bfw-shape-tabs{display:flex;gap:5px;flex-wrap:wrap;margin:2px 0 7px}.bfw-shape-tabs button{font-size:11px}.bfw-shape-group{display:none;gap:5px;flex-wrap:wrap;margin-bottom:8px}.bfw-shape-group.active{display:flex}.bfw-transform-tools{display:flex;flex-direction:column;gap:5px;min-width:76px}.bfw-transform-tools button{font-weight:800}.bfw-transform-tools button.active{background:#765026;border-color:#ffc46e}.bfw-timeline-editor{max-height:340px;overflow:auto;background:#09151d;border:1px solid #ffffff20;border-radius:6px;position:relative;isolation:isolate;scrollbar-color:#526b7b #0b151b}.bfw-tl-ruler-row,.bfw-tl-track-row{display:grid;grid-template-columns:132px max-content;min-width:max-content}.bfw-tl-ruler-row{position:sticky;top:0;z-index:5;background:#142631;border-bottom:1px solid #ffffff24}.bfw-tl-name{position:sticky;left:0;z-index:6;background:#142631;padding:7px 8px;font-size:10px;font-weight:800;color:#b9c9d1;border-right:1px solid #ffffff1c}.bfw-tl-ruler{height:30px;position:relative;cursor:crosshair}.bfw-tl-tick{position:absolute;top:0;bottom:0;border-left:1px solid #ffffff17;padding:4px 0 0 4px;color:#9fb2be;font-size:9px;pointer-events:none}.bfw-tl-track-row{height:31px;border-bottom:1px solid #ffffff0c}.bfw-tl-track-name{position:sticky;left:0;z-index:3;background:#101e27;color:#d5e0e5;padding:7px 8px;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid #ffffff1c;cursor:pointer}.bfw-tl-track-row:nth-child(odd) .bfw-tl-track-name{background:#13232d}.bfw-tl-lane{height:30px;position:relative;background:repeating-linear-gradient(90deg,#162833 0,#162833 1px,#101e27 1px,#101e27 80px);cursor:crosshair;touch-action:none}.bfw-tl-track-row:nth-child(odd) .bfw-tl-lane{background:repeating-linear-gradient(90deg,#1a2d38 0,#1a2d38 1px,#13232d 1px,#13232d 80px)}.bfw-tl-key{position:absolute;top:10px;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg);padding:0!important;min-width:0!important;border-radius:1px!important;background:#f1a941!important;border:1px solid #ffe0a5!important;z-index:2;cursor:ew-resize;touch-action:none}.bfw-tl-key.selected{background:#ffffff!important;border:2px solid #ffb94f!important;box-shadow:0 0 0 3px #ffbd5644;z-index:4}.bfw-tl-key.active{box-shadow:0 0 0 3px #68d5ff66}.bfw-tl-playhead{position:absolute;top:0;bottom:0;width:1px;background:#ff6666;z-index:3;pointer-events:none}.bfw-tl-playhead:before{content:"";position:absolute;top:0;left:-4px;border-left:4px solid transparent;border-right:4px solid transparent;border-top:7px solid #ff6666}.bfw-tl-empty{padding:14px;color:#91a5b1;font-size:11px}.bfw-export{width:100%;min-height:220px;background:#071015;color:#b7d5c6;border:1px solid #ffffff2b;border-radius:6px;padding:10px;font:11px ui-monospace,monospace;white-space:pre;overflow:auto}
 @media(max-width:820px){.bfw-main{grid-template-columns:1fr;overflow:auto}.bfw-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}.bfw-side .bfw-side-title{grid-column:1/-1}.bfw-grid2{grid-template-columns:1fr}.bfw-stage{height:42vh;min-height:240px}.bfw-head small{display:none}}
 `;
 
@@ -37,7 +37,7 @@ function makeViewport(THREE, host, { perspective = true, map = false } = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setClearColor(map ? 0x111d22 : 0x09141b, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  host.prepend(renderer.domElement); // Keep the viewport caption overlay above the canvas.
+  host.prepend(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(map ? 0x17242a : 0x0c1820);
   scene.add(new THREE.HemisphereLight(0xe5f4ff, 0x26313a, 1.65));
@@ -268,7 +268,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
         <section class="bfw-view" data-view="animation">
           <div class="bfw-row"><strong>ESTÚDIO DE ANIMAÇÃO PARA</strong> <span id="bfw-anim-weapon-label"></span></div>
           <div class="bfw-row"><label>AÇÃO</label><select id="bfw-action">${ACTIONS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select><label>DURAÇÃO</label><input id="bfw-action-duration" type="number" min="0.1" max="5" step="0.05" value="1" style="width:64px;background:#0a151b;color:#fff;border:1px solid #ffffff35;border-radius:4px;padding:5px"><label>PEÇA</label><select id="bfw-anim-part"></select><label class="bfw-check"><input type="checkbox" id="bfw-hands" checked> MOSTRAR MÃOS</label></div>
-          <div class="bfw-grid2"><div><div class="bfw-stage" id="bfw-animation-stage"><div class="bfw-stage-label">PRÉVIA DA ANIMAÇÃO · ARRASTE PARA GIRAR</div></div><div class="bfw-actions"><button id="bfw-play-animation">▶ PLAY</button><button id="bfw-stop-animation">STOP</button><button id="bfw-bake-animation">ATUALIZAR QUADROS</button><button id="bfw-add-key">ADICIONAR QUADRO</button><button id="bfw-duplicate-key">DUPLICAR QUADRO</button><button id="bfw-delete-key">EXCLUIR QUADRO</button><button id="bfw-prev-key">QUADRO ANTERIOR</button><button id="bfw-next-key">PRÓXIMO QUADRO</button><button id="bfw-reset-key">RESTAURAR QUADRO</button><button id="bfw-default-pose">POSE INICIAL</button><button id="bfw-smooth-keys">SUAVIZAR QUADROS</button><button id="bfw-copy-keys">COPIAR QUADROS</button><button id="bfw-paste-keys">COLAR QUADROS</button></div><div class="bfw-row"><label>SUAVIZAÇÃO</label><select id="bfw-easing"><option value="linear">Linear</option><option value="smooth">Suave</option><option value="easeIn">Começar devagar</option><option value="easeOut">Terminar devagar</option><option value="easeInOut">Suave nos dois lados</option></select></div><div class="bfw-timeline"><label>TEMPO / POSIÇÃO</label><input type="range" id="bfw-time" min="0" max="1" step="0.01" value="0"></div><div id="bfw-timeline-dots" class="bfw-partlist" style="min-height:48px"></div><div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-anim-axis-visible" checked> MOSTRAR EIXOS X/Y/Z</label><label class="bfw-check"><input type="checkbox" id="bfw-show-muzzle" checked> MARCAR SAÍDA DO DISPARO</label><label class="bfw-check"><input type="checkbox" id="bfw-show-aim-center"> MARCAR CENTRO DA CÂMERA AO MIRAR</label></div><div class="bfw-zoom"><label>ZOOM</label><input id="bfw-anim-zoom" type="range" min="0.55" max="3.5" step="0.05" value="1"><output id="bfw-anim-zoom-out">1.00×</output></div></div><div class="bfw-inspector"><div class="bfw-fields" id="bfw-animation-controls"></div><div class="bfw-partlist" id="bfw-key-list">Nenhum quadro-chave. Adicione um no tempo atual.</div></div></div>
+          <div class="bfw-grid2"><div><div class="bfw-stage" id="bfw-animation-stage"><div class="bfw-stage-label">PRÉVIA DA ANIMAÇÃO · ARRASTE PARA GIRAR</div></div><div class="bfw-actions"><button id="bfw-play-animation">▶ PLAY</button><button id="bfw-stop-animation">STOP</button><button id="bfw-bake-animation">ATUALIZAR QUADROS</button><button id="bfw-add-key">ADICIONAR QUADRO</button><button id="bfw-duplicate-key">DUPLICAR QUADRO</button><button id="bfw-delete-key">EXCLUIR QUADRO</button><button id="bfw-prev-key">QUADRO ANTERIOR</button><button id="bfw-next-key">PRÓXIMO QUADRO</button><button id="bfw-reset-key">RESTAURAR QUADRO</button><button id="bfw-default-pose">POSE INICIAL</button><button id="bfw-smooth-keys">SUAVIZAR QUADROS</button><button id="bfw-copy-keys">COPIAR QUADROS</button><button id="bfw-paste-keys">COLAR QUADROS</button></div><div class="bfw-row"><label>SUAVIZAÇÃO</label><select id="bfw-easing"><option value="linear">Linear</option><option value="smooth">Suave</option><option value="easeIn">Começar devagar</option><option value="easeOut">Terminar devagar</option><option value="easeInOut">Suave nos dois lados</option></select></div><div class="bfw-timeline"><label>PLAYHEAD / TEMPO</label><input type="range" id="bfw-time" min="0" max="1" step="0.001" value="0"></div><div class="bfw-row"><label>ZOOM DA LINHA DO TEMPO</label><input id="bfw-timeline-zoom" type="range" min="0.5" max="3" step="0.1" value="1"><output id="bfw-timeline-zoom-out">1.0×</output><span style="opacity:.65;font-size:10px">Clique numa faixa para criar um quadro · arraste para mudar o tempo · Ctrl+clique seleciona vários</span></div><div id="bfw-timeline-dots" class="bfw-timeline-editor" aria-label="Linha do tempo de animação"></div><div class="bfw-row"><label class="bfw-check"><input type="checkbox" id="bfw-anim-axis-visible" checked> MOSTRAR EIXOS X/Y/Z</label><label class="bfw-check"><input type="checkbox" id="bfw-show-muzzle" checked> MARCAR SAÍDA DO DISPARO</label><label class="bfw-check"><input type="checkbox" id="bfw-show-aim-center"> MARCAR CENTRO DA CÂMERA AO MIRAR</label></div><div class="bfw-zoom"><label>ZOOM</label><input id="bfw-anim-zoom" type="range" min="0.55" max="3.5" step="0.05" value="1"><output id="bfw-anim-zoom-out">1.00×</output></div></div><div class="bfw-inspector"><div class="bfw-fields" id="bfw-animation-controls"></div><div class="bfw-partlist" id="bfw-key-list">Nenhum quadro-chave. Adicione um no tempo atual.</div></div></div>
         </section>
         <section class="bfw-view" data-view="maps">
           
@@ -317,7 +317,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   function undoProject(){if(!historyUndo.length)return;historyRedo.push(JSON.stringify(data));restoreHistory(historyUndo.pop());}
   function redoProject(){if(!historyRedo.length)return;historyUndo.push(JSON.stringify(data));restoreHistory(historyRedo.pop());}
 
-  // ───────────────────────────── Weapon viewport ─────────────────────────────
+  // ───────────────────────────── Arma ─────────────────────────────
   const weaponViewport = makeViewport(THREE, $('#bfw-weapon-stage'));
   let weaponGrid=null;
   function updateWeaponGrid(){if(weaponGrid){weaponViewport.scene.remove(weaponGrid);weaponGrid.geometry?.dispose?.();const mats=Array.isArray(weaponGrid.material)?weaponGrid.material:[weaponGrid.material];mats.forEach(m=>m?.dispose?.());weaponGrid=null;}if(!$('#bfw-grid-snap').checked)return;const step=Math.max(.001,Number($('#bfw-grid-size').value)||.05),divisions=Math.max(2,Math.min(500,Math.round(1/step)));weaponGrid=new THREE.GridHelper(1,divisions,0x59788a,0x2c4654);weaponGrid.position.y=-.36;weaponViewport.scene.add(weaponGrid);}
@@ -351,7 +351,6 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     clearPreviewGroup();
     weaponModel = createWeaponPreviewModel(THREE, currentIndex(), 'neutral', { includeHands: true });
     const entry = ensureWeapon(currentIndex()), rootEdit = entry.model;
-    // root pose is applied to the preview root only; mesh part transforms are applied by Weapon.buildModel.
     const weaponRoot = weaponModel.getObjectByName('weapon');
     if (weaponRoot) {
       weaponRoot.position.add(new THREE.Vector3(Number(rootEdit.x)||0, Number(rootEdit.y)||0, Number(rootEdit.z)||0));
@@ -407,20 +406,106 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   function weaponObjectEdit(object) {
     const model = ensureWeapon(currentIndex()).model;
     if (object?.userData?.workshopCustom) return model.added.find(item => item.id === object.name) || null;
-    if (object?.isGroup && ['weapon','leftHand','rightHand'].includes(object.name)) return model.groups ||= {}, model.groups[object.name] ||= {pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]};
+    if (object?.isGroup && ['weapon','leftHand','rightHand'].includes(object.name)) {
+      model.groups ||= {};
+      const edit = model.groups[object.name] ||= {};
+      edit.pos ||= [0,0,0]; edit.rot ||= [0,0,0]; edit.scale ||= [1,1,1];
+      return edit;
+    }
     if (!object?.isMesh || !object.name) return null;
-    return model.parts[object.name] ||= { pos: [0,0,0], rot: [0,0,0], scale: [1,1,1] };
+    const edit = model.parts[object.name] ||= {};
+    edit.pos ||= [0,0,0]; edit.rot ||= [0,0,0]; edit.scale ||= [1,1,1];
+    return edit;
   }
   function applyWeaponAxisDelta(axisIndex, delta, persist = false, modifiers = {}) {
-    if(Math.abs(delta)<1e-8)return;const targets=[...selectedWeaponParts].map(name=>weaponModel?.getObjectByName(name)).filter(o=>o&&isWorkshopVisible(o));
-    for(const target of targets){const edit=weaponObjectEdit(target);if(!edit)continue;const localAxis=new THREE.Vector3(axisIndex===0?1:0,axisIndex===1?1:0,axisIndex===2?1:0);if(target.parent)localAxis.applyQuaternion(target.parent.getWorldQuaternion(new THREE.Quaternion()).invert());const axisVec=localAxis.clone().normalize();
-      if(weaponTransformMode==='move'){const values=axisVec.multiplyScalar(delta).toArray();if(target.userData?.workshopCustom){edit.x=(Number(edit.x)||0)+values[0];edit.y=(Number(edit.y)||0)+values[1];edit.z=(Number(edit.z)||0)+values[2];}else{edit.pos||=[0,0,0];for(let i=0;i<3;i++)edit.pos[i]=(Number(edit.pos[i])||0)+values[i];}target.position.add(new THREE.Vector3(...values));}
-      else if(weaponTransformMode==='rotate'){const amount=delta*(modifiers.shiftKey?0.1:1);target.rotation[['x','y','z'][axisIndex]]+=amount;if(target.userData?.workshopCustom)edit[['rx','ry','rz'][axisIndex]]=target.rotation[['x','y','z'][axisIndex]];else{edit.rot||=[0,0,0];edit.rot[axisIndex]=target.rotation[['x','y','z'][axisIndex]];}}
-      else {const factor=Math.max(.05,1+delta*.5),key=['x','y','z'][axisIndex];if(target.userData?.workshopCustom){const dim=['w','h','d'][axisIndex];edit[dim]=Math.max(.025,(Number(edit[dim])||.2)*factor);if(!modifiers.ctrlKey){const shift=axisVec.clone().multiplyScalar((Number(edit[dim])||.2)*(factor-1)*.5);target.position.add(shift);edit.x=target.position.x;edit.y=target.position.y;edit.z=target.position.z;}target.geometry.dispose?.();target.geometry=createWorkshopGeometry(THREE,edit.type,edit.w,edit.h,edit.d,edit.segments);}
-        else{target.scale[key]=Math.max(.025,target.scale[key]*factor);edit.scale||=[1,1,1];edit.scale[axisIndex]=Math.max(.025,edit.scale[axisIndex]*factor);if(!modifiers.ctrlKey){const size=new THREE.Box3().setFromObject(target).getSize(new THREE.Vector3()).getComponent(axisIndex);const shift=axisVec.clone().multiplyScalar(size*(factor-1)*.25);target.position.add(shift);edit.pos||=[0,0,0];edit.pos[axisIndex]=(Number(edit.pos[axisIndex])||0)+shift.getComponent(axisIndex);}}}
-      if(edit.mirrorId){const twinEdit=ensureWeapon(currentIndex()).model.added.find(item=>item.id===edit.mirrorId),twin=weaponModel?.getObjectByName(edit.mirrorId);if(twinEdit&&twin){if(weaponTransformMode==='move'){twin.position.set(-target.position.x,target.position.y,target.position.z);twinEdit.x=twin.position.x;twinEdit.y=twin.position.y;twinEdit.z=twin.position.z;}else if(weaponTransformMode==='rotate'){twin.rotation.set(target.rotation.x,-target.rotation.y,-target.rotation.z);twinEdit.rx=twin.rotation.x;twinEdit.ry=twin.rotation.y;twinEdit.rz=twin.rotation.z;}else{twinEdit.w=edit.w;twinEdit.h=edit.h;twinEdit.d=edit.d;twin.scale.copy(target.scale);twin.geometry.dispose?.();twin.geometry=createWorkshopGeometry(THREE,twinEdit.type,twinEdit.w,twinEdit.h,twinEdit.d,twinEdit.segments);}}}
+    if (Math.abs(delta) < 1e-8) return;
+    const targets = [...selectedWeaponParts].map(name => weaponModel?.getObjectByName(name)).filter(o => o && isWorkshopVisible(o));
+    const component = ['x', 'y', 'z'][axisIndex];
+    const idx = axisIndex;
+    for (const target of targets) {
+      const edit = weaponObjectEdit(target);
+      if (!edit) continue;
+      const savedBase = target.userData?.workshopBase;
+      const mappedBase = weaponBase.get(target);
+      const base = savedBase ? { pos: new THREE.Vector3(...savedBase.pos), rot: new THREE.Euler(...savedBase.rot), scale: new THREE.Vector3(...savedBase.scale) } : mappedBase || { pos: target.position.clone(), rot: target.rotation.clone(), scale: target.scale.clone() };
+      const localAxis = new THREE.Vector3(idx === 0 ? 1 : 0, idx === 1 ? 1 : 0, idx === 2 ? 1 : 0);
+      if (target.parent) localAxis.applyQuaternion(target.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+      const axisVec = localAxis.normalize();
+      if (weaponTransformMode === 'move') {
+        const values = axisVec.clone().multiplyScalar(delta).toArray();
+        if (target.userData?.workshopCustom) {
+          edit.x = (Number(edit.x) || 0) + values[0];
+          edit.y = (Number(edit.y) || 0) + values[1];
+          edit.z = (Number(edit.z) || 0) + values[2];
+          target.position.set(edit.x, edit.y, edit.z);
+        } else {
+          edit.pos ||= [0, 0, 0];
+          for (let i = 0; i < 3; i++) edit.pos[i] = (Number(edit.pos[i]) || 0) + values[i];
+          target.position.copy(base.pos).add(new THREE.Vector3(...edit.pos));
+        }
+      } else if (weaponTransformMode === 'rotate') {
+        const amount = delta * (modifiers.shiftKey ? 0.1 : 1);
+        const rotationKey = ['rx', 'ry', 'rz'][idx];
+        if (target.userData?.workshopCustom) {
+          edit[rotationKey] = (Number(edit[rotationKey]) || 0) + amount;
+          target.rotation.set(Number(edit.rx) || 0, Number(edit.ry) || 0, Number(edit.rz) || 0);
+        } else {
+          edit.rot ||= [0, 0, 0];
+          edit.rot[idx] = (Number(edit.rot[idx]) || 0) + amount;
+          target.rotation.set(base.rot.x + edit.rot[0], base.rot.y + edit.rot[1], base.rot.z + edit.rot[2]);
+        }
+      } else {
+        const factor = Math.max(0.88, Math.min(1.14, Math.exp(Math.max(-0.13, Math.min(0.13, delta)))));
+        if (target.userData?.workshopCustom) {
+          const dimension = ['w', 'h', 'd'][idx];
+          edit[dimension] = Math.max(0.025, Math.min(2, (Number(edit[dimension]) || 0.2) * factor));
+          if (edit.type === 'meshClone') {
+            target.scale.set(Number(edit.w) || 1, Number(edit.h) || 1, Number(edit.d) || 1);
+          } else {
+            target.geometry?.dispose?.();
+            target.geometry = createWorkshopGeometry(THREE, edit.type, edit.w, edit.h, edit.d, edit.segments);
+            target.scale.set(1, 1, 1);
+            target.userData.workshopBaseSize = [edit.w, edit.h, edit.d];
+          }
+        } else {
+          edit.scale ||= [1, 1, 1];
+          edit.scale[idx] = Math.max(0.05, Math.min(3, (Number(edit.scale[idx]) || 1) * factor));
+          target.scale.set(base.scale.x * edit.scale[0], base.scale.y * edit.scale[1], base.scale.z * edit.scale[2]);
+          if (!modifiers.ctrlKey) {
+            const baseSize = new THREE.Box3().setFromObject(target).getSize(new THREE.Vector3()).getComponent(idx);
+            const shift = axisVec.clone().multiplyScalar(baseSize * (factor - 1) * 0.25);
+            edit.pos ||= [0, 0, 0];
+            const values = shift.toArray();
+            for (let i = 0; i < 3; i++) edit.pos[i] = (Number(edit.pos[i]) || 0) + values[i];
+            target.position.copy(base.pos).add(new THREE.Vector3(...edit.pos));
+          }
+        }
+      }
+      if (edit.mirrorId) {
+        const twinEdit = ensureWeapon(currentIndex()).model.added.find(item => item.id === edit.mirrorId);
+        const twin = weaponModel?.getObjectByName(edit.mirrorId);
+        if (twinEdit && twin) {
+          if (weaponTransformMode === 'move') {
+            twin.position.set(-target.position.x, target.position.y, target.position.z);
+            twinEdit.x = twin.position.x; twinEdit.y = twin.position.y; twinEdit.z = twin.position.z;
+          } else if (weaponTransformMode === 'rotate') {
+            twin.rotation.set(target.rotation.x, -target.rotation.y, -target.rotation.z);
+            twinEdit.rx = twin.rotation.x; twinEdit.ry = twin.rotation.y; twinEdit.rz = twin.rotation.z;
+          } else {
+            twinEdit.w = edit.w; twinEdit.h = edit.h; twinEdit.d = edit.d;
+            twin.scale.copy(target.scale);
+            if (twinEdit.type !== 'meshClone') {
+              twin.geometry?.dispose?.();
+              twin.geometry = createWorkshopGeometry(THREE, twinEdit.type, twinEdit.w, twinEdit.h, twinEdit.d, twinEdit.segments);
+              twin.scale.set(1, 1, 1);
+            }
+          }
+        }
+      }
     }
-    weaponGizmo.update(targets,$('#bfw-axis-visible').checked);if(persist)save();renderWeapon();
+    weaponGizmo.update(targets, $('#bfw-axis-visible').checked);
+    if (persist) save();
+    renderWeapon();
   }
 
   function renderWeaponControls() {
@@ -443,6 +528,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
             if(key==='pos')target.position[['x','y','z'][index]]=val;else if(key==='rot')target.rotation[['x','y','z'][index]]=val;else{const baseSize=target.userData.workshopBaseSize||[.2,.2,.2];target.scale[['x','y','z'][index]]=Math.max(.05,Number(targetEdit[['w','h','d'][index]])||baseSize[index])/Math.max(.025,baseSize[index]);}
           }else{
             const base=target.userData.workshopBase||{pos:target.position.toArray(),rot:[target.rotation.x,target.rotation.y,target.rotation.z],scale:target.scale.toArray()};
+            targetEdit.pos ||= [0,0,0]; targetEdit.rot ||= [0,0,0]; targetEdit.scale ||= [1,1,1];
             if(key==='pos')targetEdit.pos[index]=val;else if(key==='rot')targetEdit.rot[index]=val;else targetEdit.scale[index]=val;
             target.position.set(base.pos[0]+(targetEdit.pos[0]||0),base.pos[1]+(targetEdit.pos[1]||0),base.pos[2]+(targetEdit.pos[2]||0));
             target.rotation.set(base.rot[0]+(targetEdit.rot[0]||0),base.rot[1]+(targetEdit.rot[1]||0),base.rot[2]+(targetEdit.rot[2]||0));
@@ -488,7 +574,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   $('#bfw-group-parts').addEventListener('click',()=>{if(selectedWeaponParts.size<2){status('Selecione duas ou mais peças com Ctrl + clique.');return;}const model=ensureWeapon(currentIndex()).model;model.groupSets||=[];model.groupSets.push({id:`grupo_${Date.now().toString(36)}`,name:`Grupo ${model.groupSets.length+1}`,parts:[...selectedWeaponParts]});save();status('Grupo lógico criado.');});
   $('#bfw-ungroup-parts').addEventListener('click',()=>{const model=ensureWeapon(currentIndex()).model;model.groupSets=(model.groupSets||[]).filter(group=>!group.parts.some(name=>selectedWeaponParts.has(name)));save();status('Peças desagrupadas.');});
   $('#bfw-copy-parts').addEventListener('click',()=>{const model=ensureWeapon(currentIndex()).model;weaponClipboard=[...selectedWeaponParts].map(name=>{const object=weaponModel?.getObjectByName(name),custom=model.added.find(item=>item.id===name);if(custom)return{name,custom:JSON.parse(JSON.stringify(custom))};if(object?.isMesh){const material=Array.isArray(object.material)?object.material.find(m=>m?.color):object.material;return{name,mesh:{source:name,parent:object.parent?.name||'weapon',x:object.position.x,y:object.position.y,z:object.position.z,rx:object.rotation.x,ry:object.rotation.y,rz:object.rotation.z,w:object.scale.x,h:object.scale.y,d:object.scale.z,color:material?.color?.getHex?.()}};}return{name,edit:JSON.parse(JSON.stringify(model.parts[name]||model.groups?.[name]||null))};});status(`${weaponClipboard.length} peça(s) copiada(s).`);});
-  $('#bfw-paste-parts').addEventListener('click',()=>{if(!weaponClipboard.length){status('Nada para colar.');return;}const model=ensureWeapon(currentIndex()).model,pasted=[];for(const clip of weaponClipboard){if(clip.custom){const copy={...clip.custom,id:`${clip.custom.id}_copia_${Date.now().toString(36)}`,x:(Number(clip.custom.x)||0)+.12};model.added.push(copy);pasted.push(copy.id);}else if(clip.mesh){const copy={...clip.mesh,id:`${clip.name}_copia_${Date.now().toString(36)}`,type:'meshClone',x:(Number(clip.mesh.x)||0)+.12};model.added.push(copy);pasted.push(copy.id);}else if(clip.edit){for(const targetName of selectedWeaponParts)model.parts[targetName]=JSON.parse(JSON.stringify(clip.edit));}}save();createWeaponScene();if(pasted.length){selectedWeaponParts=new Set(pasted);selectedPart=pasted[0];}refreshWeaponPartList();renderWeaponControls();status('Colagem concluída.');});
+  $('#bfw-paste-parts').addEventListener('click',()=>{if(!weaponClipboard.length){status('Nada para colar.');return;}const model=ensureWeapon(currentIndex()).model,pasted=[];for(const clip of weaponClipboard){if(clip.custom){const copy={...clip.custom,id:`${clip.custom.id}_copia_${Date.now().toString(36)}`,x:Number(clip.custom.x)||0};model.added.push(copy);pasted.push(copy.id);}else if(clip.mesh){const copy={...clip.mesh,id:`${clip.name}_copia_${Date.now().toString(36)}`,type:'meshClone',x:Number(clip.mesh.x)||0};model.added.push(copy);pasted.push(copy.id);}else if(clip.edit){for(const targetName of selectedWeaponParts)model.parts[targetName]=JSON.parse(JSON.stringify(clip.edit));}}save();createWeaponScene();if(pasted.length){selectedWeaponParts=new Set(pasted);selectedPart=pasted[0];}refreshWeaponPartList();renderWeaponControls();status('Colagem concluída.');});
   $('#bfw-reset-model').addEventListener('click',()=>{data.weapons[String(currentIndex())].model={parts:{},added:[],partNames:{},groupSets:[]};save();createWeaponScene();});
   function bindZoom(id, outId, apply) { const input=$(id), output=$(outId); input.addEventListener('input',()=>{const value=Number(input.value);output.textContent=value.toFixed(2)+'×';apply(value);}); }
   bindZoom('#bfw-weapon-zoom','#bfw-weapon-zoom-out',v=>{weaponDistance=v;renderWeapon();});
@@ -603,7 +689,36 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     if(seen.has(current))select.value=current;else select.value='weapon';renderAnimationControls();
   }
   function trackKeys(){const action=animationName();return actionEdit().tracks[action] ||= {};}
-  function partTrack(){const part=animPart();return trackKeys()[part] ||= {keys:[]};}
+  function partTrack(){const part=animPart();return trackKeys()[part] ||= {keys:[],baseKeys:[]};}
+  function ensurePartBaseKeys(part, track=trackKeys()[part]) {
+    if (!track) track = trackKeys()[part] = {keys:[],baseKeys:[]};
+    track.keys ||= [];
+    track.baseKeys ||= [];
+    if (track.baseKeys.length || !animController) return track.baseKeys;
+    const previous = animPosition;
+    const duration = currentActionDuration();
+    const base = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      animController.setAction(animationName(), t, duration);
+      const pose = animController.samplePose(part);
+      if (pose) base.push({t, pos:[...pose.pos], rot:[...pose.rot], scale:[...pose.scale]});
+    }
+
+    if (base.length && track.keys.length) {
+      for (const key of track.keys) {
+        const original = {pos:[...(key.pos||[0,0,0])],rot:[...(key.rot||[0,0,0])],scale:[...(key.scale||[1,1,1])]};
+        const pose = interpolatedKey(base, key.t);
+        if (!pose) continue;
+        key.pos = original.pos.map((value,i)=>value+pose.pos[i]);
+        key.rot = original.rot.map((value,i)=>value+pose.rot[i]);
+        key.scale = original.scale.map((value,i)=>value*pose.scale[i]);
+      }
+    }
+    track.baseKeys = base;
+    animController.setAction(animationName(), previous, duration);
+    return track.baseKeys;
+  }
   function ensureActionKeyframes(action=animationName(),force=false){
     if(!animController||!animModel)return false;
     const animation=actionEdit();animation.tracks ||= {};animation.tracks[action] ||= {};
@@ -629,19 +744,218 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     save();
     return true;
   }
-  function renderTimelineDots(){
-    const host=$('#bfw-timeline-dots');if(!host)return;host.innerHTML='';
-    const tracks=trackKeys();let total=0;
-    for(const [part,track] of Object.entries(tracks)){
-      if(!Array.isArray(track?.keys)||!track.keys.length)continue;
-      total+=track.keys.length;
-      const row=document.createElement('div');row.className='bfw-timeline-row';
-      const label=document.createElement('span');label.textContent=ensureWeapon(currentIndex()).model.partNames?.[part]||part;row.appendChild(label);
-      for(const key of track.keys){const keyId=`${part}|${key.t}`;const dot=document.createElement('button');dot.draggable=true;dot.className='bfw-key-dot'+(selectedAnimKeys.has(keyId)||part===animPart()&&Math.abs(key.t-animPosition)<.02?' active':'');dot.title=`${part} · ${key.t.toFixed(2)}s · arraste para mudar o tempo`;dot.dataset.part=part;dot.dataset.time=String(key.t);dot.addEventListener('click',event=>{animPlay=false;cancelAnimationFrame(animFrame);if(event.ctrlKey||event.metaKey){if(selectedAnimKeys.has(keyId))selectedAnimKeys.delete(keyId);else selectedAnimKeys.add(keyId);dot.classList.toggle('active',selectedAnimKeys.has(keyId));return;}selectedAnimKeys.clear();selectedAnimKeys.add(keyId);if($('#bfw-anim-part').value!==part)$('#bfw-anim-part').value=part;selectedAnimKeyTime=key.t;animPosition=key.t;$('#bfw-time').value=key.t;renderAnimationAt(key.t);renderAnimationControls();});dot.addEventListener('dragstart',()=>{draggedAnimKey={part,time:key.t};});dot.addEventListener('dragover',event=>event.preventDefault());dot.addEventListener('drop',event=>{event.preventDefault();if(!draggedAnimKey)return;const source=trackKeysFor(draggedAnimKey.part).find(k=>Math.abs(k.t-draggedAnimKey.time)<.002);const destination=track.keys.find(k=>Math.abs(k.t-key.t)<.002);if(source&&destination){const old=source.t;source.t=destination.t;destination.t=old;trackKeysFor(draggedAnimKey.part).sort((a,b)=>a.t-b.t);track.keys.sort((a,b)=>a.t-b.t);selectedAnimKeyTime=source.t;selectedAnimKeys.clear();selectedAnimKeys.add(`${draggedAnimKey.part}|${source.t}`);$('#bfw-anim-part').value=draggedAnimKey.part;animPosition=source.t;save();renderAnimationControls();renderAnimationAt(animPosition);renderTimelineDots();}draggedAnimKey=null;});row.appendChild(dot);}
+  let timelineZoom = 1;
+  let timelineDrag = null;
+  const timelineHost = $('#bfw-timeline-dots');
+  const timelineTimeAt = (lane, clientX) => {
+    const rect = lane.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+  };
+  function updateTimelinePlayhead() {
+    if (!timelineHost) return;
+    const percent = `${Math.max(0, Math.min(1, animPosition)) * 100}%`;
+    timelineHost.querySelectorAll('.bfw-tl-playhead').forEach(line => { line.style.left = percent; });
+    timelineHost.querySelectorAll('.bfw-tl-key').forEach(dot => {
+      const id = `${dot.dataset.part}|${dot.dataset.time}`;
+      dot.classList.toggle('selected', selectedAnimKeys.has(id));
+      dot.classList.toggle('active', dot.dataset.part === animPart() && Math.abs(Number(dot.dataset.time) - animPosition) < 0.003);
+    });
+  }
+  function createAnimationKey(part, time) {
+    const clamped = Math.max(0, Math.min(1, Number(time) || 0));
+    const tracks = trackKeys();
+    tracks[part] ||= { keys: [], baseKeys: [] };
+    const track = tracks[part];
+    track.keys ||= [];
+    ensurePartBaseKeys(part, track);
+    let key = track.keys.find(item => Math.abs(item.t - clamped) < 0.002);
+    if (!key) {
+      animController.setAction(animationName(), clamped, currentActionDuration());
+      const base = interpolatedKey(track.baseKeys, clamped) || animController.samplePose(part) || { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] };
+      key = { t: clamped, pos: [...(base.pos || [0, 0, 0])], rot: [...(base.rot || [0, 0, 0])], scale: [...(base.scale || [1, 1, 1])], easing: $('#bfw-easing').value || 'linear' };
+      track.keys.push(key);
+      track.keys.sort((a, b) => a.t - b.t);
+    }
+    $('#bfw-anim-part').value = part;
+    selectedAnimKeyTime = key.t;
+    selectedAnimKeys.clear();
+    selectedAnimKeys.add(`${part}|${key.t}`);
+    animPosition = key.t;
+    $('#bfw-time').value = key.t;
+    save();
+    renderAnimationControls();
+    renderAnimationAt(key.t);
+    renderTimelineDots();
+    return key;
+  }
+  function renderTimelineDots() {
+    const host = timelineHost;
+    if (!host) return;
+    host.innerHTML = '';
+    const tracks = trackKeys();
+    const duration = currentActionDuration();
+    const laneWidth = Math.max(640, Math.round(duration * 150 * timelineZoom));
+    const availableParts = [];
+    const seenParts = new Set();
+    if (animModel) animModel.traverse(object => {
+      if (!object.name || seenParts.has(object.name)) return;
+      if (object === animModel || object.isMesh || ['weapon', 'leftHand', 'rightHand', 'magazine', 'bolt', 'pump'].includes(object.name)) {
+        seenParts.add(object.name);
+        availableParts.push(object.name);
+      }
+    });
+    for (const [part, track] of Object.entries(tracks)) if (Array.isArray(track?.keys) && track.keys.length && !seenParts.has(part)) {
+      seenParts.add(part); availableParts.push(part);
+    }
+    const trackEntries = availableParts.map(part => [part, tracks[part] || { keys: [] }]);
+    if (!trackEntries.length) {
+      host.innerHTML = '<div class="bfw-tl-empty">Nenhuma peça para animar nesta arma.</div>';
+      return;
+    }
+    const rulerRow = document.createElement('div');
+    rulerRow.className = 'bfw-tl-ruler-row';
+    const nameHead = document.createElement('div');
+    nameHead.className = 'bfw-tl-name';
+    nameHead.textContent = 'PEÇAS / TRILHAS';
+    rulerRow.appendChild(nameHead);
+    const ruler = document.createElement('div');
+    ruler.className = 'bfw-tl-ruler';
+    ruler.style.width = `${laneWidth}px`;
+    const tickCount = Math.max(4, Math.min(20, Math.ceil(duration * 2)));
+    for (let i = 0; i <= tickCount; i++) {
+      const time = i / tickCount;
+      const tick = document.createElement('div');
+      tick.className = 'bfw-tl-tick';
+      tick.style.left = `${time * 100}%`;
+      tick.textContent = `${(duration * time).toFixed(1)}s`;
+      ruler.appendChild(tick);
+    }
+    ruler.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      const t = timelineTimeAt(ruler, event.clientX);
+      animPlay = false; cancelAnimationFrame(animFrame);
+      animPosition = t; $('#bfw-time').value = t;
+      selectedAnimKeyTime = null; selectedAnimKeys.clear();
+      renderAnimationControls(); renderAnimationAt(t);
+    });
+    rulerRow.appendChild(ruler);
+    host.appendChild(rulerRow);
+
+    for (const [part, track] of trackEntries) {
+      const row = document.createElement('div');
+      row.className = 'bfw-tl-track-row';
+      const label = document.createElement('div');
+      label.className = 'bfw-tl-track-name';
+      label.textContent = ensureWeapon(currentIndex()).model.partNames?.[part] || part;
+      label.title = `${part} · clique para selecionar`;
+      label.addEventListener('click', () => {
+        $('#bfw-anim-part').value = part;
+        selectedAnimKeyTime = null; selectedAnimKeys.clear();
+        renderAnimationControls(); renderAnimationAt(animPosition);
+      });
+      row.appendChild(label);
+      const lane = document.createElement('div');
+      lane.className = 'bfw-tl-lane';
+      lane.style.width = `${laneWidth}px`;
+      lane.dataset.part = part;
+      const playhead = document.createElement('div');
+      playhead.className = 'bfw-tl-playhead';
+      playhead.style.left = `${animPosition * 100}%`;
+      lane.appendChild(playhead);
+      for (const key of [...track.keys].sort((a, b) => a.t - b.t)) {
+        const keyId = `${part}|${key.t}`;
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'bfw-tl-key';
+        dot.dataset.part = part;
+        dot.dataset.time = String(key.t);
+        dot._keyRef = key;
+        dot.style.left = `${Math.max(0, Math.min(1, key.t)) * 100}%`;
+        dot.title = `${ensureWeapon(currentIndex()).model.partNames?.[part] || part} · ${(key.t * duration).toFixed(2)}s · arraste para mover`;
+        dot.classList.toggle('selected', selectedAnimKeys.has(keyId));
+        dot.classList.toggle('active', part === animPart() && Math.abs(key.t - animPosition) < 0.003);
+        dot.addEventListener('pointerdown', event => {
+          if (event.button !== 0) return;
+          event.preventDefault(); event.stopPropagation();
+          animPlay = false; cancelAnimationFrame(animFrame);
+          if (event.ctrlKey || event.metaKey) {
+            if (selectedAnimKeys.has(keyId)) selectedAnimKeys.delete(keyId);
+            else selectedAnimKeys.add(keyId);
+            if (!selectedAnimKeys.size) { selectedAnimKeyTime = null; }
+          } else if (!selectedAnimKeys.has(keyId)) {
+            selectedAnimKeys.clear(); selectedAnimKeys.add(keyId);
+          }
+          const chosen = selectedAnimKeys.size ? [...selectedAnimKeys] : [keyId];
+          const refs = [];
+          for (const id of chosen) {
+            const split = id.lastIndexOf('|'); const pName = id.slice(0, split); const t = Number(id.slice(split + 1));
+            const found = trackKeysFor(pName).find(item => Math.abs(item.t - t) < 0.002);
+            if (found) refs.push({ part: pName, key: found, startT: found.t });
+          }
+          timelineDrag = { pointerId: event.pointerId, part, lane, startX: event.clientX, refs, moved: false, primary: key };
+          dot.setPointerCapture?.(event.pointerId);
+          $('#bfw-anim-part').value = part;
+          selectedAnimKeyTime = key.t;
+          animPosition = key.t; $('#bfw-time').value = key.t;
+          renderAnimationControls(false); renderAnimationAt(animPosition);
+        });
+        lane.appendChild(dot);
+      }
+      lane.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || event.target !== lane) return;
+        const t = timelineTimeAt(lane, event.clientX);
+        animPlay = false; cancelAnimationFrame(animFrame);
+        createAnimationKey(part, t);
+      });
+      row.appendChild(lane);
       host.appendChild(row);
     }
-    if(!total)host.textContent='Sem quadros-chave. Adicione um quadro para a peça selecionada.';
+    host.onpointermove = event => {
+      if (!timelineDrag || timelineDrag.pointerId !== event.pointerId) return;
+      const rect = timelineDrag.lane.getBoundingClientRect();
+      const delta = (event.clientX - timelineDrag.startX) / Math.max(1, rect.width);
+      if (Math.abs(delta) < 0.0003) return;
+      timelineDrag.moved = true;
+      for (const ref of timelineDrag.refs) ref.key.t = Math.max(0, Math.min(1, ref.startT + delta));
+      for (const [, track] of Object.entries(trackKeys())) track.keys?.sort((a, b) => a.t - b.t);
+      animPosition = Math.max(0, Math.min(1, timelineDrag.primary.t));
+      $('#bfw-time').value = animPosition;
+      updateTimelinePlayhead();
+      host.querySelectorAll('.bfw-tl-key').forEach(dot => {
+        if (timelineDrag.refs.some(item => item.part === dot.dataset.part && item.key === dot._keyRef)) {
+          dot.style.left = `${dot._keyRef.t * 100}%`;
+          dot.dataset.time = String(dot._keyRef.t);
+        }
+      });
+      renderAnimationAt(animPosition);
+    };
+    host.onpointerup = event => {
+      if (!timelineDrag || timelineDrag.pointerId !== event.pointerId) return;
+      const moved = timelineDrag.moved;
+      const primary = timelineDrag.primary;
+      if (moved) {
+        selectedAnimKeys.clear();
+        for (const ref of timelineDrag.refs) selectedAnimKeys.add(`${ref.part}|${ref.key.t}`);
+        selectedAnimKeyTime = primary.t;
+        animPosition = primary.t; $('#bfw-time').value = animPosition;
+        for (const [, track] of Object.entries(trackKeys())) {
+          const unique = [];
+          for (const key of [...(track.keys || [])].sort((a, b) => a.t - b.t)) {
+            const previous = unique[unique.length - 1];
+            if (previous && Math.abs(previous.t - key.t) < 0.001) Object.assign(previous, key);
+            else unique.push(key);
+          }
+          track.keys = unique;
+        }
+        save();
+      }
+      timelineDrag = null;
+      renderAnimationControls(); renderAnimationAt(animPosition); renderTimelineDots();
+    };
+    host.onpointercancel = host.onpointerup;
   }
+  function trackKeysFor(part) { return trackKeys()[part]?.keys || []; }
+
   function renderAnimationAt(time){
     if(!animModel||!animController)return;
     animPosition=Math.max(0,Math.min(1,time));
@@ -658,8 +972,8 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
       obj.rotation.x+=rotation[0];obj.rotation.y+=rotation[1];obj.rotation.z+=rotation[2];
       obj.scale.multiply(new THREE.Vector3(...scale));
     }
-    if(!animPlay){const keys=tracks[animPart()]?.keys||[];$('#bfw-key-list').textContent=keys.length?keys.map(k=>`${k.t.toFixed(2)}s · posição ${k.pos.map(v=>v.toFixed(2)).join(', ')} · rotação ${k.rot.map(v=>v.toFixed(2)).join(', ')}`).join('\n'):'Sem quadros-chave para esta peça/ação.';}
-    $('#bfw-timeline-dots').querySelectorAll('.bfw-key-dot').forEach(dot=>{const id=`${dot.dataset.part}|${dot.dataset.time}`;dot.classList.toggle('active',selectedAnimKeys.has(id)||dot.dataset.part===animPart()&&Math.abs(Number(dot.dataset.time)-animPosition)<.02);});
+    if(!animPlay){const keys=tracks[animPart()]?.keys||[];const selectedCount=selectedAnimKeys.size||((selectedAnimKeyTime!=null)?1:0);$('#bfw-key-list').textContent=keys.length?`${keys.length} quadro(s) nesta peça · ${selectedCount} selecionado(s)`:'Nenhum quadro nesta peça. Clique na faixa da peça para adicionar.';}
+    updateTimelinePlayhead();
     const selectedAnimObject=animModel.getObjectByName(animPart());animGizmo.update([selectedAnimObject],$('#bfw-anim-axis-visible').checked);
     renderAnim();
   }
@@ -668,10 +982,12 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   function renderAnim(){if(animModel){updateAnimCamera();animGizmo.update([animModel.getObjectByName(animPart())],$('#bfw-anim-axis-visible').checked);updateAimMarkers();animViewport.renderer.render(animViewport.scene,animViewport.camera);}}
   let selectedAnimKeyTime=null;const selectedAnimKeys=new Set();let draggedAnimKey=null;
   function ensureAnimationKeyAtPlayhead(){
-    const keys=partTrack().keys;
+    const track=partTrack();
+    ensurePartBaseKeys(animPart(),track);
+    const keys=track.keys;
     let key=selectedAnimKeyTime==null?null:keys.find(item=>Math.abs(item.t-selectedAnimKeyTime)<.002);
     if(!key)key=keys.find(item=>Math.abs(item.t-animPosition)<.015);
-    if(!key){const base=interpolatedKey(partTrack().baseKeys,animPosition);key={t:animPosition,pos:[...(base?.pos||[0,0,0])],rot:[...(base?.rot||[0,0,0])],scale:[...(base?.scale||[1,1,1])]};keys.push(key);keys.sort((a,b)=>a.t-b.t);}
+    if(!key){const base=interpolatedKey(track.baseKeys,animPosition);key={t:animPosition,pos:[...(base?.pos||[0,0,0])],rot:[...(base?.rot||[0,0,0])],scale:[...(base?.scale||[1,1,1])]};keys.push(key);keys.sort((a,b)=>a.t-b.t);}
     selectedAnimKeyTime=key.t;return key;
   }
   function applyAnimationAxisDelta(axisIndex,delta,persist=false){
@@ -685,12 +1001,12 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
     if(persist)save();
   }
 
-  function renderAnimationControls(){
+  function renderAnimationControls(refreshTimeline = true){
     const box=$('#bfw-animation-controls');if(!box)return;box.innerHTML='';const keys=partTrack().keys;let key=selectedAnimKeyTime==null?null:keys.find(k=>Math.abs(k.t-selectedAnimKeyTime)<.002);if(!key)key=keys.find(k=>Math.abs(k.t-animPosition)<.015);const value=key||{pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]};$('#bfw-easing').value=key?.easing||'linear';
     const specs=[['POSIÇÃO X','pos',0,-1.5,1.5],['POSIÇÃO Y','pos',1,-1.5,1.5],['POSIÇÃO Z','pos',2,-1.5,1.5],['ROTAÇÃO X','rot',0,-3.14,3.14],['ROTAÇÃO Y','rot',1,-3.14,3.14],['ROTAÇÃO Z','rot',2,-3.14,3.14],['ESCALA X','scale',0,.2,2.5],['ESCALA Y','scale',1,.2,2.5],['ESCALA Z','scale',2,.2,2.5]];
     if(key){const field=document.createElement('div');field.className='bfw-field';const head=document.createElement('label');head.textContent='TEMPO DO QUADRO';const out=document.createElement('output');out.textContent=Number(key.t).toFixed(2)+'s';head.appendChild(out);const input=document.createElement('input');input.type='range';input.min=0;input.max=1;input.step=.01;input.value=key.t;input.addEventListener('input',()=>{key.t=Number(input.value);selectedAnimKeyTime=key.t;selectedAnimKeys.clear();selectedAnimKeys.add(`${animPart()}|${key.t}`);animPosition=key.t;$('#bfw-time').value=key.t;out.textContent=key.t.toFixed(2)+'s';keys.sort((a,b)=>a.t-b.t);save();renderAnimationAt(animPosition);renderTimelineDots();});field.append(head,input);box.appendChild(field);}
-    for(const [label,kind,index,min,max] of specs){const field=document.createElement('div');field.className='bfw-field';const head=document.createElement('label');head.textContent=label;const out=document.createElement('output');out.textContent=Number(value[kind][index]).toFixed(2);head.appendChild(out);const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=.01;input.value=value[kind][index];input.addEventListener('input',()=>{out.textContent=Number(input.value).toFixed(2);if(!key){const base=interpolatedKey(partTrack().baseKeys,animPosition);key={t:animPosition,pos:[...(base?.pos||[0,0,0])],rot:[...(base?.rot||[0,0,0])],scale:[...(base?.scale||[1,1,1])]};keys.push(key);}selectedAnimKeyTime=key.t;key[kind][index]=Number(input.value);keys.sort((a,b)=>a.t-b.t);save();renderAnimationAt(animPosition);});field.append(head,input);box.appendChild(field);}
-    renderTimelineDots();
+    for(const [label,kind,index,min,max] of specs){const field=document.createElement('div');field.className='bfw-field';const head=document.createElement('label');head.textContent=label;const out=document.createElement('output');out.textContent=Number(value[kind][index]).toFixed(2);head.appendChild(out);const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=.01;input.value=value[kind][index];input.addEventListener('input',()=>{out.textContent=Number(input.value).toFixed(2);if(!key){const track=partTrack();ensurePartBaseKeys(animPart(),track);const base=interpolatedKey(track.baseKeys,animPosition);key={t:animPosition,pos:[...(base?.pos||[0,0,0])],rot:[...(base?.rot||[0,0,0])],scale:[...(base?.scale||[1,1,1])]};keys.push(key);}selectedAnimKeyTime=key.t;key[kind][index]=Number(input.value);keys.sort((a,b)=>a.t-b.t);save();renderAnimationAt(animPosition);renderTimelineDots();});field.append(head,input);box.appendChild(field);}
+    if (refreshTimeline) renderTimelineDots();
   }
   function previewAnimation(){animPlay=true;const duration=currentActionDuration();animStart=performance.now()-animPosition*duration*1000;cancelAnimationFrame(animFrame);const tick=now=>{if(!animPlay)return;const t=Math.min(1,(now-animStart)/(duration*1000));$('#bfw-time').value=t;animPosition=t;renderAnimationAt(t);if(t>=1){animPlay=false;return;}animFrame=requestAnimationFrame(tick);};animFrame=requestAnimationFrame(tick);}
   $('#bfw-hands').addEventListener('change',()=>{setAnimationHands();renderAnim();});
@@ -698,7 +1014,7 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   $('#bfw-show-muzzle').addEventListener('change',()=>{updateAimMarkers();renderAnim();});
   $('#bfw-show-aim-center').addEventListener('change',()=>{animController?.setAiming($('#bfw-show-aim-center').checked);renderAnimationAt(animPosition);updateAimMarkers();renderAnim();});
   $('#bfw-action').addEventListener('change',()=>{selectedAnimKeyTime=null;selectedAnimKeys.clear();animPosition=0;$('#bfw-time').value=0;$('#bfw-action-duration').value=currentActionDuration();ensureActionKeyframes(animationName());renderAnimationControls();renderAnimationAt(0);});
-  $('#bfw-action-duration').addEventListener('change',()=>{const value=Math.max(.1,Math.min(5,Number($('#bfw-action-duration').value)||1));actionEdit().durations ||= {};actionEdit().durations[animationName()]=value;$('#bfw-action-duration').value=value;save();});
+  $('#bfw-action-duration').addEventListener('change',()=>{const value=Math.max(.1,Math.min(5,Number($('#bfw-action-duration').value)||1));actionEdit().durations ||= {};actionEdit().durations[animationName()]=value;$('#bfw-action-duration').value=value;save();renderTimelineDots();});
   $('#bfw-anim-part').addEventListener('change',()=>{selectedAnimKeyTime=null;renderAnimationControls();renderAnimationAt(animPosition);});
   const animCanvas=animViewport.renderer.domElement;
   let animAxisDrag=null, animSuppressNextClick=false;
@@ -727,20 +1043,21 @@ export function createWorkshop({ THREE, onClose = () => {}, getMapPreviewGroup =
   const animPicker=new THREE.Raycaster(),animPointer=new THREE.Vector2();
   $('#bfw-animation-stage').addEventListener('click',event=>{if(animSuppressNextClick){animSuppressNextClick=false;return;}if(!animModel)return;const rect=animViewport.renderer.domElement.getBoundingClientRect();animPointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);animPicker.setFromCamera(animPointer,animViewport.camera);const hit=animPicker.intersectObject(animModel,true).find(item=>item.object.name&&item.object.isMesh);if(hit){$('#bfw-anim-part').value=hit.object.name;renderAnimationControls();renderAnimationAt(animPosition);}});
   $('#bfw-time').addEventListener('input',()=>{animPlay=false;cancelAnimationFrame(animFrame);animPosition=Number($('#bfw-time').value);const current=partTrack().keys.find(k=>Math.abs(k.t-animPosition)<.015);selectedAnimKeyTime=current?.t??null;renderAnimationControls();renderAnimationAt(animPosition);});
+  $('#bfw-timeline-zoom').addEventListener('input',()=>{timelineZoom=Number($('#bfw-timeline-zoom').value)||1;$('#bfw-timeline-zoom-out').textContent=`${timelineZoom.toFixed(1)}×`;renderTimelineDots();});
   $('#bfw-play-animation').addEventListener('click',previewAnimation);
   $('#bfw-stop-animation').addEventListener('click',()=>{animPlay=false;cancelAnimationFrame(animFrame);renderAnimationAt(animPosition);});
-  $('#bfw-add-key').addEventListener('click',()=>{const track=partTrack(),keys=track.keys;let key=keys.find(k=>Math.abs(k.t-animPosition)<.015);if(!key){const base=interpolatedKey(track.baseKeys,animPosition);key={t:animPosition,pos:[...(base?.pos||[0,0,0])],rot:[...(base?.rot||[0,0,0])],scale:[...(base?.scale||[1,1,1])]};keys.push(key);}selectedAnimKeyTime=key.t;keys.sort((a,b)=>a.t-b.t);save();renderAnimationControls();renderAnimationAt(animPosition);});
+  $('#bfw-add-key').addEventListener('click',()=>{createAnimationKey(animPart(),animPosition);});
   $('#bfw-delete-key').addEventListener('click',()=>{const target=selectedAnimKeyTime??animPosition;if(selectedAnimKeys.size){for(const [part,track] of Object.entries(trackKeys()))track.keys=(track.keys||[]).filter(k=>!selectedAnimKeys.has(`${part}|${k.t}`));selectedAnimKeys.clear();}else{const track=partTrack();track.keys=track.keys.filter(k=>Math.abs(k.t-target)>.002);}selectedAnimKeyTime=null;save();renderAnimationControls();renderAnimationAt(animPosition);});
   function jumpAnimationKey(direction){const keys=[...partTrack().keys].sort((a,b)=>a.t-b.t);if(!keys.length)return;const current=selectedAnimKeyTime??animPosition;const next=direction>0?keys.find(k=>k.t>current+.002):[...keys].reverse().find(k=>k.t<current-.002);const key=next||(direction>0?keys[keys.length-1]:keys[0]);selectedAnimKeyTime=key.t;animPosition=key.t;$('#bfw-time').value=key.t;renderAnimationControls();renderAnimationAt(key.t);}
   $('#bfw-prev-key').addEventListener('click',()=>jumpAnimationKey(-1));$('#bfw-next-key').addEventListener('click',()=>jumpAnimationKey(1));
   $('#bfw-duplicate-key').addEventListener('click',()=>{const keys=partTrack().keys;const selected=keys.find(k=>Math.abs(k.t-(selectedAnimKeyTime??animPosition))<.015);const source=selected||interpolatedKey(keys,animPosition);if(!source)return;const sourceTime=selected?selected.t:animPosition;const time=Math.min(1,Math.max(0,sourceTime+.05));const copy={t:time,pos:[...source.pos],rot:[...source.rot],scale:[...source.scale]};const existing=keys.findIndex(k=>Math.abs(k.t-time)<.002);if(existing>=0)keys[existing]=copy;else keys.push(copy);keys.sort((a,b)=>a.t-b.t);selectedAnimKeyTime=time;animPosition=time;$('#bfw-time').value=time;save();renderAnimationControls();renderAnimationAt(time);});
   $('#bfw-reset-key').addEventListener('click',()=>{const track=partTrack(),key=track.keys.find(k=>Math.abs(k.t-(selectedAnimKeyTime??animPosition))<.015);if(!key)return;const base=interpolatedKey(track.baseKeys,key.t);if(base){key.pos=[...base.pos];key.rot=[...base.rot];key.scale=[...base.scale];}else{key.pos=[0,0,0];key.rot=[0,0,0];key.scale=[1,1,1];}selectedAnimKeyTime=key.t;save();renderAnimationControls();renderAnimationAt(key.t);});
 
-  $('#bfw-default-pose').addEventListener('click',()=>{const track=partTrack();const base=interpolatedKey(track.baseKeys,0)||{pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]};const key={t:0,pos:[...base.pos],rot:[...base.rot],scale:[...base.scale]};const index=track.keys.findIndex(k=>Math.abs(k.t)<.002);if(index>=0)track.keys[index]=key;else track.keys.push(key);track.keys.sort((a,b)=>a.t-b.t);selectedAnimKeyTime=0;selectedAnimKeys.clear();selectedAnimKeys.add(`${animPart()}|0`);animPosition=0;$('#bfw-time').value=0;save();renderAnimationControls();renderAnimationAt(0);});
+  $('#bfw-default-pose').addEventListener('click',()=>{const track=partTrack();ensurePartBaseKeys(animPart(),track);const base=interpolatedKey(track.baseKeys,0)||{pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]};const key={t:0,pos:[...base.pos],rot:[...base.rot],scale:[...base.scale]};const index=track.keys.findIndex(k=>Math.abs(k.t)<.002);if(index>=0)track.keys[index]=key;else track.keys.push(key);track.keys.sort((a,b)=>a.t-b.t);selectedAnimKeyTime=0;selectedAnimKeys.clear();selectedAnimKeys.add(`${animPart()}|0`);animPosition=0;$('#bfw-time').value=0;save();renderAnimationControls();renderAnimationAt(0);});
   $('#bfw-smooth-keys').addEventListener('click',()=>{let count=0;for(const [part,track] of Object.entries(trackKeys()))for(const key of track.keys||[])if(selectedAnimKeys.has(`${part}|${key.t}`)||(!selectedAnimKeys.size&&part===animPart())){key.easing='smooth';count++;}save();renderTimelineDots();status(`${count} quadro(s) suavizado(s).`);});
   $('#bfw-easing').addEventListener('change',()=>{const keys=partTrack().keys;const key=keys.find(k=>Math.abs(k.t-(selectedAnimKeyTime??animPosition))<.015);if(key){key.easing=$('#bfw-easing').value;save();renderAnimationAt(animPosition);}});
   $('#bfw-copy-keys').addEventListener('click',()=>{animationClipboard=[];for(const [part,track] of Object.entries(trackKeys()))for(const key of track.keys||[])if(selectedAnimKeys.has(`${part}|${key.t}`)||(!selectedAnimKeys.size&&part===animPart()&&Math.abs(key.t-(selectedAnimKeyTime??animPosition))<.015))animationClipboard.push({part,key:JSON.parse(JSON.stringify(key))});status(animationClipboard.length?`${animationClipboard.length} quadro(s) copiado(s).`:'Selecione quadros com Ctrl+clique primeiro.');});
-  $('#bfw-paste-keys').addEventListener('click',()=>{if(!animationClipboard.length)return;const tracks=trackKeys();for(const entry of animationClipboard){const part=entry.part;tracks[part] ||= {keys:[],baseKeys:[]};const copy=JSON.parse(JSON.stringify(entry.key));copy.t=Math.min(1,Math.max(0,copy.t+.05));const index=tracks[part].keys.findIndex(k=>Math.abs(k.t-copy.t)<.002);if(index>=0)tracks[part].keys[index]=copy;else tracks[part].keys.push(copy);tracks[part].keys.sort((a,b)=>a.t-b.t);}save();renderTimelineDots();renderAnimationControls();status(`${animationClipboard.length} quadro(s) colado(s).`);});
+  $('#bfw-paste-keys').addEventListener('click',()=>{if(!animationClipboard.length)return;const tracks=trackKeys();const firstTime=Math.min(...animationClipboard.map(entry=>entry.key.t));const offset=animPosition-firstTime;for(const entry of animationClipboard){const part=entry.part;tracks[part] ||= {keys:[],baseKeys:[]};ensurePartBaseKeys(part,tracks[part]);const copy=JSON.parse(JSON.stringify(entry.key));copy.t=Math.min(1,Math.max(0,copy.t+offset));const index=tracks[part].keys.findIndex(k=>Math.abs(k.t-copy.t)<.002);if(index>=0)tracks[part].keys[index]=copy;else tracks[part].keys.push(copy);tracks[part].keys.sort((a,b)=>a.t-b.t);}selectedAnimKeys.clear();for(const entry of animationClipboard)selectedAnimKeys.add(`${entry.part}|${Math.min(1,Math.max(0,entry.key.t+offset))}`);selectedAnimKeyTime=animPosition;save();renderTimelineDots();renderAnimationControls();renderAnimationAt(animPosition);status(`${animationClipboard.length} quadro(s) colado(s) no playhead.`);});
   $('#bfw-bake-animation').addEventListener('click',()=>{const ok=ensureActionKeyframes(animationName(),true);status(ok?'Movimento procedural extraído novamente em quadros editáveis.':'Não foi possível extrair a animação.');});
   bindZoom('#bfw-anim-zoom','#bfw-anim-zoom-out',v=>{animDistance=v;renderAnim();});
   attachOrbit($('#bfw-animation-stage'),(dx,dy)=>{animYaw+=dx*.008;animPitch=Math.max(-1.1,Math.min(1.1,animPitch+dy*.006));renderAnim();},factor=>{animDistance=Math.max(.35,Math.min(4,animDistance*factor));$('#bfw-anim-zoom').value=animDistance;$('#bfw-anim-zoom-out').textContent=animDistance.toFixed(2)+'×';renderAnim();});

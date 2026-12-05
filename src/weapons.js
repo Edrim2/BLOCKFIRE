@@ -1824,9 +1824,9 @@ part(
         object.rotation.y += Number(rot[1]) || 0;
         object.rotation.z += Number(rot[2]) || 0;
         object.scale.multiply(new T.Vector3(
-          Math.max(0.05, Number(scale[0]) || 1),
-          Math.max(0.05, Number(scale[1]) || 1),
-          Math.max(0.05, Number(scale[2]) || 1)
+          Math.max(0.05, Math.min(3, Number(scale[0]) || 1)),
+          Math.max(0.05, Math.min(3, Number(scale[1]) || 1)),
+          Math.max(0.05, Math.min(3, Number(scale[2]) || 1))
         ));
       });
     }
@@ -1841,7 +1841,7 @@ part(
         clone.name=String(item.id||`clone_${primitiveEdits.indexOf(item)}`);
         clone.position.set(Number(item.x)||0,Number(item.y)||0,Number(item.z)||0);
         clone.rotation.set(Number(item.rx)||0,Number(item.ry)||0,Number(item.rz)||0);
-        clone.scale.set(Math.max(.05,Number(item.w)||1),Math.max(.05,Number(item.h)||1),Math.max(.05,Number(item.d)||1));
+        clone.scale.set(Math.max(.05,Math.min(3,Number(item.w)||1)),Math.max(.05,Math.min(3,Number(item.h)||1)),Math.max(.05,Math.min(3,Number(item.d)||1)));
         clone.castShadow=false;clone.receiveShadow=false;clone.userData.workshopCustom=true;clone.userData.workshopBaseSize=[1,1,1];if(hiddenParts.has(clone.name))clone.visible=false;
         if(item.color!=null){const mats=Array.isArray(clone.material)?clone.material:[clone.material];for(const mat of mats)mat?.color?.setHex?.(Number(item.color));}
         const cloneParent=this.model.getObjectByName(String(item.parent||'weapon'))||this.weaponGroup;cloneParent.add(clone);continue;

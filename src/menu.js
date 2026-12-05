@@ -77,6 +77,7 @@ const CSS = `
 .bf-play strong{font-size:clamp(34px,7vw,64px);}
 .bf-guns{background:linear-gradient(135deg,#c2662a,#7a3d18);}
 .bf-zombies{background:linear-gradient(135deg,#557b45,#273a2b);}
+.bf-br{background:linear-gradient(135deg,#397fbe,#1e3559);}
 .bf-cfg{background:linear-gradient(135deg,#4b5c69,#2a3640);}
 .bf-map{background:linear-gradient(135deg,#3f6fa8,#24466e);grid-column:2 / span 2;grid-row:2;}
 .bf-workshop{background:linear-gradient(135deg,#7553a8,#392d5c);grid-column:2 / span 2;grid-row:3;}
@@ -329,6 +330,10 @@ export function createMenu({ onPlay, onSettings, THREE, getMapPreviewGroup = nul
           <button class="bf-tile bf-mode bf-zombies" data-mode="zombies">
             <strong>ZUMBIS</strong>
             <small>Sobreviva a ondas de zumbis que perseguem e atacam de perto.</small>
+          </button>
+          <button class="bf-tile bf-mode bf-br" data-mode="battle-royale">
+            <strong>BATTLE ROYALE</strong>
+            <small>25 jogadores, baús e tempestade. Seja o último sobrevivente.</small>
           </button>
           <button class="bf-tile bf-mode off" data-mode="online" disabled>
             <strong>MATA-MATA</strong>
