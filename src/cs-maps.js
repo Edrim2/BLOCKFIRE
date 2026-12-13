@@ -8,7 +8,11 @@ export const MATERIALS = {
   tijolo: 0xa9563f,
   madeira: 0xa38a5c,
   metal: 0x8f98a3,
-  areia: 0xd9c9a3
+  areia: 0xd9c9a3,
+  neve: 0xeef4fa,
+  pinheiro: 0x1e5c33,
+  vermelho: 0xc1272d,
+  azul: 0x2f6fd0
 };
 
 const P = 'concreto';
@@ -154,6 +158,102 @@ const usina = {
   vision: [[0, 0]]
 };
 
-export const MAPS = [poeira, estacao, usina];
+// ---------- Mapa 4: NEVE (praça de inverno) ----------
+const neve = {
+  id: 'neve',
+  name: 'NEVE',
+  desc: 'Praça com pista de gelo, pinheiros e trenó no A',
+  ground: [150, 180],
+  tSpawn: { x: 0, z: -72 },
+  ctSpawn: { x: 0, z: 72 },
+  sites: { A: { x: -38, z: -40 }, B: { x: 38, z: 40 } },
+  blocks: [
+    // Perímetro
+    [-72, 0, 2, 5, 180, G], [72, 0, 2, 5, 180, G],
+    [0, -90, 150, 5, 2, G], [0, 90, 150, 5, 2, G],
+
+    // Pista de gelo na praça (só visual, sem colisão)
+    [0, 0, 18, 0.3, 18, 'neve', false],
+
+    // Pinheiros altos de cobertura (colunas verdes altas)
+    [-14, -14, 2, 6, 2, 'pinheiro'], [14, 14, 2, 6, 2, 'pinheiro'],
+    [-14, 16, 2, 5, 2, 'pinheiro'], [14, -16, 2, 5, 2, 'pinheiro'],
+    [-58, -58, 2, 6, 2, 'pinheiro'], [58, 58, 2, 6, 2, 'pinheiro'],
+    [-58, 58, 2, 6, 2, 'pinheiro'], [58, -58, 2, 6, 2, 'pinheiro'],
+
+    // Bonecos de neve como cobertura baixa
+    [0, -8, 2, 1.4, 2, 'neve'], [0, 8, 2, 1.4, 2, 'neve'],
+    [-8, 0, 2, 1.4, 2, 'neve'], [8, 0, 2, 1.4, 2, 'neve'],
+
+    // Muros com passagens
+    [-30, -20, 2, 3.4, 44, T], [30, 20, 2, 3.4, 44, T],
+    [-50, 30, 36, 3.4, 2, T], [50, -30, 36, 3.4, 2, T],
+
+    // Site A: trenó vermelho e presentes (centro do site livre)
+    [-38, -48, 3, 1.2, 9, 'vermelho'],
+    [-28, -32, 2.4, 1.2, 2.4, M], [-48, -32, 2.4, 1.2, 2.4, M],
+    [-46, -46, 2, 6, 2, 'pinheiro'],
+
+    // Site B: trenó vermelho e presentes
+    [38, 48, 3, 1.2, 9, 'vermelho'],
+    [28, 32, 2.4, 1.2, 2.4, M], [48, 32, 2.4, 1.2, 2.4, M],
+    [46, 46, 2, 6, 2, 'pinheiro'],
+
+    // Coberturas do meio
+    [-24, 6, 4, 1.2, 2, ME], [24, -6, 4, 1.2, 2, ME],
+    [-6, -34, 3, 1.4, 3, 'neve'], [6, 34, 3, 1.4, 3, 'neve']
+  ],
+  cover: [[0, 0], [-38, -40], [38, 40], [-14, -14], [14, 14], [0, -8], [0, 8]],
+  smoke: [[0, 18], [0, -18], [-24, 0]],
+  vision: [[0, -24], [0, 24]]
+};
+
+// ---------- Mapa 5: PORTO (contêineres e guindaste) ----------
+const porto = {
+  id: 'porto',
+  name: 'PORTO',
+  desc: 'Corredores de contêineres, pilar central alto',
+  ground: [150, 180],
+  tSpawn: { x: -58, z: -72 },
+  ctSpawn: { x: 58, z: 72 },
+  sites: { A: { x: -42, z: 36 }, B: { x: 42, z: -36 } },
+  blocks: [
+    // Perímetro
+    [-72, 0, 2, 5, 180, G], [72, 0, 2, 5, 180, G],
+    [0, -90, 150, 5, 2, G], [0, 90, 150, 5, 2, G],
+
+    // Fileiras de contêineres (corredores entre elas)
+    [0, -10, 26, 2.6, 5, 'azul'], [0, 14, 26, 2.6, 5, 'vermelho'],
+    [-24, 26, 5, 2.6, 22, 'azul'], [24, -26, 5, 2.6, 22, 'vermelho'],
+    [0, 38, 20, 2.6, 5, 'azul'], [0, -38, 20, 2.6, 5, 'vermelho'],
+    [-30, -14, 12, 2.6, 4, 'vermelho'], [30, 18, 12, 2.6, 4, 'azul'],
+
+    // Pilar alto no centro (marco do mapa)
+    [0, 0, 3, 7, 3, ME],
+
+    // Paredes com passagens entre as fileiras
+    [-36, 2, 8, 3.4, 2, T], [36, -2, 8, 3.4, 2, T],
+    [-12, -26, 2, 3.4, 16, T], [12, 30, 2, 3.4, 16, T],
+
+    // Site A (oeste-norte): contêineres ao redor, centro livre
+    [-52, 36, 4, 2.6, 10, 'vermelho'],
+    [-32, 44, 6, 1.2, 4, M],
+    [-42, 26, 5, 1.2, 3, 'azul'],
+
+    // Site B (leste-sul)
+    [52, -36, 4, 2.6, 10, 'azul'],
+    [32, -44, 6, 1.2, 4, M],
+    [42, -26, 5, 1.2, 3, 'vermelho'],
+
+    // Coberturas baixas
+    [-16, -22, 4, 1.2, 3, ME], [16, 24, 4, 1.2, 3, ME],
+    [-44, -6, 3, 1.4, 3, M], [44, 6, 3, 1.4, 3, M]
+  ],
+  cover: [[0, 0], [-42, 36], [42, -36], [0, -10], [0, 14]],
+  smoke: [[-20, 0], [20, 0], [0, 26]],
+  vision: [[0, 0], [-30, 20]]
+};
+
+export const MAPS = [poeira, estacao, usina, neve, porto];
 
 export const getMap = (id) => MAPS.find((m) => m.id === id) || MAPS[0];

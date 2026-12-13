@@ -207,11 +207,13 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
               <button class="bf-dif" data-k="team" data-v="normal">NORMAL</button>
               <button class="bf-dif" data-k="team" data-v="dificil">DIFÍCIL</button>
             </div>
-            <div class="bf-dif-row"><span>MAPA DO CS</span>
+            <div class="bf-dif-row" style="flex-wrap:wrap;"><span>MAPA DO CS</span>
               <button class="bf-dif" data-k="csMap" data-v="auto">ALEATÓRIO</button>
               <button class="bf-dif" data-k="csMap" data-v="poeira">POEIRA</button>
               <button class="bf-dif" data-k="csMap" data-v="estacao">ESTAÇÃO</button>
               <button class="bf-dif" data-k="csMap" data-v="usina">USINA</button>
+              <button class="bf-dif" data-k="csMap" data-v="neve">NEVE ❄</button>
+              <button class="bf-dif" data-k="csMap" data-v="porto">PORTO</button>
             </div>
           </div>
           <button class="bf-tile bf-mode bf-cfg" data-mode="sobrevivencia">
