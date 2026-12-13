@@ -90,6 +90,7 @@ const CSS = `
 .bf-net-code{font-size:34px;font-weight:900;letter-spacing:8px;text-align:center;color:#ffc94d;
   background:#0b1218cc;border:2px dashed #ffc94d;border-radius:10px;padding:10px;}
 .bf-net-status{font-size:13px;min-height:38px;color:#ffd98a;line-height:1.45;white-space:pre-line;}
+.bf-net-label{font:800 12px system-ui,Arial,sans-serif;letter-spacing:1px;color:#ffc94d;}
 @media (max-width:700px){
   .bf-body{flex-direction:column;overflow:auto;}
   .bf-side{width:100%;flex-direction:row;}
@@ -194,18 +195,20 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
       <div class="bf-view" id="bf-online-view">
         <div class="bf-net-panel">
           <h3>MATA-MATA ONLINE (WI-FI)</h3>
-          <p>1) O host roda <b>npm run lan</b> no PC/celular e deixa o terminal aberto.
-          2) Todos no <b>mesmo Wi-Fi</b> abrem o endereço mostrado (recomendado), <b>ou</b>,
-          se estiverem no APK, preenchem o campo IP do host abaixo.
-          3) O host toca em CRIAR SALA e passa o código aos amigos.</p>
+          <p>O servidor precisa estar ligado (<b>npm run lan</b>) em algum aparelho da rede e todos
+          no <b>mesmo Wi-Fi</b>. No APK: preencha o IP do host no passo 1, depois toque em
+          CRIAR SALA (passo 2) ou digite o código e toque em ENTRAR (passo 3).</p>
+          <div class="bf-net-label">1) SERVIDOR DO HOST (IP:PORTA)</div>
+          <input class="bf-net-input" id="bf-host-addr" maxlength="40"
+            placeholder="Ex.: 192.168.18.7:8080 — obrigatório no APK"
+            autocomplete="off" style="text-transform:none">
+          <div class="bf-net-label">2) CRIAR UMA SALA NOVA</div>
           <button class="bf-net-btn" id="bf-host-btn">CRIAR SALA</button>
           <div class="bf-net-code" id="bf-room-code" style="display:none"></div>
+          <div class="bf-net-label">3) OU ENTRAR COM O CÓDIGO DA SALA</div>
           <input class="bf-net-input" id="bf-join-code" maxlength="5" placeholder="CÓDIGO DA SALA"
             autocomplete="off" autocapitalize="characters">
           <button class="bf-net-btn alt" id="bf-join-btn">ENTRAR NA SALA</button>
-          <input class="bf-net-input" id="bf-host-addr" maxlength="40"
-            placeholder="IP do host:porta — obrigatório no APK (ex.: 192.168.0.10:8080)"
-            autocomplete="off" style="text-transform:none">
           <div class="bf-net-status" id="bf-online-status"></div>
           <button class="bf-back" id="bf-online-back">VOLTAR</button>
         </div>
@@ -297,6 +300,17 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
   try {
     hostAddrInput.value = localStorage.getItem(HOST_KEY) || '';
   } catch (err) { /* sem armazenamento, vale só nesta sessão */ }
+  // No APK (página em localhost sem porta) não há servidor "na mesma página":
+  // é preciso informar onde o servidor LAN está rodando. Se nada foi salvo,
+  // sugiro o endereço do host atual (pode ser apagado/trocado no campo).
+  const isApkLike = (() => {
+    try {
+      const l = window.location;
+      return !/^https?:$/.test(l.protocol) ||
+        ((l.hostname === 'localhost' || l.hostname === '127.0.0.1') && !l.port);
+    } catch (err) { return false; }
+  })();
+  if (!hostAddrInput.value && isApkLike) hostAddrInput.value = '192.168.18.7:8080';
   const saveHost = () => {
     try { localStorage.setItem(HOST_KEY, hostAddrInput.value.trim()); } catch (err) { }
   };
@@ -311,7 +325,19 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
     }
   };
 
+  // No APK, criar/entrar sem o IP do host nem tenta conectar: avisa antes.
+  const faltaHost = () => {
+    if (hostAddrInput.value.trim() || !isApkLike) return false;
+    setOnlineStatus(
+      'Falta o IP do host! Preencha o 1º campo ("IP:PORTA", ex.: 192.168.18.7:8080) ' +
+      'com o endereço de quem rodou "npm run lan" e toque de novo.'
+    );
+    hostAddrInput.focus();
+    return true;
+  };
+
   root.querySelector('#bf-host-btn').addEventListener('click', () => {
+    if (faltaHost()) return;
     setOnlineStatus('Criando a sala…');
     onOnline?.({
       action: 'create',
@@ -325,6 +351,7 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
       setOnlineStatus('Digite o código da sala (5 letras/números).');
       return;
     }
+    if (faltaHost()) return;
     setOnlineStatus('Entrando na sala…');
     onOnline?.({
       action: 'join',
