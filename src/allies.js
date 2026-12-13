@@ -3,6 +3,8 @@
 // 30 segundos: o aliado vivo mais perto corre até ele, cria uma cobertura de gelo e
 // reanima. Quem não for resgatado a tempo morre de vez.
 
+import { loadSettings } from './settings.js';
+
 const ROLES = ['ataque', 'cobertura', 'flanco'];
 const LEASH = 26;          // distância máxima do jogador antes de voltar a acompanhar
 const SHOOT_RANGE = 30;
@@ -78,9 +80,11 @@ export class Allies {
     part(group, this.skinMat, 0, 1.85, 0, 0.42, 0.42, 0.42);
     part(group, this.vestMat, 0, 2.06, 0.02, 0.44, 0.12, 0.44);
     // Gorro de Papai Noel (edição de Natal), com as cores do time no pompom
-    part(group, this.accentMat, 0, 2.12, 0, 0.48, 0.15, 0.48);
-    part(group, this.accentMat, 0.03, 2.33, 0.02, 0.4, 0.32, 0.4);
-    part(group, this.packMat, 0.2, 2.52, 0.05, 0.16, 0.16, 0.16);
+    if (loadSettings().natal !== 'nao') {
+      part(group, this.accentMat, 0, 2.12, 0, 0.48, 0.15, 0.48);
+      part(group, this.accentMat, 0.03, 2.33, 0.02, 0.4, 0.32, 0.4);
+      part(group, this.packMat, 0.2, 2.52, 0.05, 0.16, 0.16, 0.16);
+    }
     part(group, this.accentMat, 0, 1.2, -0.235, 0.19, 0.2, 0.025);
 
     const arm = new THREE.Group();

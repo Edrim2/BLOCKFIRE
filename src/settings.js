@@ -9,7 +9,8 @@ const DEFAULTS = {
   volume: 80,
   quality: 'alto',
   scale: 75,
-  view: 160
+  view: 160,
+  natal: 'sim'
 };
 
 export function loadSettings() {
@@ -259,6 +260,17 @@ export function createSettings({
     20,
     v => `${v} m`
   );
+
+  // Tema de Natal (neve, decoração e gorros). Vale na próxima partida.
+  select('natal', 'Tema de Natal', [
+    ['sim', 'Ligado 🎄'],
+    ['nao', 'Desligado']
+  ]);
+  box.appendChild(el(
+    'div',
+    'font-size:12px;opacity:.75;margin:-6px 0 12px;',
+    'Desligar troca o mapa para o dia comum (céu, chão e árvores).'
+  ));
 
   // Editar HUD.
   const hudBtn = el(

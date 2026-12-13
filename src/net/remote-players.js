@@ -8,6 +8,7 @@
 // ao andar, abaixa ao agachar/deslizar e cai ao morrer.
 
 import { skinById } from '../progression.js';
+import { loadSettings } from '../settings.js';
 
 const SKINS = [
   { jacket: 0xc1272d, pants: 0x274b73 }, // vermelho natal
@@ -146,10 +147,12 @@ export class RemotePlayers {
     this.part(body, 0x2a2a2a, 0, 0.84, 0, 0.72, 0.1, 0.42);
     this.part(body, 0xffc94d, 0, 0.84, -0.22, 0.16, 0.1, 0.03);
     this.part(body, skinTone, 0, 1.85, 0, 0.42, 0.42, 0.42);
-    this.part(body, 0xf5f5f5, 0, 1.66, -0.19, 0.38, 0.36, 0.1); // barba
-    this.part(body, hatRed, 0, 2.12, 0, 0.5, 0.16, 0.5);        // faixa do gorro
-    this.part(body, hatRed, 0.04, 2.34, 0.02, 0.42, 0.34, 0.42); // copa
-    this.part(body, 0xffffff, 0.24, 2.5, 0.06, 0.17, 0.17, 0.17); // pompom
+    if (loadSettings().natal !== 'nao') {
+      this.part(body, 0xf5f5f5, 0, 1.66, -0.19, 0.38, 0.36, 0.1); // barba
+      this.part(body, hatRed, 0, 2.12, 0, 0.5, 0.16, 0.5);        // faixa do gorro
+      this.part(body, hatRed, 0.04, 2.34, 0.02, 0.42, 0.34, 0.42); // copa
+      this.part(body, 0xffffff, 0.24, 2.5, 0.06, 0.17, 0.17, 0.17); // pompom
+    }
 
     // Braço direito com arma (gira com a mira) + flash do disparo
     const arm = new THREE.Group();
