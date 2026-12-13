@@ -17,6 +17,11 @@ import { loadProgress, saveProgress } from './save.js';
 import { showLogin } from './login.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
 import { createNexoraAssistant } from './nexora/assistant.js';
+import { assertDevAccess } from './devgate.js';
+
+// Build DEV: pede a senha do desenvolvedor antes de tudo (na versão
+// normal retorna na hora; senha errada fecha o app — ver devgate.js).
+await assertDevAccess();
 
 // Física (escombros). Se o CDN falhar, o jogo continua sem física.
 let CANNON = null;

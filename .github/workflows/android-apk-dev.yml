@@ -1,0 +1,157 @@
+name: Build BLOCKFIRE APK (DEV)
+
+# Versão de desenvolvedor: mesmo jogo, mas abre pedindo a senha
+# (src/devgate.js). Artefato separado para não misturar com a versão normal.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, arrumando]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar dependências
+        run: npm install
+        env:
+          # O Electron só é usado no build do Windows: evita baixar ~100 MB no build do APK
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+      - name: Preparar jogo (build DEV)
+        run: npm run build:dev
+
+      - name: Conferir que o jogo foi copiado
+        run: |
+          head -3 www/index.html
+          test -f www/src/main.js
+          grep -q "DEV_MODE = true" www/src/devgate.js && echo "Portão DEV ligado"
+          echo "www/ pronta para o Capacitor"
+
+
+      - name: Mostrar alterações deste build
+        run: |
+          echo "=========================================="
+          echo "Commit que está sendo construído:"
+          git log -1 --pretty='%h %s'
+          echo ""
+          echo "Arquivos alterados neste commit:"
+          git show --stat --oneline --format="" HEAD
+          echo ""
+          echo "Últimos commits da branch:"
+          git log --oneline -5
+          echo "=========================================="
+
+      - name: Rodar testes
+        run: npm test
+
+      - name: Adicionar Android
+        run: npx cap add android
+
+      - name: Sincronizar Android
+        run: npx cap sync android
+
+      - name: Aplicar ícone da logo
+        run: |
+          B=assets/branding
+          declare -A LEGACY=( [mdpi]=48 [hdpi]=72 [xhdpi]=96 [xxhdpi]=144 [xxxhdpi]=192 )
+          for d in "${!LEGACY[@]}"; do
+            dir=android/app/src/main/res/mipmap-$d
+            mkdir -p "$dir"
+            cp "$B/icone-${LEGACY[$d]}.png" "$dir/ic_launcher.png"
+            cp "$B/icone-${LEGACY[$d]}.png" "$dir/ic_launcher_round.png"
+            cp "$B/fg-$d.png" "$dir/ic_launcher_foreground.png"
+          done
+          mkdir -p android/app/src/main/res/values
+          printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources>' '    <color name="ic_launcher_background">#1C2A33</color>' '</resources>' > android/app/src/main/res/values/ic_launcher_background.xml
+          echo "Ícones aplicados"
+
+      - name: Travar em paisagem
+        run: |
+          python3 - << 'PY'
+          import re, pathlib
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          new, n = re.subn(
+              r'(<activity\b[^>]*android:name="\.MainActivity")',
+              r'\1 android:screenOrientation="landscape"',
+              s, count=1)
+          assert n == 1, 'MainActivity nao encontrada no AndroidManifest.xml'
+          p.write_text(new)
+          print('Orientacao travada em paisagem')
+          PY
+
+      - name: Permitir WebSocket local (Wi-Fi)
+        run: |
+          python3 - << 'PY'
+          import re, pathlib
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          if 'usesCleartextTraffic' not in s:
+              new, n = re.subn(r'(<application\b[^>]*?)(\s*>)', r'\1 android:usesCleartextTraffic="true"\2', s, count=1)
+              assert n == 1, '<application> nao encontrada no AndroidManifest.xml'
+              p.write_text(new)
+          print('Conexao local (ws:// na rede Wi-Fi) permitida no APK')
+          PY
+
+      - name: Cache das dependências do Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/build.gradle', 'android/app/build.gradle', 'android/variables.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Rotular o app como DEV
+        run: |
+          python3 - << 'PY'
+          import pathlib
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          new = s.replace('android:label="@string/app_name"', 'android:label="BLOCKFIRE DEV"')
+          assert new != s, 'android:label não encontrado no AndroidManifest.xml'
+          p.write_text(new)
+          print('App rotulado como BLOCKFIRE DEV')
+          PY
+
+      - name: Construir APK
+        run: |
+          cd android
+          chmod +x gradlew
+          for i in 1 2 3; do
+            if ./gradlew assembleDebug; then
+              break
+            fi
+            if [ "$i" = "3" ]; then
+              echo "Gradle falhou nas 3 tentativas."
+              exit 1
+            fi
+            echo "Gradle falhou (tentativa $i/3) — aguardando e tentando de novo..."
+            sleep $((i * 30))
+          done
+
+      - name: Disponibilizar APK DEV
+        uses: actions/upload-artifact@v4
+        with:
+          name: BLOCKFIRE-APK-DEV
+          path: android/app/build/outputs/apk/debug/app-debug.apk
