@@ -64,6 +64,8 @@ test('online LAN: sala, posição, dano, morte, placar e renascimento', async ()
     const created = await pCreated;
     assert.match(created.code, /^[A-Z2-9]{5}$/);
     assert.ok(created.spawn && Number.isFinite(created.spawn.x));
+    assert.equal(created.isHost, true);
+    assert.equal(created.started, false);
     const hostId = created.id;
 
     const guest = await open(url);
@@ -74,6 +76,8 @@ test('online LAN: sala, posição, dano, morte, placar e renascimento', async ()
     const joined = await pJoined;
     const peer = await pPeerJoined;
     assert.equal(joined.players.length, 2);
+    assert.equal(joined.isHost, false);
+    assert.equal(joined.started, false);
     assert.equal(peer.player.name, 'Convidado');
     const guestId = joined.id;
     assert.notEqual(guestId, hostId);
@@ -84,6 +88,31 @@ test('online LAN: sala, posição, dano, morte, placar e renascimento', async ()
     const pErr = nextType(stranger, 'error');
     stranger.send(JSON.stringify({ type: 'join', code: 'ZZZZZ', name: 'X' }));
     assert.match((await pErr).message, /não encontrada/i);
+
+    // Lobby: antes do host começar, posição do guest não é repassada
+    let stateVeio = false;
+    const onStateEarly = (raw) => {
+      try {
+        if (JSON.parse(raw.toString()).type === 'state') stateVeio = true;
+      } catch {}
+    };
+    host.on('message', onStateEarly);
+    guest.send(JSON.stringify({
+      type: 'state', x: created.spawn.x + 2, y: 0, z: created.spawn.z,
+      yaw: 1.2, pitch: 0.1, crouch: false, aim: true, weapon: 2, walking: true
+    }));
+    // Convidado também não consegue começar a partida
+    guest.send(JSON.stringify({ type: 'start' }));
+    await new Promise((r) => setTimeout(r, 180));
+    host.off('message', onStateEarly);
+    assert.equal(stateVeio, false);
+
+    // Host começa: todos recebem match-start
+    const pStartHost = nextType(host, 'match-start');
+    const pStartGuest = nextType(guest, 'match-start');
+    host.send(JSON.stringify({ type: 'start' }));
+    await pStartHost;
+    await pStartGuest;
 
     // Guest manda posição; host recebe (e o guest NÃO recebe a própria)
     const pState = nextType(host, 'state');

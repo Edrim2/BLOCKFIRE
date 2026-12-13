@@ -382,6 +382,162 @@ function setBoardLabel(text) {
   if (boardLabelEl) boardLabelEl.textContent = text;
 }
 
+// ---------- Lobby online: sala de espera antes da partida ----------
+// Depois de criar/entrar, todo mundo fica aqui vendo quem chegou; só o host
+// tem o botão de começar (no LAN o servidor avisa todo mundo; na internet o
+// host avisa pelos canais WebRTC). Quem entra numa sala já começada vai
+// direto para o jogo.
+let lobbyEl = null;
+let lobbyListEl = null;
+let lobbyStartBtn = null;
+let lobbyWaitEl = null;
+let lobbyCode = '';
+let lobbyIsHost = false;
+
+function ensureLobby() {
+  if (lobbyEl) return lobbyEl;
+  lobbyEl = document.createElement('div');
+  lobbyEl.id = 'online-lobby';
+  lobbyEl.style.cssText =
+    'position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;' +
+    'background:rgba(8,14,20,.55);font-family:system-ui,Arial,sans-serif;color:#fff;';
+  const panel = document.createElement('div');
+  panel.style.cssText =
+    'width:min(420px,92vw);max-height:88vh;overflow:auto;background:#160b12f2;' +
+    'border:2px solid #ffc94d;border-radius:14px;padding:18px;';
+  panel.innerHTML =
+    '<h2 style="margin:0 0 4px;font-size:19px;letter-spacing:2px;">SALA <span id="lobby-code"></span></h2>' +
+    '<div id="lobby-mode" style="font-size:12px;opacity:.75;letter-spacing:1px;margin-bottom:12px;"></div>' +
+    '<div class="bf-net-label" style="margin-bottom:8px;">JOGADORES NA SALA</div>' +
+    '<div id="lobby-players"></div>' +
+    '<p id="lobby-wait" style="font-size:13px;color:#ffd98a;min-height:34px;line-height:1.45;"></p>' +
+    '<button id="lobby-start" style="width:100%;padding:14px;border:0;border-radius:10px;' +
+    'background:#c1272d;color:#fff;font:900 15px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;">COMEÇAR PARTIDA</button>' +
+    '<button id="lobby-leave" style="width:100%;padding:11px;margin-top:8px;border:0;border-radius:10px;' +
+    'background:#ffffff1a;color:#fff;font:800 13px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;">SAIR DA SALA</button>';
+  lobbyEl.appendChild(panel);
+  document.body.appendChild(lobbyEl);
+  lobbyListEl = panel.querySelector('#lobby-players');
+  lobbyStartBtn = panel.querySelector('#lobby-start');
+  lobbyWaitEl = panel.querySelector('#lobby-wait');
+  lobbyStartBtn.addEventListener('click', () => onlineClient?.startMatch?.());
+  panel.querySelector('#lobby-leave').addEventListener('click', () => {
+    onlineClient?.close();
+    location.reload();
+  });
+  return lobbyEl;
+}
+
+function refreshLobby() {
+  if (!lobbyListEl) return;
+  lobbyListEl.replaceChildren();
+  for (const p of onlineScores) {
+    const row = document.createElement('div');
+    row.style.cssText =
+      'display:flex;justify-content:space-between;padding:8px 2px;border-bottom:1px solid #ffffff1f;font-size:14px;';
+    const name = document.createElement('span');
+    name.textContent = p.name + (p.id === onlineId ? ' (você)' : '') + (p.alive === false ? ' · morto' : '');
+    const score = document.createElement('b');
+    score.style.color = '#b7ff8a';
+    score.textContent = `${p.kills ?? 0} × ${p.deaths ?? 0}`;
+    row.append(name, score);
+    lobbyListEl.appendChild(row);
+  }
+  if (!onlineScores.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'padding:8px 2px;font-size:14px;opacity:.75;';
+    empty.textContent = 'Carregando jogadores…';
+    lobbyListEl.appendChild(empty);
+  }
+}
+
+function showLobby(code, isHost, isWan) {
+  ensureLobby();
+  lobbyCode = code || '';
+  lobbyIsHost = !!isHost;
+  lobbyEl.querySelector('#lobby-code').textContent = lobbyCode;
+  lobbyEl.querySelector('#lobby-mode').textContent = isWan
+    ? 'INTERNET · CADA UM NO SEU WI-FI'
+    : 'MESMO WI-FI (LAN)';
+  lobbyStartBtn.style.display = lobbyIsHost ? 'block' : 'none';
+  lobbyWaitEl.textContent = lobbyIsHost
+    ? 'Você é o host: passe o código aos amigos e toque em COMEÇAR quando estiverem prontos.'
+    : 'Aguardando o host começar a partida…';
+  refreshLobby();
+  lobbyEl.style.display = 'flex';
+}
+
+function hideLobby() {
+  if (lobbyEl) lobbyEl.style.display = 'none';
+}
+
+// Começa a partida para este aparelho (chamado pelo aviso do host/servidor).
+function beginOnlineMatch() {
+  if (started) return;
+  hideLobby();
+  matchStart = performance.now();
+  started = true;
+  paused = false;
+  message.textContent = '';
+  mainMenu.hide();
+  controls.activate();
+  const statusLine = document.querySelector('#status-line');
+  if (statusLine) statusLine.textContent = `SALA ${lobbyCode} · NATAL`;
+  showMsg(`SALA ${lobbyCode} — boa caçada!`, 4000);
+}
+
+// ---------- Minimapa (canto, sem girar: norte para cima) ----------
+const minimapEl = document.querySelector('#minimap');
+const minimapCtx = minimapEl?.getContext('2d');
+let minimapT = 0;
+
+function drawMinimap() {
+  if (!minimapCtx) return;
+  const W = minimapEl.width;
+  const H = minimapEl.height;
+  const toMap = (x, z) => [
+    Math.max(4, Math.min(W - 4, ((x + 200) / 400) * W)),
+    Math.max(4, Math.min(H - 4, ((z + 200) / 400) * H))
+  ];
+  const ctx = minimapCtx;
+  ctx.fillStyle = 'rgba(8,18,28,.72)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,.14)';
+  ctx.lineWidth = 1;
+  for (const v of [-100, 0, 100]) {
+    const [gx] = toMap(v, 0);
+    const [, gy] = toMap(0, v);
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+  }
+  const dot = (x, z, color, r = 3) => {
+    const [mx, my] = toMap(x, z);
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(mx, my, r, 0, Math.PI * 2); ctx.fill();
+  };
+  if (mode === 'online') {
+    for (const a of remotePlayers.map.values()) {
+      if (a.alive) dot(a.tx, a.tz, '#ffb020');
+    }
+  } else {
+    if (mode !== 'cs') {
+      for (const e of enemies.list) if (e.alive) dot(e.x, e.z, '#ff5252');
+    }
+    for (const a of enemies.allies || []) if (!a.dead) dot(a.x, a.z, '#69f0ae');
+  }
+  // Jogador: bolinha branca com risquinho para onde está olhando
+  const [px, py] = toMap(camera.position.x, camera.position.z);
+  const fx = -Math.sin(controls.yaw);
+  const fz = -Math.cos(controls.yaw);
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(px, py);
+  ctx.lineTo(px + fx * 11, py + fz * 11);
+  ctx.stroke();
+  dot(camera.position.x, camera.position.z, '#ffffff', 4);
+}
+
 function onlineTeleport(spawn) {
   player.frozen = false;
   player.velocity.set(0, 0, 0);
@@ -401,6 +557,7 @@ function onlineTeleport(spawn) {
 }
 
 function onlineEndScreen(text) {
+  hideLobby();
   started = false;
   controls.deactivate();
   message.textContent = text;
@@ -448,6 +605,10 @@ async function startOnline({ action, code, host, name }) {
       if (m.scoreboard) onlineScores = m.scoreboard;
       showMsg('Um jogador saiu da sala');
     });
+    // No lobby, a lista de jogadores se atualiza junto com o placar.
+    const refreshLobbySoon = () => refreshLobby();
+    onlineClient.on('player-joined', refreshLobbySoon);
+    onlineClient.on('player-left', refreshLobbySoon);
     onlineClient.on('shot', (m) => {
       remotePlayers.showShot(m.id, m.from, m.end);
       const d = Math.hypot(
@@ -481,7 +642,8 @@ async function startOnline({ action, code, host, name }) {
       showMsg(m.text, 2600);
       if (m.killerId === onlineId) jingleThrottled();
     });
-    onlineClient.on('scoreboard', (m) => { onlineScores = m.players || []; });
+    onlineClient.on('scoreboard', (m) => { onlineScores = m.players || []; refreshLobby(); });
+    onlineClient.on('match-start', () => beginOnlineMatch());
     onlineClient.on('close', () => {
       if (mode === 'online' && started) {
         onlineEndScreen('Conexão perdida com a sala. Toque para voltar ao menu.');
@@ -502,22 +664,16 @@ async function startOnline({ action, code, host, name }) {
     onlineAlive = true;
     onlineTeleport(joined.spawn);
 
-    matchStart = performance.now();
-    started = true;
-    paused = false;
-    message.textContent = '';
-    mainMenu.hide();
-    controls.activate();
-
-    const statusLine = document.querySelector('#status-line');
-    if (statusLine) statusLine.textContent = `SALA ${joined.code} · NATAL`;
-
-    if (action === 'create') {
-      showMsg(`SALA ${joined.code} CRIADA — passe o código aos amigos!`, 6000);
+    // Lobby: quem entrou numa sala já começada entra direto no jogo;
+    // os demais esperam o host apertar COMEÇAR PARTIDA.
+    if (joined.started) {
+      lobbyCode = joined.code;
+      beginOnlineMatch();
     } else {
-      showMsg(`Na sala ${joined.code}! Boa caçada de Natal!`);
+      showLobby(joined.code, joined.isHost, isWan);
     }
   } catch (err) {
+    hideLobby();
     onlineClient?.close();
     onlineClient = null;
     mainMenu.setOnlineStatus(`Não conectou: ${err.message}`);
@@ -703,6 +859,8 @@ function loop(now) {
 
   snowfall.update(dt, camera);
 
+  if (minimapEl) minimapEl.style.display = started ? 'block' : 'none';
+
   if (started && !paused) {
     controls.update(dt);
     if (!down && !onlineDown) {
@@ -746,6 +904,12 @@ function loop(now) {
         message.style.cursor = 'pointer';
         message.onclick = () => location.reload();
       }
+    }
+    // Minimapa: redesenha umas 10 vezes por segundo
+    minimapT += dt;
+    if (minimapT >= 0.1) {
+      minimapT = 0;
+      drawMinimap();
     }
     if (mode === 'online') {
       remotePlayers.update(dt);

@@ -127,6 +127,11 @@ export class OnlineClient {
     return this.request({ type: 'join', code, name }, 'joined');
   }
 
+  // Host pede o começo da partida (o servidor avisa todo mundo).
+  startMatch() {
+    this.send({ type: 'start' });
+  }
+
   sendState(state) {
     this.send({ type: 'state', ...state });
   }

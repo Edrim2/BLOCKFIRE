@@ -226,11 +226,13 @@ export function startLanGame(server, opts = {}) {
       if (msg.type === 'create') {
         if (ws._bfRoom) return send(ws, { type: 'error', message: 'Você já está em uma sala.' });
         const code = makeCode();
-        const room = { code, players: new Map() };
+        const room = { code, players: new Map(), hostId: null, started: false };
         rooms.set(code, room);
         const { player, spawn } = addPlayer(ws, room, sanitizeName(msg.name));
+        room.hostId = player.id;
         send(ws, {
           type: 'created', code, id: player.id, spawn,
+          isHost: true, started: false,
           players: [publicPlayer(player)],
           scoreboard: scoreboard(room)
         });
@@ -248,6 +250,7 @@ export function startLanGame(server, opts = {}) {
         const { player, spawn } = addPlayer(ws, room, sanitizeName(msg.name));
         send(ws, {
           type: 'joined', code, id: player.id, spawn,
+          isHost: player.id === room.hostId, started: room.started,
           players: [...room.players.values()].map(publicPlayer),
           scoreboard: scoreboard(room)
         });
@@ -259,6 +262,16 @@ export function startLanGame(server, opts = {}) {
       if (!room) return;
       const player = room.players.get(ws._bfPlayerId);
       if (!player) return;
+
+      // Lobby: só o host (quem criou a sala) começa a partida, e o jogo
+      // (posições/tiros/dano) só vale depois que ela começou.
+      if (msg.type === 'start') {
+        if (player.id !== room.hostId || room.started) return;
+        room.started = true;
+        broadcast(room, { type: 'match-start' });
+        return;
+      }
+      if (!room.started) return;
 
       if (msg.type === 'state') {
         const now = Date.now();

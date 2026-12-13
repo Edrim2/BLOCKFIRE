@@ -96,6 +96,7 @@ export class WanClient {
     this.conn = null; // convidado: conexão com o host
     this.hostConnByPeer = new Map(); // host: peerId do convidado -> conexão
     this._joined = null;
+    this._matchStarted = false;
     this._pending = null; // {resolve,reject} da conexão atual
     this._closing = false;
     this._respawnTimer = null;
@@ -187,6 +188,8 @@ export class WanClient {
       id: this.id,
       code: this.code,
       spawn,
+      isHost: true,
+      started: false,
       players: [],
       scoreboard: this._scoreboard()
     };
@@ -231,6 +234,7 @@ export class WanClient {
         yourId: id,
         code: this.code,
         spawn: player.spawn,
+        started: this._matchStarted,
         players: joinedPlayers,
         scoreboard: this._scoreboard()
       });
@@ -328,6 +332,8 @@ export class WanClient {
         id: this.id,
         code: this.code,
         spawn: msg.spawn || WAN_SPAWNS[0],
+        isHost: false,
+        started: !!msg.started,
         players: msg.players || [],
         scoreboard: msg.scoreboard || this._scoreboard()
       };
@@ -352,6 +358,9 @@ export class WanClient {
         p.z = Number(msg.state?.z);
       }
       this.emit('state', { ...(msg.state || {}), id: from });
+    } else if (msg.kind === 'match-start') {
+      this._matchStarted = true;
+      this.emit('match-start', {});
     } else if (msg.kind === 'shot') {
       this.emit('shot', { id: from, from: msg.shotFrom, end: msg.end });
     } else if (msg.kind === 'hit') {
@@ -459,6 +468,15 @@ export class WanClient {
     if (name) this.name = sanitizeName(name);
     if (!this._joined) await this._startGuest();
     return this._joined;
+  }
+
+  // Host começa a partida: avisa a si mesmo (via evento) e aos convidados.
+  startMatch() {
+    if (!this.isHost || this._closing || this._matchStarted) return;
+    this._matchStarted = true;
+    if (this._joined) this._joined.started = true;
+    this.emit('match-start', {});
+    this._broadcast({ kind: 'match-start', from: this.id });
   }
 
   sendState(state) {
