@@ -237,12 +237,14 @@ export class Enemies {
     }
   }
 
-  // Chamado pela arma quando o tiro acerta uma hitbox
-  applyHit(obj, damage) {
+  // Chamado pela arma quando o tiro acerta uma hitbox.
+  // byPlayer=false para tiros de aliados/bots: o abate não é do jogador
+  // (não infla placar nem XP).
+  applyHit(obj, damage, byPlayer = true) {
     const e = obj.userData.enemy;
     if (!e || e.dead) return false;
     if (e.down) {
-      this.finishDowned(e);
+      this.finishDowned(e, byPlayer);
       return true;
     }
     if (!e.alive) return false;
@@ -257,7 +259,7 @@ export class Enemies {
 
     // Levou tiro: fica em alerta para criar uma parede de gelo
     e.underFire = 2;
-    if (e.hp <= 0) this.kill(e);
+    if (e.hp <= 0) this.kill(e, byPlayer);
     return e.hp <= 0;
   }
 
@@ -364,7 +366,7 @@ export class Enemies {
     }
   }
 
-  kill(e) {
+  kill(e, byPlayer = true) {
     if (this.downMode) {
       // Squad: cai e espera socorro por 30 segundos
       e.alive = false;
@@ -378,17 +380,17 @@ export class Enemies {
     e.alive = false;
     e.deathT = 0;
     this.hitboxes = this.hitboxes.filter(h => h.userData.enemy !== e);
-    this.state.kills++;
+    if (byPlayer) this.state.kills++;
   }
 
   // Caído que leva outro tiro morre de vez
-  finishDowned(e) {
+  finishDowned(e, byPlayer = true) {
     e.down = false;
     e.dead = true;
     e.alive = false;
     if (e.rescuer) e.rescuer.rescueTarget = null;
     this.hitboxes = this.hitboxes.filter(h => h.userData.enemy !== e);
-    this.state.kills++;
+    if (byPlayer) this.state.kills++;
   }
 
   // Socorrista: o inimigo vivo mais perto de cada caído (sem repetir socorristas)
@@ -791,7 +793,7 @@ damagePlayer(amount) {
             e.dead = true;
             if (e.rescuer) e.rescuer.rescueTarget = null;
             this.hitboxes = this.hitboxes.filter(h => h.userData.enemy !== e);
-            this.state.kills++;
+            // Morreu porque o socorro não chegou: não conta como abate do jogador
           }
         } else if (e.deathT >= REVIVE_DELAY && !this.noRevive) {
           this.revive(e);

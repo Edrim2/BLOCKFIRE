@@ -1,5 +1,5 @@
 {
-  "version": "1.2.2",
-  "changelog": "Correção: botão CONFIG da tela inicial agora abre as configurações (a tela ficava atrás do menu)",
-  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v1.2.2/BLOCKFIRE-v1.2.2.apk"
+  "version": "1.3.0",
+  "changelog": "Atualização pesada CS e Squad: abates de aliados não contam mais pro jogador, zona do Squad com dano progressivo/limite de tempo/minimapa, minimapa certo no CS e Squad, letras A/B nos sites e placar com quem está em pé",
+  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v1.3.0/BLOCKFIRE-v1.3.0.apk"
 }
