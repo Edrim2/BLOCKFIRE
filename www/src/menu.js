@@ -250,6 +250,14 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
   }
   refreshStats();
 
+  // Botões da tela inicial / modos
+  root.querySelector('#bf-play').addEventListener('click', () => showView('modes', root));
+  root.querySelector('#bf-back').addEventListener('click', () => showView('home', root));
+  root.querySelector('#bf-cfg').addEventListener('click', () => onSettings?.());
+  root.querySelector('#bf-guns').addEventListener('click', () => {
+    alert('PISTOLA: semiautomática, 12 balas, 40 de dano.\nRIFLE: automática (segure ATIRAR), 30 balas, 25 de dano.\nESPINGARDA: 6 projéteis, alcance curto, 22 de dano cada.\nTiro na cabeça dá dano dobrado.');
+  });
+
   for (const btn of modes.querySelectorAll('[data-mode]')) {
     if (btn.disabled) continue;
     btn.addEventListener('click', () => {
@@ -310,6 +318,7 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
   refreshStats();
 
   return {
+    setOnlineStatus,
     show() {
       const savedName = readName();
       if (savedName) {

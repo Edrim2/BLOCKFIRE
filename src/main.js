@@ -2,7 +2,10 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import { createWorld } from './world.js';
 import { Player } from './player.js';
 import { Controls } from './controls.js';
-import { Weapon, setVolume } from './weapons.js';
+import { Weapon, setVolume, jingleSound, remoteShotSound } from './weapons.js';
+import { createSnowfall, startDomSnow } from './christmas.js';
+import { OnlineClient } from './net/online.js';
+import { RemotePlayers } from './net/remote-players.js';
 import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
@@ -27,8 +30,8 @@ await loadProgress();
 const game = document.querySelector('#game');
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bc4d5);
-scene.fog = new THREE.Fog(0x9bc4d5, 45, 140);
+scene.background = new THREE.Color(0x93b4cc);
+scene.fog = new THREE.Fog(0xa9c3d9, 45, 140);
 
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 200);
 
@@ -41,10 +44,10 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
 game.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x657080, 2.0));
+scene.add(new THREE.HemisphereLight(0xeaf2fb, 0x66788a, 1.7));
 
-const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-sun.position.set(-20, 35, 15);
+const sun = new THREE.DirectionalLight(0xffd9a8, 1.35);
+sun.position.set(-25, 28, 10);
 scene.add(sun);
 
 const state = { hp: 100, kills: 0 };
@@ -110,6 +113,35 @@ weapon.onFireDamage = (x, z, radius, damage) => {
 
 const squad = createSquad(THREE, scene, world, state, camera);
 const csMode = createCS(THREE, scene, world, state, camera, sun, renderer);
+
+// Neve de Natal: 3D sobre a cidade (segue o jogador) + 2D sobre os menus
+const snowfall = createSnowfall(THREE, scene);
+const stopDomSnowFn = startDomSnow();
+let domSnowStopped = false;
+function stopMenuSnow() {
+  if (domSnowStopped) return;
+  domSnowStopped = true;
+  stopDomSnowFn();
+}
+
+// Online (Wi-Fi): avatares dos outros jogadores e ligação com as armas
+const remotePlayers = new RemotePlayers(THREE, scene);
+weapon.remoteHitboxes = remotePlayers.hitboxes;
+weapon.onHitRemote = (id, head, damage) => {
+  if (mode === 'online') onlineClient?.sendHit(id, damage, head);
+};
+weapon.onShotEnd = (info) => {
+  if (mode === 'online' && onlineAlive) onlineClient?.sendShot(info.from, info.end);
+};
+
+let lastJingleAt = 0;
+function jingleThrottled() {
+  const n = performance.now();
+  if (n - lastJingleAt < 2500) return;
+  lastJingleAt = n;
+  jingleSound();
+}
+weapon.onHitEnemy = (_head, killed) => { if (killed) jingleThrottled(); };
 const moneyEl = document.querySelector('#money');
 const dashBtn = document.querySelector('#dash');
 
@@ -214,7 +246,8 @@ const nexora = createNexoraAssistant({
       sobrevivencia: 'Sobrevivência',
       treino: 'Treino',
       squad: 'Squad',
-      cs: 'CS com bomba'
+      cs: 'CS com bomba',
+      online: 'Mata-mata online (Wi-Fi)'
     };
     return {
       mode: modeNames[mode] || mode,
@@ -278,10 +311,11 @@ const settingsMenu = createSettings({
   }
 });
 
-// Menu principal: JOGAR começa a partida
+// Menu principal: JOGAR começa a partida; MATA-MATA ONLINE abre a sala Wi-Fi
 const mainMenu = createMenu({
   onPlay: (mode, diff) => startGame(mode, diff),
-  onSettings: () => settingsMenu.show()
+  onSettings: () => settingsMenu.show(),
+  onOnline: (opts) => startOnline(opts)
 });
 
 // Modo atual: 'sobrevivencia' (inimigos) ou 'treino' (só alvos)
@@ -295,6 +329,10 @@ showLogin(() => mainMenu.show());
 
 function startGame(chosen, diff) {
   mode = chosen || 'sobrevivencia';
+  stopMenuSnow();
+  setBoardLabel('ABATES');
+  const statusLine = document.querySelector('#status-line');
+  if (statusLine) statusLine.textContent = 'BLOCKFIRE · NATAL';
   matchStart = performance.now();
   enemies.noRevive = mode === 'squad';
   if (mode !== 'squad') {
@@ -314,6 +352,7 @@ function startGame(chosen, diff) {
     moneyEl.style.display = 'none';
     player.setCrouch(false);
     player.allowDash = true;
+    player.allowSprint = true;
     player.allowParkour = true;
     if (dashBtn) dashBtn.textContent = 'DASH';
   }
@@ -326,6 +365,160 @@ function startGame(chosen, diff) {
   message.textContent = '';
   mainMenu.hide();
   controls.activate();
+}
+
+// ---------- Online (Wi-Fi): mata-mata sala criada pelo servidor LAN ----------
+// O servidor (npm run lan) guarda vida, abates/mortes e renascimento.
+// Este aparelho simula o próprio jogador; os outros chegam como avatares.
+let onlineClient = null;
+let onlineId = null;
+let onlineAlive = true;
+let onlineScores = [];
+let onlineStateT = 0;
+const boardLabelEl = document.querySelector('#board-label');
+
+function setBoardLabel(text) {
+  if (boardLabelEl) boardLabelEl.textContent = text;
+}
+
+function onlineTeleport(spawn) {
+  player.frozen = false;
+  player.velocity.set(0, 0, 0);
+  player.feetY = spawn.y || 0;
+  player.isSliding = false;
+  player.crouching = false;
+  camera.position.set(spawn.x, player.feetY + player.height, spawn.z);
+  controls.yaw = spawn.yaw || 0;
+  controls.pitch = 0;
+  controls.recoilTargetPitch = 0;
+  controls.recoilTargetYaw = 0;
+  controls.recoilCurrentPitch = 0;
+  controls.recoilCurrentYaw = 0;
+  controls.apply();
+  lastBase.copy(camera.position);
+  camOffset.set(0, 0, 0);
+}
+
+function onlineEndScreen(text) {
+  started = false;
+  controls.deactivate();
+  message.textContent = text;
+  message.style.pointerEvents = 'auto';
+  message.style.cursor = 'pointer';
+  message.onclick = () => location.reload();
+}
+
+async function startOnline({ action, code, host, name }) {
+  mode = 'online';
+  stopMenuSnow();
+  csMode.exit();
+  moneyEl.style.display = 'none';
+  player.setCrouch(false);
+  player.allowDash = true;
+  player.allowSprint = true;
+  player.allowParkour = true;
+  if (dashBtn) dashBtn.textContent = 'DASH';
+  setBoardLabel('ABATES × MORTES');
+  remotePlayers.clear();
+  onlineScores = [];
+  onlineAlive = true;
+  onlineId = null;
+
+  try {
+    mainMenu.setOnlineStatus('Conectando ao servidor Wi-Fi…');
+    onlineClient = new OnlineClient({ host });
+    onlineClient.on('state', (m) => {
+      if (m.id !== onlineId) remotePlayers.applyState(m);
+    });
+    onlineClient.on('player-joined', (m) => {
+      if (m.player && m.player.id !== onlineId) {
+        remotePlayers.add(m.player);
+        showMsg(`${m.player.name} entrou na sala`);
+      }
+      if (m.scoreboard) onlineScores = m.scoreboard;
+    });
+    onlineClient.on('player-left', (m) => {
+      remotePlayers.remove(m.id);
+      if (m.scoreboard) onlineScores = m.scoreboard;
+      showMsg('Um jogador saiu da sala');
+    });
+    onlineClient.on('shot', (m) => {
+      remotePlayers.showShot(m.id, m.from, m.end);
+      const d = Math.hypot(
+        camera.position.x - (m.from?.[0] || 0),
+        camera.position.z - (m.from?.[2] || 0)
+      );
+      remoteShotSound(d);
+    });
+    onlineClient.on('damage', (m) => {
+      state.hp = Math.max(0, m.hp);
+      if (enemies.flashEl) {
+        enemies.flashEl.style.opacity = '1';
+        requestAnimationFrame(() => { enemies.flashEl.style.opacity = '0'; });
+      }
+      shake = Math.max(shake, 0.18);
+    });
+    onlineClient.on('died', (m) => {
+      onlineAlive = false;
+      player.frozen = true;
+      showMsg(`Você morreu — renascendo em ${m.respawnIn}s`, 3200);
+    });
+    onlineClient.on('respawn', (m) => {
+      state.hp = 100;
+      onlineAlive = true;
+      onlineTeleport(m.spawn);
+      showMsg('Você renasceu! Boas festas, boa caçada!');
+    });
+    onlineClient.on('player-died', (m) => remotePlayers.setAlive(m.id, false));
+    onlineClient.on('player-respawned', (m) => remotePlayers.setAlive(m.id, true, m.spawn));
+    onlineClient.on('killfeed', (m) => {
+      showMsg(m.text, 2600);
+      if (m.killerId === onlineId) jingleThrottled();
+    });
+    onlineClient.on('scoreboard', (m) => { onlineScores = m.players || []; });
+    onlineClient.on('close', () => {
+      if (mode === 'online' && started) {
+        onlineEndScreen('Conexão perdida com a sala. Toque para voltar ao menu.');
+      }
+    });
+
+    await onlineClient.connect();
+    const joined = action === 'create'
+      ? await onlineClient.createRoom(name)
+      : await onlineClient.joinRoom(code, name);
+
+    onlineId = joined.id;
+    onlineScores = joined.scoreboard || [];
+    for (const p of joined.players || []) {
+      if (p.id !== onlineId) remotePlayers.add(p);
+    }
+    state.hp = 100;
+    onlineAlive = true;
+    onlineTeleport(joined.spawn);
+
+    matchStart = performance.now();
+    started = true;
+    paused = false;
+    message.textContent = '';
+    mainMenu.hide();
+    controls.activate();
+
+    const statusLine = document.querySelector('#status-line');
+    if (statusLine) statusLine.textContent = `SALA ${joined.code} · NATAL`;
+
+    if (action === 'create') {
+      showMsg(`SALA ${joined.code} CRIADA — passe o código aos amigos!`, 6000);
+    } else {
+      showMsg(`Na sala ${joined.code}! Boa caçada de Natal!`);
+    }
+  } catch (err) {
+    onlineClient?.close();
+    onlineClient = null;
+    mainMenu.setOnlineStatus(
+      `Não conectou: ${err.message}\n` +
+      'O host precisa rodar "npm run lan" e todos estarem no mesmo Wi-Fi.'
+    );
+  }
 }
 
 // Treino: alvos derrubados voltam a aparecer depois de 2 segundos
@@ -345,7 +538,7 @@ function updateTargets(dt) {
 }
 
 enemies.onPlayerDeath = () => {
-  if (mode === 'squad' || mode === 'cs') return;
+  if (mode === 'squad' || mode === 'cs' || mode === 'online') return;
   started = false;
   recordGame(state.kills);
   saveProgress();
@@ -388,10 +581,17 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyN' || nexora.isOpen()) return;
   if (incapacitated()) return;
   if (e.code === 'Space' && !paused) player.jump();
-  if (e.code === 'ShiftLeft' && !paused && mode !== 'cs') player.dash();
+  // Corrida é o Shift segurado (controls.js). Agachar correndo vira deslize;
+  // fora do CS, C é agachar/deslizar enquanto segurado.
   if (e.code === 'KeyC' && !paused && mode === 'cs') {
     player.setCrouch(!player.crouching);
+  } else if (e.code === 'KeyC' && !paused && mode !== 'cs') {
+    player.setCrouch(true);
   }
+});
+
+window.addEventListener('keyup', e => {
+  if (e.code === 'KeyC' && mode !== 'cs') player.setCrouch(false);
 });
 
 // PC: segurar o botão esquerdo atira. Nas armas automáticas o disparo
@@ -408,16 +608,17 @@ window.addEventListener('blur', () => weapon.clearTriggers());
 
 function shoot() {
   if (incapacitated()) return;
+  if (mode === 'online' && !onlineAlive) return;
   weapon.fire();
 }
 
 let msgTimer = null;
-function showMsg(text) {
+function showMsg(text, duration = 2200) {
   message.textContent = text;
   clearTimeout(msgTimer);
   msgTimer = setTimeout(() => {
     if (started) message.textContent = '';
-  }, 2200);
+  }, duration);
 }
 
 const hpFill = document.querySelector('#hp-fill');
@@ -450,7 +651,11 @@ function updateHud() {
   hpFill.style.background = hp > 40 ? '#7bd88f' : '#e35d5d';
 
   // Azul: seus abates (ou acertos no treino). Vermelho: inimigos vivos.
-  if (mode === 'cs') {
+  if (mode === 'online') {
+    const me = onlineScores.find(p => p.id === onlineId);
+    scoreDisplay.textContent = me ? me.kills : state.kills;
+    redScore.textContent = me ? me.deaths : 0;
+  } else if (mode === 'cs') {
     const sc = csMode.getScore();
     scoreDisplay.textContent = sc.T;
     redScore.textContent = sc.CT;
@@ -490,10 +695,14 @@ function loop(now) {
   // Caído no Squad: a câmera desce e o jogador só olha em volta até ser reanimado
   const down = incapacitated();
   if (down) camera.position.y = 0.6;
+  // Online: morto não anda nem atira, só espera o servidor renascer
+  const onlineDown = mode === 'online' && !onlineAlive;
+
+  snowfall.update(dt, camera);
 
   if (started && !paused) {
     controls.update(dt);
-    if (!down) {
+    if (!down && !onlineDown) {
       player.update(dt, world.colliders);
       weapon.crouching = player.crouching > 0.5;
       weapon.update(dt);
@@ -533,6 +742,28 @@ function loop(now) {
         message.style.pointerEvents = 'auto';
         message.style.cursor = 'pointer';
         message.onclick = () => location.reload();
+      }
+    }
+    if (mode === 'online') {
+      remotePlayers.update(dt);
+      if (onlineClient && onlineAlive) {
+        onlineStateT += dt;
+        if (onlineStateT >= 0.05) {
+          onlineStateT = 0;
+          const sp = Math.hypot(player.velocity.x, player.velocity.z);
+          onlineClient.sendState({
+            x: camera.position.x,
+            y: player.feetY,
+            z: camera.position.z,
+            yaw: controls.yaw,
+            pitch: controls.pitch,
+            crouch: player.crouching,
+            aim: player.aiming,
+            sliding: player.isSliding,
+            walking: sp > 0.8,
+            weapon: weapon.index
+          });
+        }
       }
     }
     updateTargets(dt);

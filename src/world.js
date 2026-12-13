@@ -193,7 +193,9 @@ export function createWorld(THREE, scene) {
       sx: alongX ? 1.2 : 0.1,
       sy: 1.2,
       sz: alongX ? 0.1 : 1.2,
-      color: 0xbfe6f2
+      // Janelas quentes (luz acesa no inverno) intercaladas com as geladas,
+      // escolhidas pelas coordenadas para não mudar o sorteio do mapa.
+      color: (Math.abs(Math.round(x * 7 + z * 13 + y * 3)) % 5 < 2) ? 0xffd98a : 0xbfe6f2
     });
   };
 
@@ -201,8 +203,8 @@ export function createWorld(THREE, scene) {
   const skyGeo = new THREE.SphereGeometry(190, 16, 10);
   const skyPos = skyGeo.attributes.position;
   const skyColors = [];
-  const skyTop = new THREE.Color(0x4f8fd6);
-  const skyHorizon = new THREE.Color(0xc4e4f2);
+  const skyTop = new THREE.Color(0x2a4d7f);
+  const skyHorizon = new THREE.Color(0xd7e6f2);
   for (let i = 0; i < skyPos.count; i++) {
     const t = Math.max(0, Math.min(1, skyPos.getY(i) / 190));
     const c = skyHorizon.clone().lerp(skyTop, Math.pow(t, 0.6));
@@ -221,12 +223,12 @@ export function createWorld(THREE, scene) {
   sky.renderOrder = -1;
   scene.add(sky);
 
-  // ---------- Chão, ruas e faixas ----------
-  block(0, -0.1, 0, 400, 0.2, 400, 0x59636b);
+  // ---------- Chão, ruas e faixas (cidade nevada) ----------
+  block(0, -0.1, 0, 400, 0.2, 400, 0xdfe7ee);
 
   for (const r of ROADS) {
-    block(r, 0.02, 0, ROAD_HALF * 2, 0.04, 400, 0x30343a);
-    block(0, 0.03, r, 400, 0.04, ROAD_HALF * 2, 0x30343a);
+    block(r, 0.02, 0, ROAD_HALF * 2, 0.04, 400, 0x4c5866);
+    block(0, 0.03, r, 400, 0.04, ROAD_HALF * 2, 0x4c5866);
   }
 
   const dashes = [];
@@ -352,6 +354,7 @@ export function createWorld(THREE, scene) {
 
     block(x, 0.03, z, w - t * 2, 0.06, d - t * 2, 0x8a6d4f);
     block(x, h + 0.1, z, w + 0.5, 0.2, d + 0.5, 0x5a3b33);
+    block(x, h + 0.3, z, w + 0.6, 0.22, d + 0.6, 0xf2f6fa); // neve no telhado
     block(x, 0.08, z + hd / 2, w * 0.4, 0.02, d * 0.4, 0x9b4d4d);
 
     if (furniture) {
@@ -390,10 +393,24 @@ export function createWorld(THREE, scene) {
   car(-4.2, 40, 0xb03a2e);
   car(4.4, -44, 0x3a6fb0);
 
+  const FESTIVE = [0xd63b3b, 0xffc94d, 0x3fa7e0, 0x7bd88f];
   for (const z of [-42, -28, 24, 42]) {
     for (const x of [-8, 8]) {
       block(x, 2.5, z, 0.2, 5, 0.2, 0x2b2b2b, true);
       block(x, 5.0, z, 0.8, 0.2, 0.8, 0xfff2c0);
+      // Bolinhas coloridas penduradas no poste
+      block(x, 4.68, z, 0.22, 0.22, 0.22, FESTIVE[Math.abs(x + z) % 4]);
+      block(x, 4.68, z + (z > 0 ? -0.45 : 0.45), 0.22, 0.22, 0.22, FESTIVE[Math.abs(x - z) % 4]);
+    }
+  }
+
+  // Guirlandas de luz entre os postes, atravessando a rua (curva com flecha)
+  for (const gz of [24, -28]) {
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const gx = -8 + t * 16;
+      const gy = 4.85 - Math.sin(t * Math.PI) * 0.85;
+      block(gx, gy, gz, 0.24, 0.24, 0.24, FESTIVE[i % 4]);
     }
   }
 
@@ -402,6 +419,99 @@ export function createWorld(THREE, scene) {
   }
 
   block(9.5, 0.4, 27, 2.0, 0.8, 0.5, 0x7a5a3a, true);
+
+  // ---------- Decoração de Natal ----------
+  // Pista de gelo na praça central (só visual, o chão continua valendo)
+  const icePlaza = new THREE.Mesh(
+    new THREE.CylinderGeometry(5.5, 5.5, 0.08, 24),
+    new THREE.MeshLambertMaterial({ color: 0xaed8ea, transparent: true, opacity: 0.92 })
+  );
+  icePlaza.position.set(0, 0.06, 0);
+  scene.add(icePlaza);
+  const iceRing = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.08, 6, 36), mat(0xffffff));
+  iceRing.rotation.x = Math.PI / 2;
+  iceRing.position.set(0, 0.1, 0);
+  scene.add(iceRing);
+
+  // Presentes espalhados pelas calçadas
+  const giftAt = (x, z, size, color) => {
+    block(x, size / 2, z, size, size, size, color, true);
+    block(x, size + 0.02, z, size + 0.04, 0.08, size * 0.28, 0xffc94d);
+    block(x, size + 0.02, z, size * 0.28, 0.08, size + 0.04, 0xffc94d);
+  };
+  for (const [gx, gz] of [[8.4, 18], [-8.4, -18], [18, 8.4], [-18, -8.4], [8.4, -52], [-8.4, 52]]) {
+    giftAt(gx, gz, 0.75, pick(FESTIVE));
+    giftAt(gx + 0.85, gz + 0.4, 0.5, pick(FESTIVE));
+    giftAt(gx - 0.6, gz + 0.75, 0.42, pick(FESTIVE));
+  }
+
+  // Bonecos de neve vigiando as esquinas
+  const snowman = (x, z, faceYaw) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = faceYaw;
+    scene.add(g);
+    const ball = (r, y) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat(0xffffff));
+      m.position.y = y;
+      g.add(m);
+      return m;
+    };
+    ball(0.68, 0.62);
+    ball(0.48, 1.6);
+    ball(0.34, 2.28);
+    const carrot = new THREE.Mesh(CONE, mat(0xf28c28));
+    carrot.scale.set(0.09, 0.5, 0.09);
+    carrot.rotation.x = -Math.PI / 2;
+    carrot.position.set(0, 2.28, -0.45);
+    g.add(carrot);
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 6, 12), mat(0xc1272d));
+    scarf.rotation.x = Math.PI / 2;
+    scarf.position.y = 1.92;
+    g.add(scarf);
+    for (const sx of [-1, 1]) {
+      const armM = new THREE.Mesh(BOX, mat(0x5d4632));
+      armM.scale.set(0.08, 0.9, 0.08);
+      armM.position.set(sx * 0.55, 1.75, 0);
+      armM.rotation.z = sx * 0.8;
+      g.add(armM);
+      const eye = new THREE.Mesh(BOX, mat(0x1b1b1b));
+      eye.scale.set(0.07, 0.07, 0.07);
+      eye.position.set(sx * 0.12, 2.38, -0.3);
+      g.add(eye);
+    }
+    colliders.push({ minX: x - 0.65, maxX: x + 0.65, minZ: z - 0.65, maxZ: z + 0.65 });
+  };
+  snowman(9.7, 3.4, Math.PI / 2);
+  snowman(-9.7, -4.2, -Math.PI / 2);
+  snowman(4.2, -9.7, Math.PI);
+
+  // Trenó do Papai Noel com presentes, parado na calçada (com a rena)
+  {
+    const sx = 8.6; const sz = -30;
+    block(sx, 0.85, sz, 1.6, 0.7, 3.2, 0xc1272d, true);
+    block(sx - 0.75, 1.4, sz, 0.12, 0.5, 3.2, 0xffc94d);
+    block(sx + 0.75, 1.4, sz, 0.12, 0.5, 3.2, 0xffc94d);
+    block(sx, 1.55, sz + 1.55, 1.6, 0.9, 0.14, 0xc1272d);
+    block(sx, 0.22, sz - 0.55, 0.14, 0.14, 3.6, 0x6b4a2e);
+    block(sx, 0.22, sz + 0.55, 0.14, 0.14, 3.6, 0x6b4a2e);
+    giftAt(sx - 0.3, sz + 0.5, 0.6, 0x1e7a46);
+    giftAt(sx + 0.35, sz - 0.4, 0.45, 0x2f6fd0);
+    // Rena à frente do trenó
+    const rz = sz - 3.4;
+    block(sx, 1.1, rz, 0.95, 0.9, 1.9, 0x8b6b3e, true);
+    block(sx, 1.85, rz - 0.85, 0.55, 0.7, 0.55, 0x8b6b3e);
+    block(sx, 2.05, rz - 1.35, 0.5, 0.45, 0.8, 0x9a7a4d);
+    block(sx, 2.05, rz - 1.82, 0.2, 0.2, 0.12, 0xff3b30); // nariz vermelho
+    for (const ax of [-0.22, 0.22]) {
+      block(sx + ax, 2.5, rz - 1.3, 0.09, 0.55, 0.09, 0xd9c9a8);
+      block(sx + ax, 2.72, rz - 1.45, 0.09, 0.4, 0.09, 0xd9c9a8);
+    }
+    for (const [lx, lz] of [[-0.32, -0.6], [0.32, -0.6], [-0.32, 0.6], [0.32, 0.6]]) {
+      block(sx + lx, 0.4, rz + lz, 0.16, 0.85, 0.16, 0x7a5a34, true);
+    }
+    block(sx, 1.0, (sz - 1.6 + rz + 0.95) / 2, 0.18, 0.18, 1.6, 0x5d4632);
+  }
 
   block(33, 0.6, 9, 20, 1.2, 0.4, 0x6b6f75, true);
   for (const z of [16, 22, 28, 34]) {
@@ -452,8 +562,9 @@ export function createWorld(THREE, scene) {
       pushWall(cx, (CEIL + 0.2 + h) / 2, cz, w, h - CEIL - 0.2, d, color, false);
     }
 
-    // Telhado
+    // Telhado com camada de neve
     pushWall(cx, h + 0.2, cz, w + 0.6, 0.4, d + 0.6, 0x4a4a4a, false);
+    pushWall(cx, h + 0.48, cz, w + 0.7, 0.24, d + 0.7, 0xeef4fa, false);
 
     // Mobília do térreo: cama no quarto de trás e sofá na sala da frente
     if (w >= 8 && d >= 8) {
@@ -506,6 +617,7 @@ export function createWorld(THREE, scene) {
     buildRoom(x0, x1, z0, z1, h, color, pick(['x-', 'x+', 'z-', 'z+']));
     pushWall(cx, 0.03, cz, w - WALL_T * 2, 0.06, d - WALL_T * 2, 0x6b5a48, false);
     pushWall(cx, h + 0.15, cz, w + 0.4, 0.3, d + 0.4, 0x555a60, false);
+    pushWall(cx, h + 0.42, cz, w + 0.55, 0.24, d + 0.55, 0xe8f0f7, false); // neve
   };
 
   const buildFavela = (bx0, bx1, bz0, bz1) => {
@@ -578,7 +690,8 @@ export function createWorld(THREE, scene) {
     }
   }
 
-  // ---------- Árvores espalhadas ----------
+  // ---------- Árvores espalhadas (algumas viram pinheiros de Natal) ----------
+  const ornaments = [];
   const onRoad = (x, z) => ROADS.some(r => Math.abs(x - r) < SHOULDER || Math.abs(z - r) < SHOULDER);
   let treeCount = 0;
   for (let t = 0; t < 600 && treeCount < 110; t++) {
@@ -589,9 +702,30 @@ export function createWorld(THREE, scene) {
     treeCount++;
     occupy(x - 1, x + 1, z - 1, z + 1);
     trunks.push({ x, y: 1, z, sx: 0.4, sy: 2, sz: 0.4, color: 0x5d4632 });
-    canopies.push({ x, y: 3.6, z, sx: 1.3, sy: 3.2, sz: 1.3, color: 0x2f6b3a });
+    if (treeCount % 3 === 0) {
+      // Pinheiro de Natal: três cones, neve no topo e bolinhas coloridas
+      canopies.push({ x, y: 2.6, z, sx: 1.5, sy: 2.2, sz: 1.5, color: 0x1e5c33 });
+      canopies.push({ x, y: 3.9, z, sx: 1.1, sy: 2.0, sz: 1.1, color: 0x256b3c });
+      canopies.push({ x, y: 5.1, z, sx: 0.7, sy: 1.8, sz: 0.7, color: 0x2f7a45 });
+      canopies.push({ x, y: 5.75, z, sx: 0.34, sy: 0.5, sz: 0.34, color: 0xeef4fa });
+      for (let o = 0; o < 9; o++) {
+        const ang = rand() * Math.PI * 2;
+        const lvl = o % 3;
+        const rad = [1.35, 1.0, 0.62][lvl] * (0.55 + rand() * 0.3);
+        const oy = [2.3, 3.6, 4.8][lvl] + rand() * 0.5;
+        ornaments.push({
+          x: x + Math.cos(ang) * rad, y: oy, z: z + Math.sin(ang) * rad,
+          sx: 0.22, sy: 0.22, sz: 0.22, color: pick(FESTIVE)
+        });
+      }
+      ornaments.push({ x, y: 6.25, z, sx: 0.34, sy: 0.34, sz: 0.34, color: 0xffc94d }); // estrela
+    } else {
+      canopies.push({ x, y: 3.6, z, sx: 1.3, sy: 3.2, sz: 1.3, color: 0x2f6b3a });
+      canopies.push({ x, y: 5.0, z, sx: 0.55, sy: 0.9, sz: 0.55, color: 0xeef4fa }); // neve no topo
+    }
     colliders.push({ minX: x - 0.2, maxX: x + 0.2, minZ: z - 0.2, maxZ: z + 0.2 });
   }
+  instanced(ornaments);
 
   // ---------- Peças em lote ----------
   const blockMesh = instanced(blockItems);

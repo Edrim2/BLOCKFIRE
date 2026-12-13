@@ -246,6 +246,7 @@ update(dt = 1 / 60) {
   if (!this.active) {
     this.player.inputX = 0;
     this.player.inputZ = 0;
+    this.player.setSprint(false);
     return;
   }
 
@@ -271,5 +272,13 @@ update(dt = 1 / 60) {
 
     this.player.inputX = x;
     this.player.inputZ = z;
+
+    // Corrida: Shift segurado no teclado; no celular, analógico todo
+    // empurrado para a frente (magnitude perto do máximo, z bem negativo).
+    const joyMag = Math.hypot(this.moveX, this.moveZ);
+    const joySprint = this.isTouch && joyMag > 0.92 && this.moveZ < -0.55;
+    this.player.setSprint(!!(
+      this.keys['ShiftLeft'] || this.keys['ShiftRight'] || joySprint
+    ));
   }
 }

@@ -1,7 +1,9 @@
-# BLOCKFIRE
+# BLOCKFIRE · Edição de Natal 🎄
 
 FPS 3D low-poly (estilo blocos) feito em JavaScript + [Three.js](https://threejs.org/), para
-navegador, Android (APK) e Windows (EXE).
+navegador, Android (APK) e Windows (EXE). A cidade está nevada e enfeitada para o Natal
+(pinheiros com luzes, presentes, bonecos de neve, trenó com rena, guirlandas e neve caindo),
+e dá para jogar **online com amigos na mesma rede Wi-Fi** (mata-mata para até 8 jogadores).
 
 ## Como rodar
 
@@ -18,6 +20,28 @@ Depois abra <http://127.0.0.1:8080>.
 
 **Android (APK)** e **Windows (EXE)**: os workflows em `.github/workflows/` geram os
 arquivos automaticamente a cada push na branch `main` (aba *Actions* → *Artifacts*).
+
+## Online no Wi-Fi (mata-mata, até 8 jogadores)
+
+1. No aparelho do host (PC ou celular), rode:
+
+   ```bash
+   npm run lan
+   ```
+
+   Ele serve o jogo na rede local e imprime um endereço tipo
+   `http://192.168.0.10:8080`. **Deixe esse terminal aberto** — é ele que mantém a sala.
+2. Nos outros aparelhos (mesmo Wi-Fi), abra esse endereço no navegador.
+3. No menu → **MATA-MATA ONLINE**: o host toca **CRIAR SALA** e passa o código
+   (5 letras/números, também fica no topo da tela durante a partida);
+   os amigos digitam o código e tocam **ENTRAR NA SALA**.
+4. Cada um simula o próprio jogador; o servidor repassa posição/mira/tiros,
+   controla vida (tiro na cabeça = dano ×2,5), abates/mortes e o renascimento
+   (3 s, em ponto longe dos demais).
+
+No APK/Electron não há endereço web: informe o campo **IP do host:porta**
+(ex.: `192.168.0.10:8080`) na mesma tela. Limites: só rede local (sem internet),
+sem bots nem chat neste modo; se o host fechar o servidor, a sala cai.
 
 ## Estrutura do projeto
 
@@ -41,10 +65,15 @@ src/                código-fonte do jogo  ← é aqui que se mexe
   inventory.js, inventory-ui.js, loot.js, zombies.js
                       ⚠️ ainda não são usados por ninguém (código futuro)
   nexora/              IA local no jogo (painel N) + contrato do llama.cpp
+  christmas.js         neve 3D do mundo + neve 2D dos menus (tema de Natal)
+  net/online.js        cliente WebSocket do mata-mata Wi-Fi
+  net/remote-players.js avatares dos outros jogadores (com hitboxes p/ a arma)
 www/                cópia gerada por `npm run build` (usada pelo APK/EXE)
-server/signal.js    servidor de sinalização WebRTC (multiplayer, ainda não usado)
+server/signal.js    servidor de sinalização WebRTC antigo (o online atual é o lan-game)
+server/lan-game.mjs salas, vida, placar e renascimento do mata-mata online (Wi-Fi)
 electron/main.cjs   janela do jogo no Windows + proxy da IA local
 tools/nexora-dev.mjs  NEXORA Dev: análise, plano, testes e relatório
+tools/serve.mjs     servidor web local (`npm run serve`) e LAN (`npm run lan`)
 scripts/copy-web.mjs  copia index.html + style.css + src/ para www/
 ```
 
@@ -61,10 +90,11 @@ npm run dist:win  # gera o .exe em dist/
 | Ação | PC | Celular |
 |---|---|---|
 | Mover | WASD / setas | analógico esquerdo |
+| Correr | Shift (segure) | analógico todo para a frente |
 | Olhar | mouse | arrastar o lado direito |
 | Atirar | botão esquerdo (segure para armas automáticas) | botão ATIRAR |
 | Pular | Espaço | PULAR |
-| Dash / deslize | Shift | DASH |
+| Agachar / deslizar | C (agachar correndo desliza) | DASH (desliza) |
 | Trocar arma | 1 a 6 | botões embaixo |
 | Recarregar | R | RECARREGAR |
 | Parede de gelo | Q | GELO |
@@ -97,6 +127,8 @@ Testes só rodam com `--authorize`; nada é enviado ao GitHub. Detalhes em
 - **Treino**: alvos fixos que reaparecem.
 - **Squad**: 3 contra 3, rodadas, aliados que reanimam você.
 - **CS**: comprar arma, plantar/desarmar bomba, rodadas com placar.
+- **Mata-mata online (Wi-Fi)**: até 8 jogadores na mesma rede, salas com código,
+  vida/placar/renascimento controlados pelo servidor LAN (`npm run lan`).
 
 ## Estado atual
 
@@ -116,6 +148,16 @@ Protótipo jogável. O que já foi corrigido na última limpeza:
   não anda, não pula, não dá dash e não atira;
 - o dash atravessava paredes;
 - no PC, segurar o botão do mouse dava um tiro só nas armas automáticas.
+- **Edição de Natal (1.1.0)**: cidade nevada (céu de inverno, chão e telhados com neve,
+  janelas quentes), pinheiros enfeitados com bolinhas e estrela, presentes nas calçadas,
+  bonecos de neve, trenó com rena na calçada, pista de gelo na praça, guirlandas de luz
+  entre postes, neve caindo no mundo e nos menus, gorros de Papai Noel nos bonecos e
+  sinos de Natal (*jingle bells*) ao abater; menus/HUD em vermelho, verde e dourado;
+- **Online via Wi-Fi**: salas com código para até 8 jogadores (`npm run lan`),
+  avatares com nome e gorro, sincronização de posição/mira/tiros a ~30 Hz,
+  dano/morte/renascimento com autoridade do servidor e placar de abates × mortes;
+- **Corrida e deslize** (estilo Blood Strike): Shift ou analógico para a frente corre;
+  agachar correndo (C) ou o botão DASH desliza e sai embalado, sem frear seco.
 
 ## Licença
 

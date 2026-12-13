@@ -168,6 +168,33 @@ function hitSound() {
   sweep(now(), 0.12, 900, 600, 0.2, 'triangle');
 }
 
+// Sino de Natal ao abater alguém: primeiras notas de "Jingle Bells" em sinos
+export function jingleSound() {
+  const ctx = ac();
+  if (!ctx) return;
+  const t0 = ctx.currentTime + 0.02;
+  // Mi Mi Mi | Mi Mi Mi | Mi Sol Dó Ré | Mi...
+  const notes = [659.25, 659.25, 659.25, 659.25, 659.25, 659.25, 659.25, 783.99, 523.25, 587.33, 659.25];
+  const step = 0.13;
+  notes.forEach((freq, i) => {
+    const t = t0 + i * step;
+    const hold = i === notes.length - 1 ? 2.2 : 1;
+    sweep(t, 0.32 * hold, freq, freq, 0.14, 'sine');
+    sweep(t, 0.2 * hold, freq * 2.76, freq * 2.76, 0.05, 'sine');
+  });
+}
+
+// Tiro de outro jogador no modo online: estampido abafado conforme a distância
+export function remoteShotSound(distance) {
+  const ctx = ac();
+  if (!ctx) return;
+  const gain = Math.max(0, Math.min(0.5, 0.5 * (1 - (Number(distance) || 0) / 90)));
+  if (gain <= 0.015) return;
+  const t = ctx.currentTime;
+  burst(t, 0.09, 'bandpass', 900, 0.8, gain, 0.0005);
+  sweep(t + 0.01, 0.09, 240, 90, gain * 0.7);
+}
+
 function glassSound() {
   const t = now();
   burst(t, 0.5, 'highpass', 4000, 0.5, 0.35);
@@ -342,6 +369,10 @@ export class Weapon {
     this.onUtilityShot = null;
     this.onUtilityExplode = null;
     this.onSelect = null;
+    // Online (Wi-Fi): hitboxes dos jogadores remotos e avisos de disparo/acerto
+    this.remoteHitboxes = [];
+    this.onHitRemote = null; // (id, head, damage) => void
+    this.onShotEnd = null;   // ({from, end, weapon}) => void, uma vez por disparo
 
     this.bobT = 0;
     this.moveAmt = 0;
@@ -1616,6 +1647,16 @@ this.camera.updateMatrixWorld(true);
       }
     }
 
+    // Online: avisa o ponto final do disparo (para os outros verem o tracer)
+    if (this.onShotEnd) {
+      const end = this._lastBeamEnd || origin.clone().add(baseDir.clone().multiplyScalar(Math.min(p.range, 60)));
+      this.onShotEnd({
+        from: [origin.x, origin.y, origin.z],
+        end: [end.x, end.y, end.z],
+        weapon: this.index
+      });
+    }
+
     return hitTarget;
   }
 
@@ -2010,7 +2051,7 @@ updateIce(dt) {
       : [];
 
     const hits = this.raycaster.intersectObjects(
-      [...visibleTargets, ...visibleGlass, ...hitboxes],
+      [...visibleTargets, ...visibleGlass, ...hitboxes, ...(this.remoteHitboxes || [])],
       false
     );
 
@@ -2021,6 +2062,7 @@ updateIce(dt) {
     const end = hit
       ? hit.point.clone()
       : origin.clone().add(dir.clone().multiplyScalar(wallT));
+    this._lastBeamEnd = end;
 
     this.drawBeam(muzzle, end, p.pellets > 1 ? 0.03 : 0.06);
 
@@ -2028,6 +2070,17 @@ updateIce(dt) {
       if (wallT < p.range) {
         this.spawnParticles(end, 0xd9d9d9, 4, 1.5, 0.25);
       }
+      return false;
+    }
+
+    if (hit.object.userData.remote) {
+      // Jogador do modo online: quem desconta a vida é o servidor da sala
+      const head = !!hit.object.userData.head;
+      const actualDamage = p.damage * (head ? 2.5 : 1);
+      this.spawnParticles(hit.point, 0xff4a3a, 8, 3, 0.4);
+      this.showDamageIndicator(hit.point, Math.round(actualDamage), false);
+      hitSound();
+      if (this.onHitRemote) this.onHitRemote(hit.object.userData.remote, head, actualDamage);
       return false;
     }
 

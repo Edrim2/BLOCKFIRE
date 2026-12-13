@@ -1,6 +1,6 @@
 {
   "name": "blockfire",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "FPS 3D low-poly para navegador, Android e Windows",
   "main": "electron/main.cjs",
@@ -14,7 +14,9 @@
     "nexora:status": "node tools/nexora-dev.mjs status",
     "nexora:analyze": "node tools/nexora-dev.mjs analyze .",
     "nexora:test": "node tools/nexora-dev.mjs test . --authorize",
-    "nexora:run": "node tools/nexora-dev.mjs run"
+    "nexora:run": "node tools/nexora-dev.mjs run",
+    "serve": "node tools/serve.mjs",
+    "lan": "node tools/serve.mjs --lan"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",
