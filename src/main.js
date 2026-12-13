@@ -401,6 +401,7 @@ function startGame(chosen, diff) {
   if (statusLine) statusLine.textContent = 'BLOCKFIRE · NATAL';
   matchStart = performance.now();
   lastKillCount = state.kills;
+  lastZonePhase = 0;
   enemies.noRevive = mode === 'squad';
   if (mode !== 'squad') {
     // No CS a dificuldade escolhida no menu também vale para os CT
@@ -746,20 +747,38 @@ function drawMinimap() {
   if (!minimapCtx) return;
   const W = minimapEl.width;
   const H = minimapEl.height;
+  // Cada modo tem seu centro/escala: cidade (0,0), Squad (600,600), CS (-600,600)
+  const view = mode === 'squad'
+    ? { ox: 600, oz: 600, half: 85 }
+    : mode === 'cs'
+      ? { ox: -600, oz: 600, half: 75 }
+      : { ox: 0, oz: 0, half: 200 };
   const toMap = (x, z) => [
-    Math.max(4, Math.min(W - 4, ((x + 200) / 400) * W)),
-    Math.max(4, Math.min(H - 4, ((z + 200) / 400) * H))
+    Math.max(4, Math.min(W - 4, (((x - view.ox) + view.half) / (view.half * 2)) * W)),
+    Math.max(4, Math.min(H - 4, (((z - view.oz) + view.half) / (view.half * 2)) * H))
   ];
   const ctx = minimapCtx;
   ctx.fillStyle = 'rgba(8,18,28,.72)';
   ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = 'rgba(255,255,255,.14)';
   ctx.lineWidth = 1;
-  for (const v of [-100, 0, 100]) {
-    const [gx] = toMap(v, 0);
-    const [, gy] = toMap(0, v);
+  for (const v of [-view.half / 2, 0, view.half / 2]) {
+    const [gx] = toMap(view.ox + v, view.oz);
+    const [, gy] = toMap(view.ox, view.oz + v);
     ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+  }
+  // Zona atual do Squad como círculo no minimapa
+  if (mode === 'squad') {
+    const zone = squad.getZone?.();
+    if (zone) {
+      const [zx, zy] = toMap(600, 600);
+      ctx.strokeStyle = 'rgba(80,200,255,.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(zx, zy, (zone.radius / (view.half * 2)) * W, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
   const dot = (x, z, color, r = 3) => {
     const [mx, my] = toMap(x, z);
@@ -791,6 +810,7 @@ function drawMinimap() {
 
 // Progressão: XP por abates/vitórias; subir de nível desbloqueia skins.
 let lastKillCount = 0;
+let lastZonePhase = 0;
 function awardXP(amount) {
   const r = addXP(amount);
   if (r.leveledUp) {
@@ -1183,6 +1203,13 @@ function loop(now) {
     }
     if (mode === 'squad') {
       const st = squad.update(dt, camera.position, enemies, weapon, player);
+      const zone = squad.getZone?.();
+      if (zone && zone.phase !== lastZonePhase) {
+        lastZonePhase = zone.phase;
+        showMsg(zone.nextIn > 0
+          ? `ZONA FECHOU! Raio ${Math.round(zone.radius * 2)}m · dano ${zone.dps}/s`
+          : `ZONA FINAL — dano ${zone.dps}/s!`);
+      }
       const sc = squad.getScore();
       if (st === 'won_round') { showMsg(`VOCÊ VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`); awardXP(25); }
       if (st === 'lost_round') showMsg(`TIME ADVERSÁRIO VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);

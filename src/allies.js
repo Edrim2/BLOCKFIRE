@@ -275,7 +275,8 @@ export class Allies {
 
     if (Math.random() < accuracy) {
       const head = Math.random() < 0.1;
-      enemies.applyHit({ userData: { enemy: target, head } }, (head ? 16 : 13) * this.dmgMul);
+      // Tiro de aliado: abate não conta pro jogador (placar/XP dele)
+      enemies.applyHit({ userData: { enemy: target, head } }, (head ? 16 : 13) * this.dmgMul, false);
     }
   }
 

@@ -32,14 +32,34 @@ const RESPAWN_TIME = 3;
 const ALLY_SPEED = 6;
 const PLAYER_SPAWN = { x: OX, z: OZ - 30 };
 
-// Fases da zona, contadas a partir do início de cada rodada
+// Fases da zona, contadas a partir do início de cada rodada.
+// dps: dano por segundo de quem ficar fora (aumenta a cada fase)
 const PHASES = [
-  { at: 0, radius: 40 },
-  { at: 30, radius: 28 },
-  { at: 60, radius: 16 },
-  { at: 90, radius: 8 },
-  { at: 120, radius: 3 }
+  { at: 0, radius: 40, dps: 2 },
+  { at: 30, radius: 28, dps: 5 },
+  { at: 60, radius: 16, dps: 10 },
+  { at: 90, radius: 8, dps: 15 },
+  { at: 120, radius: 3, dps: 25 }
 ];
+
+// Depois disso a rodada acaba: vence quem tiver mais gente de pé
+export const ROUND_LIMIT_S = 150;
+
+export function zonePhaseAt(t) {
+  let ph = 0;
+  for (let i = 0; i < PHASES.length; i++) {
+    if (t >= PHASES[i].at) ph = i;
+  }
+  return ph;
+}
+
+export function zoneDpsAt(t) {
+  return PHASES[zonePhaseAt(t)].dps;
+}
+
+export function timeoutWinner(ourStanding, enemyStanding) {
+  return ourStanding > enemyStanding;
+}
 
 const ENEMY_SPAWNS = [
   [-36, -36], [36, -36], [-36, 36], [36, 36], [0, -38], [0, 38],
@@ -759,6 +779,28 @@ export function createSquad(THREE, scene, world, state, camera) {
 
   // Retorna 'idle', 'playing', 'won_round', 'lost_round', 'respawn', 'match_won', 'match_lost',
   // 'down' (o jogador acabou de cair) ou 'revived' (o jogador acabou de ser revivido)
+  // Fecha a rodada (eliminação ou tempo) e devolve o evento dela
+  const finishRound = (won) => {
+    if (won) {
+      ours += 1;
+      roundPause = ROUND_PAUSE;
+      if (ours >= WIN_POINTS) {
+        matchOver = true;
+        saveResult(true);
+        return 'match_won';
+      }
+      return 'won_round';
+    }
+    theirs += 1;
+    roundPause = ROUND_PAUSE;
+    if (theirs >= WIN_POINTS) {
+      matchOver = true;
+      saveResult(false);
+      return 'match_lost';
+    }
+    return 'lost_round';
+  };
+
   const update = (dt, pos, enemies, weapon, player) => {
     playerEvent = null;
 
@@ -783,18 +825,23 @@ export function createSquad(THREE, scene, world, state, camera) {
     t += dt;
 
     // Fase da zona
-    let ph = 0;
-    for (let i = 0; i < PHASES.length; i++) {
-      if (t >= PHASES[i].at) ph = i;
-    }
+    const ph = zonePhaseAt(t);
     if (ph !== phase) {
       phase = ph;
       setZone(PHASES[ph].radius);
     }
 
-    // Fora da zona: perde vida
+    // Limite de tempo: decide por quem tem mais gente de pé
+    if (t >= ROUND_LIMIT_S) {
+      const oursStanding =
+        (playerStanding() ? 1 : 0) + allies.filter(allyStanding).length;
+      const enemyStanding = enemies.list.filter((e) => e.alive).length;
+      return finishRound(timeoutWinner(oursStanding, enemyStanding));
+    }
+
+    // Fora da zona: perde vida (mais forte a cada fase)
     const dist = Math.hypot(pos.x - OX, pos.z - OZ);
-    if (state.hp > 0 && dist > PHASES[phase].radius) state.hp = Math.max(0, state.hp - 5 * dt);
+    if (state.hp > 0 && dist > PHASES[phase].radius) state.hp = Math.max(0, state.hp - PHASES[phase].dps * dt);
 
     // Suprimentos
     for (const pk of pickups) {
@@ -817,14 +864,7 @@ export function createSquad(THREE, scene, world, state, camera) {
 
     // Vitória na rodada: todos os inimigos caíram de vez
     if (!enemies.list.some(e => e.alive)) {
-      ours += 1;
-      roundPause = ROUND_PAUSE;
-      if (ours >= WIN_POINTS) {
-        matchOver = true;
-        saveResult(true);
-        return 'match_won';
-      }
-      return 'won_round';
+      return finishRound(true);
     }
 
     // Jogador: vida zerada vira caído (se houver aliado de pé para socorrer)
@@ -861,14 +901,7 @@ export function createSquad(THREE, scene, world, state, camera) {
       }
 
       // Sem jogador e sem aliados: o time adversário vence a rodada
-      theirs += 1;
-      roundPause = ROUND_PAUSE;
-      if (theirs >= WIN_POINTS) {
-        matchOver = true;
-        saveResult(false);
-        return 'match_lost';
-      }
-      return 'lost_round';
+      return finishRound(false);
     }
 
     const ev = playerEvent;
@@ -877,6 +910,15 @@ export function createSquad(THREE, scene, world, state, camera) {
   };
 
   const getScore = () => ({ ours, theirs });
+
+  // Para HUD/minimapa: fase atual da zona e tempo até a próxima
+  const getZone = () => ({
+    phase,
+    radius: PHASES[phase].radius,
+    dps: PHASES[phase].dps,
+    nextIn: phase < PHASES.length - 1 ? Math.max(0, PHASES[phase + 1].at - t) : 0,
+    limitIn: Math.max(0, ROUND_LIMIT_S - t)
+  });
 
   // Para o HUD: contagem de caído e progresso do reviver
   const getPlayerDown = () => ({
@@ -956,6 +998,7 @@ export function createSquad(THREE, scene, world, state, camera) {
     exit,
     update,
     getScore,
+    getZone,
     getPlayerDown,
     isPlayerIncapacitated,
     spawn: PLAYER_SPAWN

@@ -465,7 +465,35 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       mapMeshes.push(mesh);
     }
 
-    sitesEl.textContent = `A ${map.sites.A.x},${map.sites.A.z} · B ${map.sites.B.x},${map.sites.B.z}`;
+    // Letras A/B flutuantes sobre os sites (Sprite; no teste sem THREE real, pula)
+    if (THREE.Sprite && THREE.SpriteMaterial && THREE.CanvasTexture) {
+      for (const key of ['A', 'B']) {
+        const s = map.sites[key];
+        const cnv = document.createElement('canvas');
+        cnv.width = cnv.height = 128;
+        const g = cnv.getContext('2d');
+        g.beginPath();
+        g.arc(64, 64, 56, 0, Math.PI * 2);
+        g.fillStyle = key === 'A' ? 'rgba(255,122,26,.9)' : 'rgba(58,123,213,.9)';
+        g.fill();
+        g.lineWidth = 6;
+        g.strokeStyle = '#ffffff';
+        g.stroke();
+        g.fillStyle = '#ffffff';
+        g.font = '900 72px system-ui,Arial,sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(key, 64, 68);
+        const tex = new THREE.CanvasTexture(cnv);
+        const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+        spr.scale.set(5, 5, 1);
+        spr.position.set(OX + s.x, 7, OZ + s.z);
+        scene.add(spr);
+        mapMeshes.push(spr);
+      }
+    }
+
+    sitesEl.textContent = 'BOMBAS: SITE A · SITE B';
   }
 
   // ---------- HUD: helpers ----------
@@ -801,6 +829,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       `<div style="height:1px;background:#ffffff22;margin:8px 0;"></div>` +
       `<div>MAPA: <b>${sc}</b></div>` +
       `<div>RODADA: <b>${round}</b> · PRIMEIRO A ${WIN}</div>` +
+      `<div>EM PÉ: T <b>${tAlive()}</b> · CT <b>${ctAlive()}</b></div>` +
       `<div>ABATES: <b>${kills}</b> · MORTES: <b>${deaths}</b></div>` +
       `<div>DINHEIRO: <b style="color:#b7ff8a;">$${eco.money}</b></div>` +
       `<div>COLETE: <b>${armor}</b>${helmet ? ' + CAPACETE' : ''}</div>`;
