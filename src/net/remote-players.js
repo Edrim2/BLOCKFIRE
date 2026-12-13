@@ -7,7 +7,7 @@
 // o boneco anda até ela com interpolação suave e balança as pernas/pernas
 // ao andar, abaixa ao agachar/deslizar e cai ao morrer.
 
-import { skinById } from '../progression.js';
+import { SKIN_FX, skinById } from '../progression.js';
 import { loadSettings } from '../settings.js';
 
 const SKINS = [
@@ -188,7 +188,74 @@ export class RemotePlayers {
     this.hitbox(a, true, 0, 1.9, 0, 0.55, 0.65, 0.55);
 
     this.map.set(a.id, a);
+    this._setAvatarFx(a, chosenSkin);
     return a;
+  }
+
+  // Efeito de partículas da skin do personagem (lava, neve, brasa...) em
+  // volta do avatar. Sem tema (skin padrão), nenhum efeito.
+  _setAvatarFx(a, skinDef) {
+    if (a.fxPoints) {
+      a.group.remove(a.fxPoints);
+      a.fxPoints.geometry?.dispose?.();
+      a.fxPoints.material?.dispose?.();
+      a.fxPoints = null;
+      a.fxSpeeds = null;
+    }
+    const theme = skinDef?.fx ? SKIN_FX[skinDef.fx] : null;
+    a.fxTheme = theme || null;
+    if (!theme) return;
+    const T = this.THREE;
+    const count = 36;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const speeds = new Float32Array(count);
+    const col = new T.Color();
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 0.9;
+      positions[i * 3 + 1] = Math.random() * 2.2;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 0.9;
+      col.setHex(theme.colors[Math.floor(Math.random() * theme.colors.length)]);
+      colors[i * 3] = col.r;
+      colors[i * 3 + 1] = col.g;
+      colors[i * 3 + 2] = col.b;
+      speeds[i] = 0.6 + Math.random() * 0.9;
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    const mat = new T.PointsMaterial({
+      size: theme.size * 1.6,
+      vertexColors: true,
+      transparent: true,
+      opacity: theme.opacity,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      sizeAttenuation: true
+    });
+    const points = new T.Points(geo, mat);
+    points.frustumCulled = false;
+    a.group.add(points);
+    a.fxPoints = points;
+    a.fxSpeeds = speeds;
+  }
+
+  _animateAvatarFx(a, dt, time) {
+    if (!a.fxPoints || !a.fxTheme) return;
+    const theme = a.fxTheme;
+    const attr = a.fxPoints.geometry.attributes.position;
+    const arr = attr.array;
+    for (let i = 0; i < a.fxSpeeds.length; i++) {
+      const idx = i * 3;
+      arr[idx + 1] += theme.rise * a.fxSpeeds[i] * dt;
+      arr[idx] += Math.sin(time * 2 + i * 1.7) * 0.05 * dt;
+      if (arr[idx + 1] > 2.25) arr[idx + 1] = 0;
+      else if (arr[idx + 1] < 0) arr[idx + 1] = 2.25;
+    }
+    attr.needsUpdate = true;
+    if (theme.flicker) {
+      a.fxPoints.material.opacity = theme.opacity * (0.72 + 0.28 * Math.sin(time * 9 + a.id));
+    }
   }
 
   applyState(s) {
@@ -212,6 +279,7 @@ export class RemotePlayers {
         for (const m of a.jacketParts) m.material = this.mat(sk.jacket);
         for (const m of a.pantsParts) m.material = this.mat(sk.pants);
         a.skinId = sk.id;
+        this._setAvatarFx(a, sk);
       }
     }
   }
@@ -284,6 +352,7 @@ export class RemotePlayers {
 
   update(dt) {
     if (dt <= 0) return;
+    this._fxTime = (this._fxTime || 0) + dt;
     for (const a of this.map.values()) {
       // Teleporta se ficou muito para trás (renascimento/erro); senão interpola.
       const distT = Math.hypot(a.tx - a.x, a.tz - a.z);
@@ -326,6 +395,8 @@ export class RemotePlayers {
         a.flashT -= dt;
         if (a.flashT <= 0) a.flash.visible = false;
       }
+
+      this._animateAvatarFx(a, dt, this._fxTime);
     }
 
     for (let i = this.tracers.length - 1; i >= 0; i--) {

@@ -1,4 +1,6 @@
 
+import { SKIN_FX } from './progression.js';
+
 // Armas do BLOCKFIRE
 // Sistema reconstruído: seis armas, troca independente, disparo multitouch,
 // gelo ampliado, granadas, áudio sintetizado, rastros e partículas.
@@ -407,6 +409,16 @@ this.shotgunReloading = false;
     // Armas liberadas: null = todas (outros modos); no CS só as compradas
     this.allowed = null;
 
+    // Efeito de partícula da skin (lava, neve, brasas...): tema da pintura
+    // da arma tem prioridade; sem pintura, vale o tema da skin do personagem
+    this.weaponSkinFx = null;
+    this.characterFx = null;
+    this._fxTheme = null;
+    this._fxPoints = null;
+    this._fxGroup = null;
+    this._fxSpeeds = null;
+    this._fxTime = 0;
+
     // Recuo: padrão por arma, recuperado sozinho depois de soltar o gatilho
     this.shotIndex = 0;
     this.recoilPitch = 0;
@@ -785,10 +797,94 @@ setAttachments({ spread = 1, recoil = 1, reload = 1 } = {}) {
 }
 
 // Pintura da arma (skin desbloqueável): troca a cor do corpo das armas de
-// fogo e redesenha o modelo atual na hora.
-setWeaponSkin(hex) {
+// fogo, redesenha o modelo atual e liga o efeito de partícula da pintura.
+setWeaponSkin(hex, skinId = null) {
   this.weaponSkinColor = hex || null;
+  const theme = typeof skinId === 'string' ? skinId.replace(/^arma-/, '') : null;
+  this.weaponSkinFx = theme && SKIN_FX[theme] ? theme : null;
+  this._refreshSkinFx();
   if (this.preset) this.buildModel(this.preset);
+}
+
+// Tema de efeito da skin do PERSONAGEM (vale quando a pintura não tem tema).
+setCharacterFx(themeId) {
+  this.characterFx = themeId && SKIN_FX[themeId] ? themeId : null;
+  this._refreshSkinFx();
+}
+
+_refreshSkinFx() {
+  const themeId = this.weaponSkinFx || this.characterFx || null;
+  this._fxTheme = themeId ? SKIN_FX[themeId] : null;
+  if (this._fxPoints) {
+    this._fxPoints.parent?.remove(this._fxPoints);
+    this._fxPoints.geometry?.dispose?.();
+    this._fxPoints.material?.dispose?.();
+    this._fxPoints = null;
+  }
+  this._fxGroup = null; // força recriar no próximo update, já no tema novo
+}
+
+_ensureSkinFx() {
+  const group = this.weaponGroup;
+  if (!group || group === this._fxGroup) return;
+  this._fxGroup = group;
+  if (!this._fxTheme) return;
+  const T = this.THREE;
+  const theme = this._fxTheme;
+  const count = 42;
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const speeds = new Float32Array(count);
+  const col = new T.Color();
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = (Math.random() - 0.5) * 0.6;
+    positions[i * 3 + 1] = -0.28 + Math.random() * 0.62;
+    positions[i * 3 + 2] = -0.95 + Math.random() * 1.05;
+    col.setHex(theme.colors[Math.floor(Math.random() * theme.colors.length)]);
+    colors[i * 3] = col.r;
+    colors[i * 3 + 1] = col.g;
+    colors[i * 3 + 2] = col.b;
+    speeds[i] = 0.6 + Math.random() * 0.9;
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  const mat = new T.PointsMaterial({
+    size: theme.size,
+    vertexColors: true,
+    transparent: true,
+    opacity: theme.opacity,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true
+  });
+  const points = new T.Points(geo, mat);
+  points.frustumCulled = false;
+  points.renderOrder = 1000;
+  group.add(points);
+  this._fxPoints = points;
+  this._fxSpeeds = speeds;
+}
+
+_updateSkinFx(dt) {
+  this._ensureSkinFx();
+  const points = this._fxPoints;
+  if (!points || !this._fxTheme) return;
+  this._fxTime += dt;
+  const theme = this._fxTheme;
+  const attr = points.geometry.attributes.position;
+  const arr = attr.array;
+  for (let i = 0; i < this._fxSpeeds.length; i++) {
+    const idx = i * 3;
+    arr[idx + 1] += theme.rise * this._fxSpeeds[i] * dt;
+    arr[idx] += Math.sin(this._fxTime * 2 + i * 1.7) * 0.03 * dt;
+    if (arr[idx + 1] > 0.34) arr[idx + 1] = -0.28;
+    else if (arr[idx + 1] < -0.28) arr[idx + 1] = 0.34;
+  }
+  attr.needsUpdate = true;
+  if (theme.flicker) {
+    points.material.opacity = theme.opacity * (0.72 + 0.28 * Math.sin(this._fxTime * 9));
+  }
 }
 
   gunMat(color) {
@@ -2427,6 +2523,7 @@ updateModel() {
   // ---------- Loop principal ----------
 
   update(dt) {
+    this._updateSkinFx(dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
 
     if (this.lastCam) {

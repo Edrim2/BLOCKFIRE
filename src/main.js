@@ -348,8 +348,8 @@ const mainMenu = createMenu({
   onPlay: (mode, diff) => startGame(mode, diff),
   onSettings: () => settingsMenu.show(),
   onOnline: (opts) => startOnline(opts),
-  onSkinChange: (skin) => weapon.setSkinAccent?.(skin.trim),
-  onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color),
+  onSkinChange: (skin) => { weapon.setSkinAccent?.(skin.trim); weapon.setCharacterFx?.(skin.fx); },
+  onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color, skin.id),
   onAttachmentsChange: () => applyAttachments()
 });
 
@@ -367,7 +367,8 @@ function applyAttachments() {
 
 // Skin equipada: detalhe colorido na arma desde o início
 weapon.setSkinAccent?.(equippedSkin().trim);
-weapon.setWeaponSkin?.(equippedWeaponSkin().color);
+weapon.setWeaponSkin?.(equippedWeaponSkin().color, equippedWeaponSkin().id);
+weapon.setCharacterFx?.(equippedSkin().fx);
 applyAttachments();
 
 // Painel DEV (só na build de desenvolvedor): botão ao lado do CONFIG com
@@ -384,8 +385,8 @@ function refillAmmoDev() {
 }
 createDevPanel({
   onProgressChange: () => mainMenu.refresh?.(),
-  onSkinChange: (skin) => weapon.setSkinAccent?.(skin.trim),
-  onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color),
+  onSkinChange: (skin) => { weapon.setSkinAccent?.(skin.trim); weapon.setCharacterFx?.(skin.fx); },
+  onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color, skin.id),
   onAttachmentsChange: () => applyAttachments(),
   onHeal: () => { state.hp = 100; },
   onGodMode: (on) => { devGodMode = on; if (on) state.hp = 100; },

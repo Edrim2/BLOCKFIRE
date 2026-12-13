@@ -13,6 +13,13 @@ const DEFAULTS = {
   natal: 'sim'
 };
 
+// Trocar o tema de Natal exige recarregar (o mundo é montado na abertura).
+// Devolve quantos ms esperar para recarregar, ou 0 quando não precisa.
+export function natalChangeReloadDelay(key, prev, next) {
+  if (key !== 'natal' || prev === next) return 0;
+  return 350;
+}
+
 export function loadSettings() {
   try {
     return {
@@ -108,7 +115,7 @@ export function createSettings({
   };
 
   // Botão de verificar atualização (mostra status na própria linha).
-  const GAME_VERSION = '1.4.0';
+  const GAME_VERSION = '1.4.1';
   let updateDownloadUrl = null;
   const updateStatus = el('div', 'margin-top:6px;font-size:12px;opacity:.85;min-height:16px;', `Versão atual: ${GAME_VERSION}`);
   const updateBtn = el(
@@ -211,12 +218,18 @@ export function createSettings({
     sel.value = String(settings[key]);
 
     sel.addEventListener('change', () => {
+      const prevValue = settings[key];
       settings[key] =
         typeof DEFAULTS[key] === 'number'
           ? Number(sel.value)
           : sel.value;
 
       commit();
+
+      // O tema de Natal monta o mundo (céu/chão/decoração/gorros) na abertura:
+      // trocar sem recarregar não teria efeito — então recarrega sozinho.
+      const delay = natalChangeReloadDelay(key, prevValue, settings[key]);
+      if (delay > 0) setTimeout(() => location.reload(), delay);
     });
 
     row(label, sel);
@@ -271,7 +284,7 @@ export function createSettings({
   box.appendChild(el(
     'div',
     'font-size:12px;opacity:.75;margin:-6px 0 12px;',
-    'Desligar troca o mapa para o dia comum (céu, chão e árvores). Recarregue o jogo para aplicar.'
+    'Desligar troca o mapa para o dia comum (céu, chão e árvores). O jogo recarrega sozinho para aplicar.'
   ));
 
   // Editar HUD.
