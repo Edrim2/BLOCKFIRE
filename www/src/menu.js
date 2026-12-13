@@ -581,6 +581,11 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
 
   return {
     setOnlineStatus,
+    // Atualiza nível/XP, avatar e cartões de skin (ex.: painel DEV mexeu neles)
+    refresh() {
+      refreshStats();
+      buildSkinCards();
+    },
     show() {
       const savedName = readName();
       if (savedName) {

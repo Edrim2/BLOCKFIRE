@@ -182,6 +182,34 @@ export function equippedWeaponSkin() {
   return weaponSkinById(loadData().weaponSkin) || WEAPON_SKINS[0];
 }
 
+// --- Ferramentas do painel DEV (só a build de desenvolvedor chama) ---
+// Equipa a skin ignorando o nível exigido.
+export function debugEquipSkin(id) {
+  const skin = skinById(id);
+  if (!skin) return false;
+  const data = loadData();
+  data.skin = skin.id;
+  persist(data);
+  return true;
+}
+
+export function debugEquipWeaponSkin(id) {
+  const skin = weaponSkinById(id);
+  if (!skin) return false;
+  const data = loadData();
+  data.weaponSkin = skin.id;
+  persist(data);
+  return true;
+}
+
+// Fixa o XP total num valor (para testar níveis na hora).
+export function debugSetXp(xp) {
+  const data = loadData();
+  data.xp = Math.max(0, Math.floor(Number(xp) || 0));
+  persist(data);
+  return getProgress();
+}
+
 // Só para testes: zera o progresso salvo.
 export function resetProgressForTest() {
   memFallback = null;

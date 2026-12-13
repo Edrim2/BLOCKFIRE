@@ -18,6 +18,7 @@ import { showLogin } from './login.js';
 import { applyHudLayout, createHudEditor } from './hud-editor.js';
 import { createNexoraAssistant } from './nexora/assistant.js';
 import { assertDevAccess } from './devgate.js';
+import { createDevPanel } from './devpanel.js';
 
 // Build DEV: pede a senha do desenvolvedor antes de tudo (na versão
 // normal retorna na hora; senha errada fecha o app — ver devgate.js).
@@ -332,6 +333,32 @@ const mainMenu = createMenu({
 // Skin equipada: detalhe colorido na arma desde o início
 weapon.setSkinAccent?.(equippedSkin().trim);
 weapon.setWeaponSkin?.(equippedWeaponSkin().color);
+
+// Painel DEV (só na build de desenvolvedor): botão ao lado do CONFIG com
+// cheats de nível/skins/partida. Na versão normal não cria nada.
+let devGodMode = false;
+let devAmmo = false;
+function refillAmmoDev() {
+  if (Array.isArray(weapon.reserveAmmo)) weapon.reserveAmmo.fill(9999);
+  if (weapon.preset) weapon.ammo = weapon.preset.mag;
+}
+createDevPanel({
+  onProgressChange: () => mainMenu.refresh?.(),
+  onSkinChange: (skin) => weapon.setSkinAccent?.(skin.trim),
+  onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color),
+  onHeal: () => { state.hp = 100; },
+  onGodMode: (on) => { devGodMode = on; if (on) state.hp = 100; },
+  onAmmo: (on) => { devAmmo = on; if (on) refillAmmoDev(); },
+  onMoney: () => csMode.addMoney?.(99999),
+  onKillAll: () => enemies.damageArea(camera.position.x, camera.position.z, 600, 9999),
+  onPanelOpen: () => { paused = true; document.exitPointerLock?.(); },
+  onPanelClose: () => {
+    if (started) {
+      paused = false;
+      if (!controls.isTouch) renderer.domElement.requestPointerLock?.();
+    }
+  }
+});
 
 // Modo atual: 'sobrevivencia' (inimigos) ou 'treino' (só alvos)
 let mode = 'sobrevivencia';
@@ -1146,6 +1173,12 @@ function loop(now) {
         message.style.cursor = 'pointer';
         message.onclick = () => location.reload();
       }
+    }
+    // Cheats DEV (build de desenvolvedor): vida/munição infinitas
+    if (devGodMode) state.hp = 100;
+    if (devAmmo && Array.isArray(weapon.reserveAmmo)) {
+      weapon.reserveAmmo.fill(9999);
+      if (weapon.ammo <= 0 && weapon.preset) weapon.ammo = weapon.preset.mag;
     }
     // Progressão: abate novo em modo com inimigos rende XP
     if (mode !== 'online' && mode !== 'treino' && state.kills > lastKillCount) {

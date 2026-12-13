@@ -1646,6 +1646,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     getScore,
     getMapInfo,
     getMoney,
+    addMoney: (amount) => { eco.money = Math.max(0, eco.money + (Number(amount) || 0)); },
     getUtil,
     getPhase,
     buy,
