@@ -1,0 +1,493 @@
+// Cliente do modo online pela INTERNET (sem estar no mesmo Wi-Fi).
+//
+// Sem servidor próprio: usa a nuvem pública do PeerJS (0.peerjs.com) só para
+// apresentar os aparelhos (STUN do Google ajuda a atravessar o NAT). Depois
+// disso, os dados do jogo vão direto de aparelho para aparelho (WebRTC).
+// Quem cria a sala vira o HOST: ele aceita os convidados, repassa as
+// mensagens entre eles e distribui os pontos de nascimento. A vida de cada
+// jogador é cuidada pelo aparelho dono dela (jogo entre amigos, como na LAN).
+//
+// A interface é a mesma do OnlineClient (on/connect/createRoom/joinRoom/
+// sendState/sendShot/sendHit/close) e os eventos emitidos são os mesmos que
+// o servidor LAN manda, para o main.js tratar os dois modos igual.
+
+export const WAN_SPAWNS = [
+  { x: -120, z: -120, yaw: 0.8 },
+  { x: 120, z: -120, yaw: -0.8 },
+  { x: -120, z: 120, yaw: 2.4 },
+  { x: 120, z: 120, yaw: -2.4 },
+  { x: 0, z: -150, yaw: 0 },
+  { x: 0, z: 150, yaw: Math.PI },
+  { x: -150, z: 0, yaw: Math.PI / 2 },
+  { x: 150, z: 0, yaw: -Math.PI / 2 }
+];
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const MAX_WAN_PLAYERS = 8;
+
+export function genRoomCode() {
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  }
+  return code;
+}
+
+// O id do aparelho "host" na nuvem do PeerJS deriva do código da sala:
+// quem entra conecta neste id para achar a sala pela internet.
+export function hostPeerIdFor(code) {
+  return `blockfire-natal-${String(code || '').trim().toUpperCase()}`;
+}
+
+function sanitizeName(raw) {
+  const name = String(raw ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14);
+  return name || 'JOGADOR';
+}
+
+function randomId(prefix) {
+  return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+// Nascimento mais longe do ponto (x,z) — usado no renascimento após morrer.
+export function pickFarthestSpawn(x = 0, z = 0) {
+  let best = WAN_SPAWNS[0];
+  let bestDist = -Infinity;
+  for (const s of WAN_SPAWNS) {
+    const d = (s.x - x) ** 2 + (s.z - z) ** 2;
+    if (d > bestDist) { bestDist = d; best = s; }
+  }
+  return best;
+}
+
+// Nascimento mais longe dos jogadores já na sala (quem entra agora).
+function pickSpawnFor(players) {
+  let best = WAN_SPAWNS[0];
+  let bestScore = -Infinity;
+  WAN_SPAWNS.forEach((s) => {
+    let score = Infinity;
+    for (const p of players) {
+      const px = Number.isFinite(p.x) ? p.x : s.x;
+      const pz = Number.isFinite(p.z) ? p.z : s.z;
+      score = Math.min(score, (s.x - px) ** 2 + (s.z - pz) ** 2);
+    }
+    if (score > bestScore) { bestScore = score; best = s; }
+  });
+  return best;
+}
+
+const ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' }
+];
+
+export class WanClient {
+  constructor(opts = {}) {
+    this.action = opts.action || 'create-wan';
+    this.code = String(opts.code || '').trim().toUpperCase();
+    this.name = sanitizeName(opts.name);
+    this.isHost = this.action !== 'join-wan';
+    this.id = randomId('p');
+    this.handlers = new Map();
+    this.players = new Map(); // id -> {id,name,kills,deaths,alive,x,z,conn}
+    this.hp = 100;
+    this.alive = true;
+    this.peer = null;
+    this.conn = null; // convidado: conexão com o host
+    this.hostConnByPeer = new Map(); // host: peerId do convidado -> conexão
+    this._joined = null;
+    this._pending = null; // {resolve,reject} da conexão atual
+    this._closing = false;
+    this._respawnTimer = null;
+  }
+
+  on(type, fn) {
+    if (!this.handlers.has(type)) this.handlers.set(type, new Set());
+    this.handlers.get(type).add(fn);
+    return () => this.handlers.get(type)?.delete(fn);
+  }
+
+  emit(type, data) {
+    for (const fn of this.handlers.get(type) || []) {
+      try { fn(data); } catch (err) { console.warn('WAN:', err); }
+    }
+  }
+
+  _peerCtor() {
+    const PeerCtor = globalThis.Peer;
+    if (typeof PeerCtor !== 'function') {
+      throw new Error(
+        'A biblioteca de conexão pela internet (PeerJS) não carregou. Confira sua internet e tente de novo.'
+      );
+    }
+    return PeerCtor;
+  }
+
+  _newPeer(id) {
+    const PeerCtor = this._peerCtor();
+    const peer = new PeerCtor(id, { debug: 0, config: { iceServers: ICE_SERVERS } });
+    peer.on('error', (err) => this._onPeerError(err));
+    return peer;
+  }
+
+  _onPeerError(err) {
+    if (!this._pending) return;
+    const { reject } = this._pending;
+    this._pending = null;
+    let msg = 'Não consegui conectar pela internet. Confira sua conexão e tente de novo.';
+    if (err?.type === 'peer-unavailable') {
+      msg = 'Sala não encontrada pela internet. Confira o código e se o host abriu a sala e continua nela.';
+    } else if (err?.type === 'unavailable-id') {
+      msg = 'Esse código de sala já está em uso. Crie outra sala.';
+    }
+    reject(new Error(msg));
+  }
+
+  _waitOpen(peer, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (this._pending?.reject === reject) this._pending = null;
+        reject(new Error('A conexão pela internet demorou demais. Tente de novo.'));
+      }, timeoutMs);
+      this._pending = {
+        resolve: (v) => { clearTimeout(timer); this._pending = null; resolve(v); },
+        reject: (e) => { clearTimeout(timer); this._pending = null; reject(e); }
+      };
+      peer.on('open', () => this._pending?.resolve(peer.id));
+    });
+  }
+
+  async connect() {
+    if (this._joined) return;
+    if (this.isHost) await this._startHost();
+    else await this._startGuest();
+  }
+
+  // ---- HOST: cria o id da sala na nuvem e aguarda convidados ----
+  async _startHost() {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      this.code = genRoomCode();
+      this.peer = this._newPeer(hostPeerIdFor(this.code));
+      try {
+        await this._waitOpen(this.peer, 15000);
+        break;
+      } catch (err) {
+        try { this.peer.destroy(); } catch { /* ignora */ }
+        this.peer = null;
+        // Código ocupado: gerar outro e tentar de novo (uma vez ou outra).
+        if (attempt === 2 || !/já está em uso/.test(err.message)) throw err;
+      }
+    }
+    this.players.set(this.id, {
+      id: this.id, name: this.name, kills: 0, deaths: 0, alive: true
+    });
+    this.peer.on('connection', (conn) => this._onGuestConnection(conn));
+    const spawn = WAN_SPAWNS[0];
+    this._joined = {
+      id: this.id,
+      code: this.code,
+      spawn,
+      players: [],
+      scoreboard: this._scoreboard()
+    };
+  }
+
+  _onGuestConnection(conn) {
+    this.hostConnByPeer.set(conn.peer, conn);
+    let playerId = null;
+    conn.on('data', (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.kind === 'hello') {
+        playerId = this._hostOnHello(conn, msg);
+        return;
+      }
+      if (!playerId) return;
+      this._onHostRelay(conn, playerId, msg);
+    });
+    const cleanup = () => {
+      this.hostConnByPeer.delete(conn.peer);
+      if (playerId) this._hostOnLeave(playerId);
+    };
+    conn.on('close', cleanup);
+    conn.on('error', cleanup);
+  }
+
+  _hostOnHello(conn, msg) {
+    const id = typeof msg.from === 'string' && msg.from ? msg.from : randomId('p');
+    if (this.players.size >= MAX_WAN_PLAYERS) {
+      try { conn.send({ kind: 'full' }); } catch { /* ignora */ }
+      return null;
+    }
+    const name = sanitizeName(msg.name);
+    const others = [...this.players.values()];
+    const player = {
+      id, name, kills: 0, deaths: 0, alive: true, conn, spawn: pickSpawnFor(others)
+    };
+    this.players.set(id, player);
+    const joinedPlayers = others.map((p) => ({ id: p.id, name: p.name, alive: p.alive }));
+    try {
+      conn.send({
+        kind: 'welcome',
+        yourId: id,
+        code: this.code,
+        spawn: player.spawn,
+        players: joinedPlayers,
+        scoreboard: this._scoreboard()
+      });
+    } catch { /* conexão caiu */ }
+    this.emit('player-joined', {
+      player: { id, name },
+      scoreboard: this._scoreboard()
+    });
+    this._hostBroadcast({ kind: 'player-joined', player: { id, name } }, conn.peer);
+    return id;
+  }
+
+  _hostOnLeave(playerId) {
+    if (!this.players.has(playerId)) return;
+    this.players.delete(playerId);
+    this.emit('player-left', { id: playerId, scoreboard: this._scoreboard() });
+    this._hostBroadcast({ kind: 'player-left', id: playerId });
+  }
+
+  _hostBroadcast(msg, exceptPeer = null) {
+    for (const [peerId, conn] of this.hostConnByPeer) {
+      if (peerId === exceptPeer) continue;
+      try { conn.send(msg); } catch { /* conexão caiu */ }
+    }
+  }
+
+  _connForPlayer(playerId) {
+    return this.players.get(playerId)?.conn || null;
+  }
+
+  // Host repassa a mensagem de um convidado: aplica na tela dele e
+  // encaminha — tiros/posições para todos, dano só para o alvo.
+  _onHostRelay(conn, senderId, msg) {
+    if (msg.kind === 'hit') {
+      if (msg.targetId === this.id) {
+        this._receiveRemote({ ...msg, from: senderId });
+      } else {
+        const target = this._connForPlayer(msg.targetId);
+        try { target?.send({ ...msg, from: senderId }); } catch { /* caiu */ }
+      }
+      return;
+    }
+    this._receiveRemote({ ...msg, from: senderId });
+    this._hostBroadcast({ ...msg, from: senderId }, conn.peer);
+  }
+
+  // ---- CONVIDADO: conecta no id do host e se apresenta ----
+  async _startGuest() {
+    if (!this.code) throw new Error('Digite o código da sala para entrar pela internet.');
+    this.peer = this._newPeer(randomId('bfguest'));
+    await this._waitOpen(this.peer, 15000);
+    const conn = this.peer.connect(hostPeerIdFor(this.code), { reliable: true });
+    this.conn = conn;
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (this._pending?.reject === reject) this._pending = null;
+        reject(new Error(
+          'O host não respondeu. Confira o código da sala e se ele continua com o jogo aberto nela.'
+        ));
+      }, 20000);
+      this._pending = {
+        resolve: (v) => { clearTimeout(timer); this._pending = null; resolve(v); },
+        reject: (e) => { clearTimeout(timer); this._pending = null; reject(e); }
+      };
+      conn.on('open', () => {
+        try {
+          conn.send({ kind: 'hello', from: this.id, name: this.name });
+        } catch (err) {
+          this._pending?.reject(err);
+        }
+      });
+      conn.on('data', (msg) => this._onGuestData(msg));
+      conn.on('close', () => {
+        if (!this._closing) this.emit('close', {});
+      });
+      conn.on('error', () => {
+        this._pending?.reject(new Error('A conexão com a sala caiu. Tente entrar de novo.'));
+      });
+    });
+  }
+
+  _onGuestData(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.kind === 'welcome') {
+      this.id = msg.yourId || this.id;
+      for (const p of msg.players || []) {
+        this.players.set(p.id, {
+          id: p.id, name: p.name || 'JOGADOR', kills: 0, deaths: 0, alive: p.alive !== false
+        });
+      }
+      this.players.set(this.id, {
+        id: this.id, name: this.name, kills: 0, deaths: 0, alive: true
+      });
+      this._joined = {
+        id: this.id,
+        code: this.code,
+        spawn: msg.spawn || WAN_SPAWNS[0],
+        players: msg.players || [],
+        scoreboard: msg.scoreboard || this._scoreboard()
+      };
+      this._pending?.resolve(this._joined);
+      return;
+    }
+    if (msg.kind === 'full') {
+      this._pending?.reject(new Error('Esta sala está cheia (máx. 8 jogadores).'));
+      return;
+    }
+    this._receiveRemote(msg);
+  }
+
+  // Mensagens de outros jogadores (aplicadas igual no host e nos convidados).
+  _receiveRemote(msg) {
+    const from = msg.from;
+    if (msg.kind === 'state') {
+      this._ensurePlayer(from);
+      const p = this.players.get(from);
+      if (p) {
+        p.x = Number(msg.state?.x);
+        p.z = Number(msg.state?.z);
+      }
+      this.emit('state', { ...(msg.state || {}), id: from });
+    } else if (msg.kind === 'shot') {
+      this.emit('shot', { id: from, from: msg.shotFrom, end: msg.end });
+    } else if (msg.kind === 'hit') {
+      if (msg.targetId === this.id) this._applyHit(from, msg.damage);
+    } else if (msg.kind === 'died') {
+      this._noteDeath(msg.victimId, msg.killerId);
+    } else if (msg.kind === 'respawned') {
+      const p = this.players.get(from);
+      if (p) p.alive = true;
+      this.emit('player-respawned', { id: from, spawn: msg.spawn });
+      this.emit('scoreboard', { players: this._scoreboard() });
+    } else if (msg.kind === 'player-joined') {
+      const pl = msg.player;
+      if (pl?.id && pl.id !== this.id) {
+        this._ensurePlayer(pl.id, pl.name);
+        this.emit('player-joined', { player: pl, scoreboard: this._scoreboard() });
+      }
+    } else if (msg.kind === 'player-left') {
+      this.players.delete(msg.id);
+      this.emit('player-left', { id: msg.id, scoreboard: this._scoreboard() });
+    }
+  }
+
+  _ensurePlayer(id, name) {
+    if (!id || id === this.id) return this.players.get(id);
+    if (!this.players.has(id)) {
+      this.players.set(id, {
+        id, name: sanitizeName(name), kills: 0, deaths: 0, alive: true
+      });
+    } else if (name) {
+      this.players.get(id).name = sanitizeName(name);
+    }
+    return this.players.get(id);
+  }
+
+  _scoreboard() {
+    return [...this.players.values()]
+      .map((p) => ({ id: p.id, name: p.name, kills: p.kills, deaths: p.deaths, alive: p.alive }))
+      .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  }
+
+  _nameOf(id) {
+    return this.players.get(id)?.name || (id === this.id ? this.name : 'Alguém');
+  }
+
+  // Dano recebido: quem tomou o tiro cuida da própria vida (como na LAN
+  // quem cuida é o servidor; aqui cada aparelho cuida da sua).
+  _applyHit(killerId, rawDamage) {
+    if (!this.alive) return;
+    const damage = Math.max(1, Math.min(100, Math.round(Number(rawDamage) || 0) || 1));
+    this.hp = Math.max(0, this.hp - damage);
+    this.emit('damage', { hp: this.hp });
+    if (this.hp > 0) return;
+    this.alive = false;
+    this._noteDeath(this.id, killerId);
+    this.emit('died', { respawnIn: 3 });
+    this._broadcast({ kind: 'died', from: this.id, victimId: this.id, killerId });
+    clearTimeout(this._respawnTimer);
+    this._respawnTimer = setTimeout(() => {
+      if (this._closing || this.alive) return;
+      this.alive = true;
+      this.hp = 100;
+      const killer = this.players.get(killerId);
+      const spawn = pickFarthestSpawn(killer?.x || 0, killer?.z || 0);
+      const mine = this.players.get(this.id);
+      if (mine) mine.alive = true;
+      this.emit('respawn', { spawn });
+      this.emit('scoreboard', { players: this._scoreboard() });
+      this._broadcast({ kind: 'respawned', from: this.id, spawn });
+    }, 3000);
+  }
+
+  _noteDeath(victimId, killerId) {
+    const victim = victimId === this.id ? this.players.get(this.id) : this._ensurePlayer(victimId);
+    if (victim) { victim.alive = false; victim.deaths += 1; }
+    if (killerId && killerId !== victimId) {
+      const killer = killerId === this.id ? this.players.get(this.id) : this._ensurePlayer(killerId);
+      if (killer) killer.kills += 1;
+    }
+    const scoreboard = this._scoreboard();
+    this.emit('player-died', { id: victimId, killerId, scoreboard });
+    this.emit('killfeed', {
+      text: `${this._nameOf(killerId)} eliminou ${this._nameOf(victimId)}`,
+      killerId
+    });
+    this.emit('scoreboard', { players: scoreboard });
+  }
+
+  _broadcast(msg) {
+    if (this.isHost) {
+      this._hostBroadcast(msg);
+    } else {
+      try { this.conn?.send(msg); } catch { /* caiu */ }
+    }
+  }
+
+  async createRoom(name) {
+    if (name) this.name = sanitizeName(name);
+    if (!this._joined) await this._startHost();
+    return this._joined;
+  }
+
+  async joinRoom(code, name) {
+    if (code) this.code = String(code).trim().toUpperCase();
+    if (name) this.name = sanitizeName(name);
+    if (!this._joined) await this._startGuest();
+    return this._joined;
+  }
+
+  sendState(state) {
+    this._broadcast({ kind: 'state', from: this.id, state: { ...state, alive: this.alive } });
+  }
+
+  sendShot(from, end) {
+    this._broadcast({ kind: 'shot', from: this.id, shotFrom: from, end });
+  }
+
+  sendHit(targetId, damage, head) {
+    const msg = { kind: 'hit', from: this.id, targetId, damage, head: !!head };
+    if (this.isHost) {
+      if (targetId === this.id) { this._applyHit(this.id, damage); return; }
+      try { this._connForPlayer(targetId)?.send(msg); } catch { /* caiu */ }
+    } else {
+      try { this.conn?.send(msg); } catch { /* caiu */ }
+    }
+  }
+
+  close() {
+    this._closing = true;
+    clearTimeout(this._respawnTimer);
+    try { this.conn?.close(); } catch { /* ignora */ }
+    for (const conn of this.hostConnByPeer.values()) {
+      try { conn.close(); } catch { /* ignora */ }
+    }
+    try { this.peer?.destroy(); } catch { /* ignora */ }
+    this.conn = null;
+    this.peer = null;
+  }
+}

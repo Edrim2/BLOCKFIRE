@@ -195,9 +195,10 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
       <div class="bf-view" id="bf-online-view">
         <div class="bf-net-panel">
           <h3>MATA-MATA ONLINE (WI-FI)</h3>
-          <p>O servidor precisa estar ligado (<b>npm run lan</b>) em algum aparelho da rede e todos
-          no <b>mesmo Wi-Fi</b>. No APK: preencha o IP do host no passo 1, depois toque em
-          CRIAR SALA (passo 2) ou digite o código e toque em ENTRAR (passo 3).</p>
+          <p>Na <b>mesma rede Wi-Fi</b>: o servidor precisa estar ligado (<b>npm run lan</b>) em algum
+          aparelho; no APK preencha o IP do host no passo 1 e toque em CRIAR/ENTRAR.
+          <b>Sem o mesmo Wi-Fi</b>: use os botões azuis da internet — o host vira o servidor da
+          sala e cada um só precisa de internet.</p>
           <div class="bf-net-label">1) SERVIDOR DO HOST (IP:PORTA)</div>
           <input class="bf-net-input" id="bf-host-addr" maxlength="40"
             placeholder="Ex.: 192.168.18.7:8080 — obrigatório no APK"
@@ -206,9 +207,12 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
           <button class="bf-net-btn" id="bf-host-btn">CRIAR SALA</button>
           <div class="bf-net-code" id="bf-room-code" style="display:none"></div>
           <div class="bf-net-label">3) OU ENTRAR COM O CÓDIGO DA SALA</div>
-          <input class="bf-net-input" id="bf-join-code" maxlength="5" placeholder="CÓDIGO DA SALA"
+          <input class="bf-net-input" id="bf-join-code" maxlength="6" placeholder="CÓDIGO DA SALA"
             autocomplete="off" autocapitalize="characters">
           <button class="bf-net-btn alt" id="bf-join-btn">ENTRAR NA SALA</button>
+          <div class="bf-net-label">SEM ESTAR NO MESMO WI-FI (INTERNET)</div>
+          <button class="bf-net-btn" id="bf-wan-host-btn" style="background:#2563eb">CRIAR SALA PELA INTERNET</button>
+          <button class="bf-net-btn alt" id="bf-wan-join-btn" style="background:#1d4ed8">ENTRAR PELA INTERNET (use o código do passo 3)</button>
           <div class="bf-net-status" id="bf-online-status"></div>
           <button class="bf-back" id="bf-online-back">VOLTAR</button>
         </div>
@@ -358,6 +362,28 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
       code,
       name: nameInput.value.trim() || 'JOGADOR',
       host: hostAddrInput.value.trim()
+    });
+  });
+  // Modo pela internet: não precisa do IP nem do mesmo Wi-Fi — o host da
+  // sala é quem coordena a partida (os códigos são gerados na criação).
+  root.querySelector('#bf-wan-host-btn').addEventListener('click', () => {
+    setOnlineStatus('Criando a sala pela internet…');
+    onOnline?.({
+      action: 'create-wan',
+      name: nameInput.value.trim() || 'JOGADOR'
+    });
+  });
+  root.querySelector('#bf-wan-join-btn').addEventListener('click', () => {
+    const code = joinCodeInput.value.trim().toUpperCase();
+    if (!code) {
+      setOnlineStatus('Digite o código da sala (6 letras/números) e toque de novo.');
+      return;
+    }
+    setOnlineStatus('Entrando na sala pela internet…');
+    onOnline?.({
+      action: 'join-wan',
+      code,
+      name: nameInput.value.trim() || 'JOGADOR'
     });
   });
   joinCodeInput.addEventListener('input', () => {

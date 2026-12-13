@@ -5,6 +5,7 @@ import { Controls } from './controls.js';
 import { Weapon, setVolume, jingleSound, remoteShotSound } from './weapons.js';
 import { createSnowfall, startDomSnow } from './christmas.js';
 import { OnlineClient } from './net/online.js';
+import { WanClient } from './net/wan.js';
 import { RemotePlayers } from './net/remote-players.js';
 import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
@@ -425,8 +426,13 @@ async function startOnline({ action, code, host, name }) {
   onlineId = null;
 
   try {
-    mainMenu.setOnlineStatus('Conectando ao servidor Wi-Fi…');
-    onlineClient = new OnlineClient({ host });
+    const isWan = action === 'create-wan' || action === 'join-wan';
+    mainMenu.setOnlineStatus(isWan
+      ? 'Conectando pela internet (o host coordena a sala)…'
+      : 'Conectando ao servidor Wi-Fi…');
+    onlineClient = isWan
+      ? new WanClient({ action, code, name })
+      : new OnlineClient({ host });
     onlineClient.on('state', (m) => {
       if (m.id !== onlineId) remotePlayers.applyState(m);
     });
@@ -483,7 +489,7 @@ async function startOnline({ action, code, host, name }) {
     });
 
     await onlineClient.connect();
-    const joined = action === 'create'
+    const joined = (action === 'create' || action === 'create-wan')
       ? await onlineClient.createRoom(name)
       : await onlineClient.joinRoom(code, name);
 

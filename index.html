@@ -169,7 +169,7 @@
       './src/allies.js', './src/enemies.js', './src/squad.js', './src/cs.js',
       './src/save.js', './src/login.js', './src/hud-editor.js', './src/settings.js',
       './src/menu.js', './src/christmas.js', './src/net/online.js',
-      './src/net/remote-players.js', './src/nexora/local-ai.js',
+      './src/net/remote-players.js', './src/net/wan.js', './src/nexora/local-ai.js',
       './src/nexora/persona.js', './src/nexora/assistant.js'
     ];
     for (const m of modulos) {
@@ -183,6 +183,10 @@
       }
     }
   </script>
+
+  <!-- PeerJS: modo online pela internet (WebRTC). Carrega antes do jogo;
+       sem internet o jogo abre igual e só esse modo fica indisponível. -->
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
   <!-- Jogo principal -->
   <script type="module" src="./src/main.js"></script>
