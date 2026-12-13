@@ -514,10 +514,7 @@ async function startOnline({ action, code, host, name }) {
   } catch (err) {
     onlineClient?.close();
     onlineClient = null;
-    mainMenu.setOnlineStatus(
-      `Não conectou: ${err.message}\n` +
-      'O host precisa rodar "npm run lan" e todos estarem no mesmo Wi-Fi.'
-    );
+    mainMenu.setOnlineStatus(`Não conectou: ${err.message}`);
   }
 }
 

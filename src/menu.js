@@ -1,6 +1,6 @@
 // Menu principal do BLOCKFIRE (edição de Natal): início, escolha de modo e estatísticas.
 // Modos: sobrevivência (inimigos que voltam a nascer) e treino de tiro (alvos que reaparecem).
-// Mata-mata online aparece bloqueado, para ser ligado quando o servidor existir.
+// Mata-mata online (Wi-Fi/LAN) abre a tela de sala quando o servidor está no ar.
 
 const STATS_KEY = 'blockfire-stats';
 const NAME_KEY = 'blockfire-name';
@@ -71,6 +71,25 @@ const CSS = `
 .bf-dif-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;font:700 12px system-ui,Arial,sans-serif;letter-spacing:1px;}
 .bf-dif{padding:8px 12px;border:0;border-radius:8px;background:#ffffff1a;color:#fff;font:800 12px system-ui,Arial,sans-serif;cursor:pointer;}
 .bf-dif.on{background:#ff9f1c;color:#1c1c1c;}
+.bf-dif-row span{width:90px;opacity:.8;flex-shrink:0;}
+.bf-online{background:linear-gradient(135deg,#d63b3b,#8c1d2b);border:2px solid #ffc94d;}
+.bf-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;height:100%;align-content:start;}
+.bf-mode{min-height:150px;}
+.bf-back{grid-column:1 / span 4;border:0;border-radius:10px;padding:12px;background:#ffffff1a;color:#fff;
+  font:800 14px system-ui,Arial,sans-serif;letter-spacing:2px;cursor:pointer;}
+.bf-net-panel{max-width:560px;margin:8px auto;display:flex;flex-direction:column;gap:10px;}
+.bf-net-panel h3{margin:0;font-size:20px;letter-spacing:2px;}
+.bf-net-panel p{margin:0;font-size:13px;line-height:1.5;opacity:.9;}
+.bf-net-btn{border:0;border-radius:10px;padding:14px;background:#c1272d;color:#fff;
+  font:900 15px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;}
+.bf-net-btn.alt{background:#1e7a46;}
+.bf-net-btn:active{transform:scale(.98);}
+.bf-net-input{width:100%;padding:12px;border-radius:10px;border:2px solid #ffffff44;
+  background:#0b1218cc;color:#fff;font:800 16px system-ui,Arial,sans-serif;text-transform:uppercase;}
+.bf-net-input:focus{outline:none;border-color:#ffc94d;}
+.bf-net-code{font-size:34px;font-weight:900;letter-spacing:8px;text-align:center;color:#ffc94d;
+  background:#0b1218cc;border:2px dashed #ffc94d;border-radius:10px;padding:10px;}
+.bf-net-status{font-size:13px;min-height:38px;color:#ffd98a;line-height:1.45;white-space:pre-line;}
 @media (max-width:700px){
   .bf-body{flex-direction:column;overflow:auto;}
   .bf-side{width:100%;flex-direction:row;}
@@ -78,6 +97,7 @@ const CSS = `
   .bf-grid{grid-template-columns:1fr 1fr;grid-template-rows:auto;}
   .bf-play{grid-column:1 / span 2;grid-row:auto;min-height:110px;}
   .bf-map{grid-column:1 / span 2;}
+  .bf-modes{grid-template-columns:1fr;}
   .bf-back{grid-column:auto;}
 }
 `;
@@ -174,16 +194,17 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
       <div class="bf-view" id="bf-online-view">
         <div class="bf-net-panel">
           <h3>MATA-MATA ONLINE (WI-FI)</h3>
-          <p>Todos precisam estar na <b>mesma rede Wi-Fi</b> e abrir o endereço que o
-          host mostrar (quem criou a sala roda <b>npm run lan</b> no PC/celular).
-          O host toca em CRIAR SALA e passa o código aos amigos.</p>
+          <p>1) O host roda <b>npm run lan</b> no PC/celular e deixa o terminal aberto.
+          2) Todos no <b>mesmo Wi-Fi</b> abrem o endereço mostrado (recomendado), <b>ou</b>,
+          se estiverem no APK, preenchem o campo IP do host abaixo.
+          3) O host toca em CRIAR SALA e passa o código aos amigos.</p>
           <button class="bf-net-btn" id="bf-host-btn">CRIAR SALA</button>
           <div class="bf-net-code" id="bf-room-code" style="display:none"></div>
           <input class="bf-net-input" id="bf-join-code" maxlength="5" placeholder="CÓDIGO DA SALA"
             autocomplete="off" autocapitalize="characters">
           <button class="bf-net-btn alt" id="bf-join-btn">ENTRAR NA SALA</button>
           <input class="bf-net-input" id="bf-host-addr" maxlength="40"
-            placeholder="IP do host:porta (ex.: 192.168.0.10:8080) — só no APK/Electron"
+            placeholder="IP do host:porta — obrigatório no APK (ex.: 192.168.0.10:8080)"
             autocomplete="off" style="text-transform:none">
           <div class="bf-net-status" id="bf-online-status"></div>
           <button class="bf-back" id="bf-online-back">VOLTAR</button>
@@ -276,9 +297,11 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
   try {
     hostAddrInput.value = localStorage.getItem(HOST_KEY) || '';
   } catch (err) { /* sem armazenamento, vale só nesta sessão */ }
-  hostAddrInput.addEventListener('change', () => {
+  const saveHost = () => {
     try { localStorage.setItem(HOST_KEY, hostAddrInput.value.trim()); } catch (err) { }
-  });
+  };
+  hostAddrInput.addEventListener('change', saveHost);
+  hostAddrInput.addEventListener('input', saveHost);
 
   const setOnlineStatus = (text, code) => {
     onlineStatus.textContent = text || '';

@@ -13,13 +13,32 @@ export class OnlineClient {
   }
 
   // Monta a URL do WebSocket a partir do host informado ou da própria página.
+  // Host digitado sem porta ganha a porta do servidor LAN (8080):
+  // "192.168.0.10" vira ws://192.168.0.10:8080/ws.
   resolveUrl() {
-    const host = String(this.host || '').trim().replace(/\/(ws)?\/?$/, '');
-    if (host) {
-      if (/^wss?:\/\//i.test(host)) return host.includes('/ws') ? host : `${host}/ws`;
-      return `ws://${host}/ws`;
+    const raw = String(this.host || '').trim().replace(/\s+/g, '');
+    if (raw) {
+      let proto = 'ws:';
+      let host = raw;
+      if (/^wss:\/\//i.test(host)) { proto = 'wss:'; host = host.slice(6); }
+      else if (/^ws:\/\//i.test(host)) { host = host.slice(5); }
+      else if (/^https?:\/\//i.test(host)) { host = host.replace(/^https?:\/\//i, ''); }
+      host = host.split('/')[0]; // descarta caminho/porta inválida após a barra
+      if (host.startsWith('[')) { // IPv6 entre colchetes
+        if (!/\]:\d+$/.test(host)) host = `${host}:8080`;
+      } else if (!host.includes(':')) {
+        host = `${host}:8080`;
+      } else if (/:[^\d]/.test(host)) {
+        host = `${host.replace(/:[^\d]*$/, '')}:8080`;
+      }
+      return `${proto}//${host}/ws`;
     }
     if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
+      // No APK (Capacitor) a página é https://localhost sem porta: não há
+      // servidor ali. Conectar em wss://localhost/ws sempre falha — quem
+      // usa o APK precisa informar o IP do host no campo da tela de online.
+      const isLocal = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
+      if (isLocal && !location.port) return null;
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       return `${proto}//${location.host}/ws`;
     }
@@ -42,7 +61,7 @@ export class OnlineClient {
     const url = this.resolveUrl();
     if (!url) {
       return Promise.reject(new Error(
-        'Sem servidor web nesta tela. Informe o IP do host (quem rodou "npm run lan").'
+        'Sem servidor nesta tela (APK). Preencha o campo "IP do host:porta" com o IP de quem rodou "npm run lan" (ex.: 192.168.0.10:8080). Ou abra o jogo no navegador pelo endereço que o host mostrar.'
       ));
     }
     return new Promise((resolve, reject) => {
@@ -59,7 +78,7 @@ export class OnlineClient {
       };
       ws.onerror = () => {
         clearTimeout(timer);
-        reject(new Error(`Não consegui conectar em ${url}. O host rodou "npm run lan"? Todos no mesmo Wi-Fi?`));
+        reject(new Error(`Não consegui conectar em ${url}. Confira: o host rodou "npm run lan" e está com o terminal aberto? IP e porta (8080) certos? Todos no mesmo Wi-Fi?`));
       };
       ws.onmessage = (e) => {
         let msg;
