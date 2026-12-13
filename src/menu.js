@@ -1,7 +1,6 @@
-// Menu principal do BLOCKFIRE: início, escolha de modo e estatísticas.
+// Menu principal do BLOCKFIRE (edição de Natal): início, escolha de modo e estatísticas.
 // Modos: sobrevivência (inimigos que voltam a nascer) e treino de tiro (alvos que reaparecem).
 // Mata-mata online aparece bloqueado, para ser ligado quando o servidor existir.
-// Nome e estatísticas ficam salvos no navegador.
 
 const STATS_KEY = 'blockfire-stats';
 const NAME_KEY = 'blockfire-name';
@@ -55,7 +54,7 @@ const CSS = `
   font:800 18px system-ui,Arial,sans-serif;width:100%;padding:2px 0;outline:none;}
 .bf-stat{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ffffff1a;font-size:14px;}
 .bf-stat b{color:#b7ff8a;}
-.bf-view{flex:1;min-width:0;display:none;}
+.bf-view{flex:1;min-width:0;display:none;overflow:auto;-webkit-overflow-scrolling:touch;}
 .bf-view.on{display:block;}
 .bf-grid{height:100%;display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;}
 .bf-tile{border:0;border-radius:12px;color:#fff;text-align:left;padding:14px;cursor:pointer;
@@ -68,15 +67,8 @@ const CSS = `
 .bf-cfg{background:linear-gradient(135deg,#4b5c69,#2a3640);}
 .bf-map{background:linear-gradient(135deg,#3f6fa8,#24466e);grid-column:2 / span 2;cursor:default;}
 .bf-tile:active{transform:scale(.98);}
-.bf-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;height:100%;}
-.bf-mode{min-height:150px;}
-.bf-mode.off{opacity:.45;cursor:not-allowed;background:linear-gradient(135deg,#3a3f46,#22262b);}
-.bf-mode.off:active{transform:none;}
-.bf-back{grid-column:1 / span 3;border:0;border-radius:10px;padding:12px;background:#ffffff1a;color:#fff;
-  font:800 14px system-ui,Arial,sans-serif;letter-spacing:2px;cursor:pointer;}
 .bf-sec{font-size:13px;letter-spacing:2px;opacity:.7;margin:0 0 10px;}
 .bf-dif-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;font:700 12px system-ui,Arial,sans-serif;letter-spacing:1px;}
-.bf-dif-row span{width:90px;opacity:.8;}
 .bf-dif{padding:8px 12px;border:0;border-radius:8px;background:#ffffff1a;color:#fff;font:800 12px system-ui,Arial,sans-serif;cursor:pointer;}
 .bf-dif.on{background:#ff9f1c;color:#1c1c1c;}
 @media (max-width:700px){
@@ -86,12 +78,21 @@ const CSS = `
   .bf-grid{grid-template-columns:1fr 1fr;grid-template-rows:auto;}
   .bf-play{grid-column:1 / span 2;grid-row:auto;min-height:110px;}
   .bf-map{grid-column:1 / span 2;}
-  .bf-modes{grid-template-columns:1fr;}
   .bf-back{grid-column:auto;}
 }
 `;
 
-export function createMenu({ onPlay, onSettings }) {
+// Função auxiliar para mostrar/esconder visualizações
+const showView = (view, root) => {
+  const home = root.querySelector('#bf-home');
+  const modes = root.querySelector('#bf-modes');
+  const onlineView = root.querySelector('#bf-online-view');
+  if (home) home.classList.toggle('on', view === 'home');
+  if (modes) modes.classList.toggle('on', view === 'modes');
+  if (onlineView) onlineView.classList.toggle('on', view === 'online');
+};
+
+export function createMenu({ onPlay, onSettings, onOnline }) {
   if (!document.querySelector('#bf-menu-style')) {
     const style = document.createElement('style');
     style.id = 'bf-menu-style';
@@ -162,18 +163,39 @@ export function createMenu({ onPlay, onSettings }) {
             <strong>CS</strong>
             <small>5 contra 5 com bomba. Compre armas, plante ou desarme nos sites A e B.</small>
           </button>
-          <button class="bf-tile bf-mode off" data-mode="online" disabled>
-            <strong>MATA-MATA</strong>
-            <small>Online · em breve</small>
+          <button class="bf-tile bf-mode bf-online" data-mode="online">
+            <strong>MATA-MATA ONLINE</strong>
+            <small>Wi-Fi local · até 8 jogadores · crie ou entre numa sala com código</small>
           </button>
           <button class="bf-back" id="bf-back">VOLTAR</button>
         </div>
       </div>
+
+      <div class="bf-view" id="bf-online-view">
+        <div class="bf-net-panel">
+          <h3>MATA-MATA ONLINE (WI-FI)</h3>
+          <p>Todos precisam estar na <b>mesma rede Wi-Fi</b> e abrir o endereço que o
+          host mostrar (quem criou a sala roda <b>npm run lan</b> no PC/celular).
+          O host toca em CRIAR SALA e passa o código aos amigos.</p>
+          <button class="bf-net-btn" id="bf-host-btn">CRIAR SALA</button>
+          <div class="bf-net-code" id="bf-room-code" style="display:none"></div>
+          <input class="bf-net-input" id="bf-join-code" maxlength="5" placeholder="CÓDIGO DA SALA"
+            autocomplete="off" autocapitalize="characters">
+          <button class="bf-net-btn alt" id="bf-join-btn">ENTRAR NA SALA</button>
+          <input class="bf-net-input" id="bf-host-addr" maxlength="40"
+            placeholder="IP do host:porta (ex.: 192.168.0.10:8080) — só no APK/Electron"
+            autocomplete="off" style="text-transform:none">
+          <div class="bf-net-status" id="bf-online-status"></div>
+          <button class="bf-back" id="bf-online-back">VOLTAR</button>
+        </div>
+      </div>
+
     </div>`;
   document.body.appendChild(root);
 
   const home = root.querySelector('#bf-home');
   const modes = root.querySelector('#bf-modes');
+  const onlineView = root.querySelector('#bf-online-view');
 
   const nameInput = root.querySelector('#bf-name');
   const initial = root.querySelector('#bf-initial');
@@ -198,17 +220,11 @@ export function createMenu({ onPlay, onSettings }) {
     root.querySelector('#bf-games').textContent = s.games;
   };
 
-  const showView = (view) => {
-    home.classList.toggle('on', view === 'home');
-    modes.classList.toggle('on', view === 'modes');
+  const refreshDiff = () => {
+    for (const b of modes.querySelectorAll('.bf-dif')) {
+      b.classList.toggle('on', diff[b.dataset.k] === b.dataset.v);
+    }
   };
-
-  root.querySelector('#bf-play').addEventListener('click', () => showView('modes'));
-  root.querySelector('#bf-back').addEventListener('click', () => showView('home'));
-  root.querySelector('#bf-cfg').addEventListener('click', () => onSettings());
-  root.querySelector('#bf-guns').addEventListener('click', () => {
-    alert('PISTOLA: semiautomática, 12 balas, 40 de dano.\nRIFLE: automática (segure ATIRAR), 30 balas, 25 de dano.\nESPINGARDA: 6 projéteis, alcance curto, 22 de dano cada.\nTiro na cabeça dá dano dobrado.');
-  });
 
   // Dificuldade escolhida (inimigos e seu time), salva no navegador
   const DIF_KEY = 'blockfire-dif';
@@ -218,12 +234,9 @@ export function createMenu({ onPlay, onSettings }) {
   } catch (err) {
     // Sem armazenamento, volta ao normal
   }
-
-  const refreshDiff = () => {
-    for (const b of modes.querySelectorAll('.bf-dif')) {
-      b.classList.toggle('on', diff[b.dataset.k] === b.dataset.v);
-    }
-  };
+  for (const b of modes.querySelectorAll('.bf-dif')) {
+    b.classList.toggle('on', diff[b.dataset.k] === b.dataset.v);
+  }
   for (const b of modes.querySelectorAll('.bf-dif')) {
     b.addEventListener('click', () => {
       diff[b.dataset.k] = b.dataset.v;
@@ -235,12 +248,64 @@ export function createMenu({ onPlay, onSettings }) {
       refreshDiff();
     });
   }
-  refreshDiff();
+  refreshStats();
 
   for (const btn of modes.querySelectorAll('[data-mode]')) {
     if (btn.disabled) continue;
-    btn.addEventListener('click', () => onPlay(btn.dataset.mode, { ...diff }));
+    btn.addEventListener('click', () => {
+      // Online abre a tela de sala (criar/entrar); os demais começam na hora
+      if (btn.dataset.mode === 'online') showView('online', root);
+      else onPlay(btn.dataset.mode, { ...diff });
+    });
   }
+
+  // Tela online (Wi-Fi): criar sala, entrar com código e IP do host
+  const onlineStatus = root.querySelector('#bf-online-status');
+  const roomCodeEl = root.querySelector('#bf-room-code');
+  const joinCodeInput = root.querySelector('#bf-join-code');
+  const hostAddrInput = root.querySelector('#bf-host-addr');
+  const HOST_KEY = 'blockfire-lan-host';
+  try {
+    hostAddrInput.value = localStorage.getItem(HOST_KEY) || '';
+  } catch (err) { /* sem armazenamento, vale só nesta sessão */ }
+  hostAddrInput.addEventListener('change', () => {
+    try { localStorage.setItem(HOST_KEY, hostAddrInput.value.trim()); } catch (err) { }
+  });
+
+  const setOnlineStatus = (text, code) => {
+    onlineStatus.textContent = text || '';
+    if (code) {
+      roomCodeEl.textContent = code;
+      roomCodeEl.style.display = 'block';
+    }
+  };
+
+  root.querySelector('#bf-host-btn').addEventListener('click', () => {
+    setOnlineStatus('Criando a sala…');
+    onOnline?.({
+      action: 'create',
+      name: nameInput.value.trim() || 'JOGADOR',
+      host: hostAddrInput.value.trim()
+    });
+  });
+  root.querySelector('#bf-join-btn').addEventListener('click', () => {
+    const code = joinCodeInput.value.trim().toUpperCase();
+    if (!code) {
+      setOnlineStatus('Digite o código da sala (5 letras/números).');
+      return;
+    }
+    setOnlineStatus('Entrando na sala…');
+    onOnline?.({
+      action: 'join',
+      code,
+      name: nameInput.value.trim() || 'JOGADOR',
+      host: hostAddrInput.value.trim()
+    });
+  });
+  joinCodeInput.addEventListener('input', () => {
+    joinCodeInput.value = joinCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  });
+  root.querySelector('#bf-online-back').addEventListener('click', () => showView('modes', root));
 
   refreshStats();
 
@@ -252,7 +317,7 @@ export function createMenu({ onPlay, onSettings }) {
         initial.textContent = savedName.charAt(0).toUpperCase();
       }
       refreshStats();
-      showView('home');
+      showView('home', root);
       root.style.display = 'flex';
     },
     hide() {

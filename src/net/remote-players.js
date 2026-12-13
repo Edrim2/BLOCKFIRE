@@ -1,0 +1,327 @@
+// Avatares dos outros jogadores no modo online (Wi-Fi/LAN).
+//
+// Cada jogador remoto é um boneco de blocos (como os inimigos/aliados) com
+// gorro de Papai Noel, nome flutuante e hitboxes invisíveis de corpo e
+// cabeça — são essas hitboxes que o raycast da arma acerta (ver weapons.js:
+// `remoteHitboxes` + `onHitRemote`). A posição recebida pela rede é o alvo;
+// o boneco anda até ela com interpolação suave e balança as pernas/pernas
+// ao andar, abaixa ao agachar/deslizar e cai ao morrer.
+
+const SKINS = [
+  { jacket: 0xc1272d, pants: 0x274b73 }, // vermelho natal
+  { jacket: 0x1e7a46, pants: 0x3a3f45 }, // verde
+  { jacket: 0x2f6fd0, pants: 0x22262e }, // azul gelo
+  { jacket: 0xff9f1c, pants: 0x5a4632 }, // laranja/dourado
+  { jacket: 0x7a4fb5, pants: 0x2d3446 }, // roxo
+  { jacket: 0xd6508a, pants: 0x3d3f45 }, // rosa
+  { jacket: 0x2a9d8f, pants: 0x1b1b1b }, // teal
+  { jacket: 0xe8e0d0, pants: 0x8c2f2f }  // neve/creme
+];
+
+function angleLerp(a, b, t) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+function nameSprite(THREE, name) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.font = '800 34px system-ui, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,.85)';
+  ctx.shadowBlur = 6;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(String(name || 'JOGADOR').slice(0, 14), 128, 34);
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(1.9, 0.48, 1);
+  sprite.position.y = 2.75;
+  return sprite;
+}
+
+export class RemotePlayers {
+  constructor(THREE, scene) {
+    this.THREE = THREE;
+    this.scene = scene;
+    this.map = new Map(); // id -> avatar
+    this.hitboxes = [];   // referência passada para a arma (não trocar o array!)
+    this.tracers = [];
+    this.box = new THREE.BoxGeometry(1, 1, 1);
+    this.mats = new Map();
+    this.hitMat = new THREE.MeshBasicMaterial({
+      transparent: true, opacity: 0, depthWrite: false
+    });
+  }
+
+  mat(color) {
+    if (!this.mats.has(color)) {
+      this.mats.set(color, new this.THREE.MeshLambertMaterial({ color }));
+    }
+    return this.mats.get(color);
+  }
+
+  part(parent, color, x, y, z, sx, sy, sz) {
+    const m = new this.THREE.Mesh(this.box, this.mat(color));
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    parent.add(m);
+    return m;
+  }
+
+  hitbox(avatar, head, x, y, z, sx, sy, sz) {
+    const m = new this.THREE.Mesh(this.box, this.hitMat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.userData = { remote: avatar.id, head };
+    avatar.group.add(m);
+    avatar.hitboxes.push(m);
+    this.hitboxes.push(m);
+    return m;
+  }
+
+  add(info) {
+    if (!info || info.id == null || this.map.has(info.id)) return this.map.get(info?.id);
+    const THREE = this.THREE;
+    const skin = SKINS[Math.abs(Number(info.id) || 0) % SKINS.length];
+    const pants = skin.pants;
+    const boots = 0x1b1b1b;
+    const skinTone = 0xd9a77e;
+    const gunDark = 0x222222;
+    const stock = 0x5a4632;
+    const trim = 0xf5f5f5;
+    const hatRed = 0xc1272d;
+
+    const group = new THREE.Group();
+    group.rotation.order = 'YXZ';
+    group.position.set(info.x || 0, info.y || 0, info.z || 0);
+    this.scene.add(group);
+
+    const a = {
+      id: info.id,
+      name: info.name || 'JOGADOR',
+      group,
+      x: group.position.x, y: group.position.y, z: group.position.z,
+      tx: info.x || 0, ty: info.y || 0, tz: info.z || 0,
+      yaw: info.yaw || 0, tyaw: info.yaw || 0,
+      pitch: 0, tpitch: 0,
+      crouch: 0, tcrouch: 0, aim: false, sliding: false, walking: false,
+      alive: info.alive !== false,
+      deathT: 0, walkPhase: Math.random() * 6, flashT: 0,
+      hitboxes: []
+    };
+
+    // Pernas nos quadris (balançam ao andar)
+    const legL = new THREE.Group();
+    legL.position.set(-0.2, 0.95, 0);
+    group.add(legL);
+    const legR = new THREE.Group();
+    legR.position.set(0.2, 0.95, 0);
+    group.add(legR);
+    this.part(legL, pants, 0, -0.35, 0, 0.3, 0.7, 0.3);
+    this.part(legR, pants, 0, -0.35, 0, 0.3, 0.7, 0.3);
+    this.part(legL, boots, 0, -0.83, -0.04, 0.32, 0.24, 0.36);
+    this.part(legR, boots, 0, -0.83, -0.04, 0.32, 0.24, 0.36);
+    a.legL = legL;
+    a.legR = legR;
+
+    const body = new THREE.Group();
+    group.add(body);
+    a.body = body;
+
+    // Tronco com faixa, cinto, cabeça, barba e gorro de Papai Noel
+    this.part(body, skin.jacket, 0, 1.2, 0, 0.7, 0.9, 0.4);
+    this.part(body, trim, 0, 1.28, -0.21, 0.18, 0.72, 0.03);
+    this.part(body, 0x2a2a2a, 0, 0.84, 0, 0.72, 0.1, 0.42);
+    this.part(body, 0xffc94d, 0, 0.84, -0.22, 0.16, 0.1, 0.03);
+    this.part(body, skinTone, 0, 1.85, 0, 0.42, 0.42, 0.42);
+    this.part(body, 0xf5f5f5, 0, 1.66, -0.19, 0.38, 0.36, 0.1); // barba
+    this.part(body, hatRed, 0, 2.12, 0, 0.5, 0.16, 0.5);        // faixa do gorro
+    this.part(body, hatRed, 0.04, 2.34, 0.02, 0.42, 0.34, 0.42); // copa
+    this.part(body, 0xffffff, 0.24, 2.5, 0.06, 0.17, 0.17, 0.17); // pompom
+
+    // Braço direito com arma (gira com a mira) + flash do disparo
+    const arm = new THREE.Group();
+    arm.position.set(0.5, 1.5, -0.05);
+    body.add(arm);
+    this.part(arm, skin.jacket, 0, -0.3, 0, 0.25, 0.8, 0.25);
+    this.part(arm, skinTone, -0.05, -0.48, -0.35, 0.14, 0.14, 0.14);
+    this.part(arm, gunDark, -0.05, -0.25, -0.7, 0.14, 0.16, 0.9);
+    this.part(arm, stock, -0.05, -0.3, 0.07, 0.12, 0.2, 0.4);
+    a.arm = arm;
+
+    const muzzle = new THREE.Object3D();
+    muzzle.position.set(-0.05, -0.25, -1.2);
+    arm.add(muzzle);
+    a.muzzle = muzzle;
+
+    const flash = new THREE.Mesh(
+      this.box,
+      new THREE.MeshBasicMaterial({ color: 0xffc06a, transparent: true, opacity: 0.95, depthTest: false })
+    );
+    flash.scale.set(0.34, 0.34, 0.1);
+    flash.position.copy(muzzle.position);
+    flash.visible = false;
+    arm.add(flash);
+    a.flash = flash;
+
+    // Nome flutuante
+    const label = nameSprite(THREE, a.name);
+    group.add(label);
+    a.label = label;
+
+    this.hitbox(a, false, 0, 1.2, 0, 0.85, 1.05, 0.55);
+    this.hitbox(a, true, 0, 1.9, 0, 0.55, 0.65, 0.55);
+
+    this.map.set(a.id, a);
+    return a;
+  }
+
+  applyState(s) {
+    if (!s || s.id == null) return;
+    const a = this.map.get(s.id) || this.add(s);
+    if (!a) return;
+    a.tx = Number(s.x) || 0;
+    a.ty = Number(s.y) || 0;
+    a.tz = Number(s.z) || 0;
+    a.tyaw = Number(s.yaw) || 0;
+    a.tpitch = Number(s.pitch) || 0;
+    a.tcrouch = s.crouch ? 1 : 0;
+    a.aim = !!s.aim;
+    a.sliding = !!s.sliding;
+    a.walking = !!s.walking;
+    if (s.alive !== undefined) a.alive = !!s.alive;
+  }
+
+  setAlive(id, alive, spawn) {
+    const a = this.map.get(id);
+    if (!a) return;
+    a.alive = !!alive;
+    if (alive && spawn) {
+      a.x = a.tx = spawn.x; a.y = a.ty = spawn.y || 0; a.z = a.tz = spawn.z;
+      a.yaw = a.tyaw = spawn.yaw || 0;
+      a.deathT = 0;
+      a.group.rotation.x = 0;
+    }
+  }
+
+  remove(id) {
+    const a = this.map.get(id);
+    if (!a) return;
+    this.scene.remove(a.group);
+    for (const h of a.hitboxes) {
+      const i = this.hitboxes.indexOf(h);
+      if (i >= 0) this.hitboxes.splice(i, 1);
+    }
+    a.label?.material?.map?.dispose?.();
+    a.label?.material?.dispose?.();
+    this.map.delete(id);
+  }
+
+  clear() {
+    for (const id of [...this.map.keys()]) this.remove(id);
+  }
+
+  drawBeam(from, to, color = 0xff7043) {
+    const THREE = this.THREE;
+    const len = from.distanceTo(to);
+    if (len < 0.01) return;
+    const dir = to.clone().sub(from).normalize();
+    const group = new THREE.Group();
+    group.position.copy(from).add(to).multiplyScalar(0.5);
+    group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.02, 0.02, len, 6),
+      new THREE.MeshBasicMaterial({ color: 0xfff2d8, transparent: true, opacity: 1, depthTest: false })
+    );
+    const glow = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.055, len, 6),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false })
+    );
+    group.add(glow, core);
+    group.renderOrder = 997;
+    this.scene.add(group);
+    this.tracers.push({ group, core, glow, life: 0.18, max: 0.18 });
+  }
+
+  // Tiro visto de outro jogador: flash na arma dele + rastro até o ponto atingido.
+  showShot(id, from, end) {
+    const a = this.map.get(id);
+    if (!a || !Array.isArray(from) || !Array.isArray(end)) return;
+    a.flashT = 0.07;
+    a.flash.visible = true;
+    a.flash.rotation.z = Math.random() * Math.PI;
+    a.flash.scale.setScalar(0.8 + Math.random() * 0.5);
+    a.group.updateMatrixWorld(true);
+    const start = a.muzzle.getWorldPosition(new this.THREE.Vector3());
+    const target = new this.THREE.Vector3(end[0], end[1], end[2]);
+    this.drawBeam(start, target);
+    void from;
+  }
+
+  update(dt) {
+    if (dt <= 0) return;
+    for (const a of this.map.values()) {
+      // Teleporta se ficou muito para trás (renascimento/erro); senão interpola.
+      const distT = Math.hypot(a.tx - a.x, a.tz - a.z);
+      const snap = distT > 18 || Math.abs(a.ty - a.y) > 8;
+      const t = snap ? 1 : 1 - Math.exp(-dt * 14);
+      const px = a.x; const pz = a.z;
+      a.x += (a.tx - a.x) * t;
+      a.y += (a.ty - a.y) * t;
+      a.z += (a.tz - a.z) * t;
+      const moved = Math.hypot(a.x - px, a.z - pz);
+      a.yaw = angleLerp(a.yaw, a.tyaw, snap ? 1 : 1 - Math.exp(-dt * 16));
+      a.pitch += (a.tpitch - a.pitch) * Math.min(1, dt * 16);
+      a.crouch += (a.tcrouch - a.crouch) * Math.min(1, dt * 12);
+
+      if (moved > 0.001 && a.alive) a.walkPhase += moved * 2.4;
+      const walkAmt = a.alive ? Math.min(1, moved / Math.max(dt, 0.001) / 3) : 0;
+      const swing = Math.sin(a.walkPhase) * 0.55 * walkAmt;
+      a.legL.rotation.x = swing;
+      a.legR.rotation.x = -swing;
+
+      const sink = a.crouch * 0.38 + (a.sliding ? 0.25 : 0);
+      a.body.position.y = -sink;
+      if (a.arm) {
+        // Arma acompanhando a mira; sem mirar, ela fica um pouco mais baixa.
+        a.arm.rotation.x = a.aim ? a.pitch * 0.9 : a.pitch * 0.55 - 0.3 - a.crouch * 0.2;
+      }
+
+      if (!a.alive) {
+        a.deathT = Math.min(1, a.deathT + dt * 3);
+        a.group.rotation.x = -Math.min(1, a.deathT) * (Math.PI / 2);
+      } else {
+        a.deathT = Math.max(0, a.deathT - dt * 4);
+        a.group.rotation.x = -a.deathT * (Math.PI / 2);
+      }
+
+      a.group.position.set(a.x, a.y, a.z);
+      a.group.rotation.y = a.yaw;
+
+      if (a.flashT > 0) {
+        a.flashT -= dt;
+        if (a.flashT <= 0) a.flash.visible = false;
+      }
+    }
+
+    for (let i = this.tracers.length - 1; i >= 0; i--) {
+      const tr = this.tracers[i];
+      tr.life -= dt;
+      const k = Math.max(0, tr.life / tr.max);
+      tr.core.material.opacity = k;
+      tr.glow.material.opacity = 0.45 * k;
+      if (tr.life <= 0) {
+        this.scene.remove(tr.group);
+        tr.core.geometry.dispose();
+        tr.glow.geometry.dispose();
+        this.tracers.splice(i, 1);
+      }
+    }
+  }
+}

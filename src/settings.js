@@ -88,6 +88,14 @@ export function createSettings({
     onChange(settings);
   };
 
+  // Botão de verificar atualização
+  const updateBtn = el(
+    'button',
+    'width:100%;padding:10px;border:0;border-radius:8px;background:#c1272d;color:#fff;font:600 12px system-ui,sans-serif;letter-spacing:1px;cursor:pointer;',
+    'VERIFICAR ATUALIZAÇÃO'
+  );
+  row('Atualização', updateBtn, null);
+
   const row = (label, control, extra) => {
     const wrap = el('div', 'margin:14px 0;');
 
@@ -102,6 +110,29 @@ export function createSettings({
 
     wrap.append(head, control);
     box.appendChild(wrap);
+  };
+
+  const checkUpdate = () => {
+    // Versão atual do jogo
+    const currentVersion = '1.1.0';
+    // Endpoint que pode ser conectado depois (ou deixar como placeholder)
+    const updateUrl = 'https://edrim2.github.io/blockfire/update.json';
+    fetch(updateUrl)
+      .then(response => {
+        if (!response.ok) throw new Error('Network error');
+        return response.json();
+      })
+      .then(data => {
+        if (data.version && data.version > currentVersion) {
+          showMsg(`Nova versão disponível: ${data.version} — ${data.changelog || ''}`, 8000);
+        } else {
+          showMsg('Você já tem a versão mais recente.', 3000);
+        }
+      })
+      .catch(error => {
+        console.error('Erro ao verificar atualização:', error);
+        showMsg('Não foi possível verificar atualização.', 3000);
+      });
   };
 
   const slider = (key, label, min, max, step, fmt) => {

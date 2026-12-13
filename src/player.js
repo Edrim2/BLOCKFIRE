@@ -28,6 +28,12 @@ export class Player {
     this.inputZ = 0;
     this.smoothInputX = 0;
     this.smoothInputZ = 0;
+    this.allowSprint = true;
+    this.sprinting = false;
+    this.sprintingNow = false;
+    this.sprintMultiplier = 1.42;
+    this.sprintAcceleration = 44;
+    this.sprintMaxSpeed = 12.5;
 
     this.speed = 8;
     this.groundAcceleration = 35;
@@ -47,6 +53,7 @@ export class Player {
 
     this.isSliding = false;
     this.slideSpeed = 26;
+    this.slideMinSpeed = 5.5;
     this.slideDuration = 0.85;
     this.slideElapsed = 0;
     this.slideInitialSpeed = 0;
@@ -68,6 +75,9 @@ export class Player {
     this.crouching = !!on;
   }
 
+  setSprint(on) {
+    this.sprinting = !!on;
+  }
   setJumpHeld(held) {
     this.jumpHeld = !!held;
   }
@@ -272,6 +282,12 @@ export class Player {
       this.slideTiltTarget = 0;
     }
 
+    // Corrida: Shift segurado acelera além da velocidade normal
+    this.sprintingNow = !!(
+      this.allowSprint && this.sprinting && !this.aiming &&
+      this.crouch < 0.5
+    );
+
     this.camera.getWorldDirection(this.direction);
     this.direction.y = 0;
     if (this.direction.lengthSq() < 0.0001) this.direction.set(0, 0, -1);
@@ -314,6 +330,10 @@ export class Player {
 
       let wishSpeed = this.speed * (1 - 0.55 * this.crouch);
       if (this.aiming) wishSpeed *= 0.68;
+    // Sprint: Shift corrida (estilo Blood Strike)
+    if (this.sprintingNow) {
+      wishSpeed = Math.min(this.sprintMaxSpeed, wishSpeed * this.sprintMultiplier);
+    }
       const inputMagnitude = this.movement.length();
 
       if (inputMagnitude > 0.0001) {
