@@ -3,8 +3,9 @@
 // Mata-mata online (Wi-Fi/LAN) abre a tela de sala quando o servidor está no ar.
 
 import {
-  SKINS, WEAPON_SKINS, equipSkin, equipWeaponSkin, equippedSkin, equippedWeaponSkin, getProgress
+  SKINS, WEAPON_SKINS, addXP, equipSkin, equipWeaponSkin, equippedSkin, equippedWeaponSkin, getProgress
 } from './progression.js';
+import { claimMission, claimableCount, getMissions } from './missions.js';
 
 const STATS_KEY = 'blockfire-stats';
 const NAME_KEY = 'blockfire-name';
@@ -137,10 +138,12 @@ const showView = (view, root) => {
   const modes = root.querySelector('#bf-modes');
   const onlineView = root.querySelector('#bf-online-view');
   const skinsView = root.querySelector('#bf-skins-view');
+  const missionsView = root.querySelector('#bf-missions-view');
   if (home) home.classList.toggle('on', view === 'home');
   if (modes) modes.classList.toggle('on', view === 'modes');
   if (onlineView) onlineView.classList.toggle('on', view === 'online');
   if (skinsView) skinsView.classList.toggle('on', view === 'skins');
+  if (missionsView) missionsView.classList.toggle('on', view === 'missions');
 };
 
 export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeaponSkinChange }) {
@@ -167,6 +170,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
             <div class="bf-level" id="bf-level">Nível 1 · Recruta</div>
             <div class="bf-xpbar"><i id="bf-xpfill" style="width:0%"></i></div>
             <button class="bf-skins-open" id="bf-skins-btn" type="button">PERSONAGEM / SKINS</button>
+            <button class="bf-skins-open" id="bf-missions-btn" type="button" style="background:#1e7a46;margin-top:6px;">🎯 MISSÕES</button>
           </div>
         </div>
         <div class="bf-card">
@@ -292,6 +296,16 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
         </div>
       </div>
 
+      <div class="bf-view" id="bf-missions-view">
+        <div class="bf-skins-panel">
+          <h3>🎯 MISSÕES</h3>
+          <p>Complete objetivos jogando e pegue a recompensa em XP aqui.
+          As diárias trocam à meia-noite; as semanais, toda segunda.</p>
+          <div id="bf-missions-list"></div>
+          <button class="bf-back" id="bf-missions-back">VOLTAR</button>
+        </div>
+      </div>
+
     </div>`;
   document.body.appendChild(root);
 
@@ -327,6 +341,9 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
     root.querySelector('#bf-level').textContent =
       `Nível ${p.level} · ${p.title}` + (p.level >= 20 ? ' (máx)' : ` · ${p.xpIntoLevel}/${p.xpForNext} XP`);
     root.querySelector('#bf-xpfill').style.width = `${Math.round(p.xpPct * 100)}%`;
+    const pendentes = claimableCount();
+    root.querySelector('#bf-missions-btn').textContent =
+      pendentes > 0 ? `🎯 MISSÕES (${pendentes} pra pegar!)` : '🎯 MISSÕES';
     const skin = equippedSkin();
     const avatar = root.querySelector('#bf-initial');
     avatar.style.background = hexCss(skin.jacket);
@@ -410,6 +427,72 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
       wsGrid.appendChild(card);
     }
   };
+
+  // Lista de missões (diárias e semanais) com progresso e resgate de XP
+  const buildMissions = () => {
+    const list = root.querySelector('#bf-missions-list');
+    list.replaceChildren();
+    const { daily, weekly } = getMissions();
+    const sectionTitle = (text) => {
+      const el = document.createElement('div');
+      el.className = 'bf-net-label';
+      el.style.margin = '14px 0 8px';
+      el.textContent = text;
+      list.appendChild(el);
+    };
+    const render = (missions) => {
+      for (const m of missions) {
+        const row = document.createElement('div');
+        row.style.cssText =
+          'background:#0b1218cc;border:1px solid #ffffff26;border-radius:10px;padding:10px 12px;margin-bottom:8px;';
+        const top = document.createElement('div');
+        top.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:center;';
+        const name = document.createElement('span');
+        name.style.font = '800 14px system-ui,Arial,sans-serif';
+        name.textContent = m.name;
+        const meta = document.createElement('span');
+        meta.style.cssText = 'font:700 12px system-ui;opacity:.8;white-space:nowrap;';
+        meta.textContent = `${m.progress}/${m.goal} · +${m.xp} XP`;
+        top.append(name, meta);
+        const bar = document.createElement('div');
+        bar.className = 'bf-xpbar';
+        const fill = document.createElement('i');
+        fill.style.width = `${Math.min(100, (m.progress / Math.max(1, m.goal)) * 100)}%`;
+        bar.appendChild(fill);
+        row.append(top, bar);
+        if (m.claimed) {
+          const done = document.createElement('div');
+          done.style.cssText = 'font:800 12px system-ui;color:#7bd88f;margin-top:6px;';
+          done.textContent = 'RESGATADO ✓';
+          row.appendChild(done);
+        } else if (m.done) {
+          const btn = document.createElement('button');
+          btn.className = 'bf-skins-open';
+          btn.style.background = '#1e7a46';
+          btn.textContent = `PEGAR +${m.xp} XP`;
+          btn.addEventListener('click', () => {
+            const xp = claimMission(m.period, m.id);
+            if (xp > 0) addXP(xp);
+            refreshStats();
+            buildMissions();
+            onProgressChange?.();
+          });
+          row.appendChild(btn);
+        }
+        list.appendChild(row);
+      }
+    };
+    sectionTitle('DIÁRIAS (hoje)');
+    render(daily);
+    sectionTitle('SEMANAIS (segunda a domingo)');
+    render(weekly);
+  };
+
+  root.querySelector('#bf-missions-btn').addEventListener('click', () => {
+    buildMissions();
+    showView('missions', root);
+  });
+  root.querySelector('#bf-missions-back').addEventListener('click', () => showView('home', root));
 
   root.querySelector('#bf-skins-btn').addEventListener('click', () => {
     buildSkinCards();
@@ -585,6 +668,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
     refresh() {
       refreshStats();
       buildSkinCards();
+      buildMissions();
     },
     show() {
       const savedName = readName();

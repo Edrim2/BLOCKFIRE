@@ -432,6 +432,8 @@ this.shotgunReloading = false;
     // Avisos para o HUD/CS
     this.onHitEnemy = null;
     this.onUtility = null;
+    this.onPlayerHitEnemy = null; // (head, damage, killed) — missões/vibração
+    this.onPlayerUtility = null;  // (tipo) ao lançar utilitário
 
     this.particles = [];
     this.particleGeo = new THREE.BoxGeometry(0.1, 0.1, 0.02);
@@ -1637,6 +1639,7 @@ if (this.reloadT > 0) {
     if (p.throwable) {
       this.throwGrenade();
       if (p.utilityType && this.limitReserve && this.onUtilityShot) this.onUtilityShot(p.utilityType);
+      if (this.onPlayerUtility) this.onPlayerUtility(p.utilityType);
       return false;
     }
 
@@ -2117,6 +2120,8 @@ updateIce(dt) {
       this.spawnParticles(hit.point, 0xff4a3a, 8, 3, 0.4);
       this.showDamageIndicator(hit.point, actualDamage, killed);
       hitSound();
+      // Gancho fixo (missões/feedback): nunca é substituído pelo CS
+      if (this.onPlayerHitEnemy) this.onPlayerHitEnemy(!!hit.object.userData.head, actualDamage, killed);
       if (this.onHitEnemy) this.onHitEnemy(hit.object.userData.head, killed);
       return false;
     }

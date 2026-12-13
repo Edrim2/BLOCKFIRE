@@ -19,6 +19,7 @@ import { applyHudLayout, createHudEditor } from './hud-editor.js';
 import { createNexoraAssistant } from './nexora/assistant.js';
 import { assertDevAccess } from './devgate.js';
 import { createDevPanel } from './devpanel.js';
+import { recordMetric } from './missions.js';
 
 // Build DEV: pede a senha do desenvolvedor antes de tudo (na versão
 // normal retorna na hora; senha errada fecha o app — ver devgate.js).
@@ -138,7 +139,11 @@ function stopMenuSnow() {
 const remotePlayers = new RemotePlayers(THREE, scene);
 weapon.remoteHitboxes = remotePlayers.hitboxes;
 weapon.onHitRemote = (id, head, damage) => {
-  if (mode === 'online') onlineClient?.sendHit(id, damage, head);
+  if (mode === 'online') {
+    onlineClient?.sendHit(id, damage, head);
+    recordMission('damage', Math.round(damage));
+    if (head) recordMission('headshots', 1);
+  }
 };
 weapon.onShotEnd = (info) => {
   if (mode === 'online' && onlineAlive) onlineClient?.sendShot(info.from, info.end);
@@ -329,6 +334,13 @@ const mainMenu = createMenu({
   onSkinChange: (skin) => weapon.setSkinAccent?.(skin.trim),
   onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color)
 });
+
+// Missões: dano/cabeça/utilitários direto da arma (vale em todo modo)
+weapon.onPlayerHitEnemy = (head, damage) => {
+  recordMission('damage', Math.round(damage));
+  if (head) recordMission('headshots', 1);
+};
+weapon.onPlayerUtility = () => recordMission('utilities', 1);
 
 // Skin equipada: detalhe colorido na arma desde o início
 weapon.setSkinAccent?.(equippedSkin().trim);
@@ -541,6 +553,7 @@ function hideLobby() {
 // Começa a partida para este aparelho (chamado pelo aviso do host/servidor).
 function beginOnlineMatch() {
   if (started) return;
+  recordMission('onlineMatches', 1);
   hideLobby();
   hideResults();
   matchStart = performance.now();
@@ -811,6 +824,14 @@ function drawMinimap() {
 // Progressão: XP por abates/vitórias; subir de nível desbloqueia skins.
 let lastKillCount = 0;
 let lastZonePhase = 0;
+// Missões: soma progresso e avisa quando completa (resgate é no menu)
+function recordMission(metric, amount = 1) {
+  const done = recordMetric(metric, amount);
+  if (done.length) {
+    showMsg(`🎯 Missão completa: ${done[0].name}! Pegue a recompensa no menu.`, 3500);
+  }
+}
+
 function awardXP(amount) {
   const r = addXP(amount);
   if (r.leveledUp) {
@@ -925,7 +946,7 @@ async function startOnline({ action, code, host, name }) {
     onlineClient.on('player-respawned', (m) => remotePlayers.setAlive(m.id, true, m.spawn));
     onlineClient.on('killfeed', (m) => {
       showMsg(m.text, 2600);
-      if (m.killerId === onlineId) { jingleThrottled(); awardXP(15); }
+      if (m.killerId === onlineId) { jingleThrottled(); awardXP(15); recordMission('kills', 1); }
     });
     onlineClient.on('scoreboard', (m) => { onlineScores = m.players || []; refreshLobby(); });
     onlineClient.on('match-start', () => beginOnlineMatch());
@@ -1009,6 +1030,7 @@ enemies.onPlayerDeath = () => {
   started = false;
   recordGame(state.kills);
   awardXP(15); // participação na sobrevivência
+  recordMission('survivalGames', 1);
   saveProgress();
   message.textContent = 'Você morreu. Toque para jogar de novo';
   message.style.pointerEvents = 'auto';
@@ -1189,10 +1211,10 @@ function loop(now) {
       const ev = csMode.update(dt, player, enemies, weapon);
       if (ev === 'live') showMsg('RODADA INICIADA');
       if (ev === 'planted') showMsg('BOMBA PLANTADA');
-      if (ev === 'win_T') { showMsg('TERRORISTAS VENCERAM A RODADA'); awardXP(25); }
+      if (ev === 'win_T') { showMsg('TERRORISTAS VENCERAM A RODADA'); awardXP(25); recordMission('roundWins', 1); }
       if (ev === 'win_CT') showMsg('CT VENCEU A RODADA');
       if (ev === 'match_T' || ev === 'match_CT') {
-        if (ev === 'match_T') awardXP(75);
+        if (ev === 'match_T') { awardXP(75); recordMission('roundWins', 1); }
         started = false;
         const sc = csMode.getScore();
         message.textContent = `${ev === 'match_T' ? 'VITÓRIA' : 'DERROTA'} NA PARTIDA · ${sc.T} x ${sc.CT} · Toque para voltar`;
@@ -1211,11 +1233,11 @@ function loop(now) {
           : `ZONA FINAL — dano ${zone.dps}/s!`);
       }
       const sc = squad.getScore();
-      if (st === 'won_round') { showMsg(`VOCÊ VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`); awardXP(25); }
+      if (st === 'won_round') { showMsg(`VOCÊ VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`); awardXP(25); recordMission('roundWins', 1); }
       if (st === 'lost_round') showMsg(`TIME ADVERSÁRIO VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
       if (st === 'respawn') showMsg('VOCÊ RENASCEU');
       if (st === 'match_won' || st === 'match_lost') {
-        if (st === 'match_won') awardXP(75);
+        if (st === 'match_won') { awardXP(75); recordMission('roundWins', 1); }
         started = false;
         saveProgress();
         const title = st === 'match_won' ? 'VITÓRIA DA PARTIDA' : 'DERROTA NA PARTIDA';
@@ -1233,7 +1255,9 @@ function loop(now) {
     }
     // Progressão: abate novo em modo com inimigos rende XP
     if (mode !== 'online' && mode !== 'treino' && state.kills > lastKillCount) {
-      awardXP((state.kills - lastKillCount) * 10);
+      const gained = state.kills - lastKillCount;
+      awardXP(gained * 10);
+      recordMission('kills', gained);
       lastKillCount = state.kills;
     }
     updateChatBubbles();
