@@ -8,6 +8,7 @@ import { OnlineClient } from './net/online.js';
 import { WanClient } from './net/wan.js';
 import { addXP, attachmentMultipliers, equippedSkin, equippedWeaponSkin } from './progression.js';
 import { RemotePlayers } from './net/remote-players.js';
+import { Zombies } from './zombies.js';
 import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
@@ -93,6 +94,21 @@ const player = new Player(THREE, camera);
 const controls = new Controls(renderer.domElement, camera, player);
 const enemies = new Enemies(THREE, scene, state, world.colliders);
 const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, enemies);
+
+// Modo Zumbis: hordas que nascem perto e vêm pra cima (módulo zombies.js)
+const zombies = new Zombies(THREE, scene, state, world.colliders);
+weapon.zombies = zombies;
+zombies.onPlayerDeath = () => {
+  if (mode !== 'zombies' || !started) return;
+  started = false;
+  recordGame(state.kills);
+  awardXP(15);
+  recordMission('survivalGames', 1);
+  message.textContent = 'Os zumbis te pegaram! Toque para jogar de novo';
+  message.style.pointerEvents = 'auto';
+  message.style.cursor = 'pointer';
+  message.onclick = () => location.reload();
+};
 
 weapon.onAim = aiming => {
   player.setAiming(aiming);
@@ -238,6 +254,7 @@ weapon.onExplode = (x, z, radius, damage) => {
   const pieces = world.explode(x, z, radius, damage);
   spawnDebris(pieces, x, z);
   enemies.damageArea(x, z, radius, damage);
+  zombies.damageArea(x, z, radius, damage);
 };
 
 applySettings(settings);
@@ -447,6 +464,21 @@ function startGame(chosen, diff) {
   if (mode === 'sobrevivencia' && !enemiesSpawned) {
     enemies.spawnAll(world.spawns);
     enemiesSpawned = true;
+  }
+  if (mode === 'zombies') {
+    zombies.spawnAll(world.spawns);
+  } else {
+    zombies.clear();
+  }
+  if (mode === 'sniper') {
+    weapon.allowed = new Set([5]);
+    weapon.select(5);
+    if (!enemiesSpawned) {
+      enemies.spawnAll(world.spawns);
+      enemiesSpawned = true;
+    }
+  } else if (mode !== 'cs') {
+    weapon.allowed = null;
   }
   started = true;
   paused = false;
@@ -705,6 +737,38 @@ function ensureChatUI() {
   chatMenuEl.style.cssText =
     'position:fixed;left:14px;bottom:352px;z-index:16;display:none;flex-direction:column;gap:6px;' +
     'background:#160b12f2;border:2px solid #ffc94d;border-radius:12px;padding:10px;';
+  // Texto livre (além das frases prontas abaixo)
+  const chatForm = document.createElement('div');
+  chatForm.style.cssText = 'display:flex;gap:6px;';
+  const chatInput = document.createElement('input');
+  chatInput.type = 'text';
+  chatInput.maxLength = 80;
+  chatInput.placeholder = 'Escreva sua mensagem…';
+  chatInput.autocomplete = 'off';
+  chatInput.style.cssText =
+    'flex:1;min-width:0;padding:9px 10px;border-radius:8px;border:1px solid #ffffff44;' +
+    'background:#0b1218;color:#fff;font:600 13px system-ui,Arial,sans-serif;';
+  const chatSend = document.createElement('button');
+  chatSend.textContent = 'ENVIAR';
+  chatSend.style.cssText =
+    'border:0;border-radius:8px;padding:9px 12px;background:#1e7a46;color:#fff;' +
+    'font:800 12px system-ui,Arial,sans-serif;cursor:pointer;';
+  const sendFree = () => {
+    const text = chatInput.value.trim();
+    if (!text) return;
+    onlineClient?.sendChat?.(text);
+    chatInput.value = '';
+    chatMenuEl.style.display = 'none';
+    chatInput.blur();
+  };
+  chatSend.addEventListener('click', sendFree);
+  chatInput.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') sendFree();
+  });
+  chatForm.append(chatInput, chatSend);
+  chatMenuEl.appendChild(chatForm);
+
   for (const phrase of CHAT_PHRASES) {
     const btn = document.createElement('button');
     btn.textContent = phrase;
@@ -835,6 +899,9 @@ function drawMinimap() {
       if (a.alive) dot(a.tx, a.tz, '#ffb020');
     }
   } else {
+    if (mode === 'zombies') {
+      for (const z of zombies.list) if (z.alive) dot(z.group.position.x, z.group.position.z, '#9be15d');
+    }
     if (mode !== 'cs') {
       for (const e of enemies.list) if (e.alive) dot(e.x, e.z, '#ff5252');
     }
@@ -1195,7 +1262,9 @@ function updateHud() {
     redScore.textContent = sc.theirs;
   } else {
     scoreDisplay.textContent = mode === 'treino' ? weapon.hits : state.kills;
-    redScore.textContent = mode === 'treino' ? '—' : enemies.list.filter(e => e.alive).length;
+    redScore.textContent = mode === 'treino' ? '—'
+      : mode === 'zombies' ? zombies.list.filter(z => z.alive).length
+      : enemies.list.filter(e => e.alive).length;
   }
 
   const elapsed = started && matchStart ? Math.floor((performance.now() - matchStart) / 1000) : 0;
@@ -1239,6 +1308,9 @@ function loop(now) {
       player.update(dt, world.colliders);
       weapon.crouching = player.crouching > 0.5;
       weapon.update(dt);
+    }
+    if (mode === 'zombies') {
+      zombies.update(dt, camera.position);
     }
     if (mode === 'cs') {
       // Bots só se movem/atirar com a rodada ao vivo (congelados na compra)

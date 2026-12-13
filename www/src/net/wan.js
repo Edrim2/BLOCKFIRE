@@ -719,7 +719,7 @@ export class WanClient {
 
   // Chat rápido: frase curta pré-pronta (eco local + repasse pela rede).
   sendChat(text) {
-    const clean = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    const clean = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
     if (!clean) return;
     this.emit('chat', { id: this.id, text: clean });
     this._broadcast({ kind: 'chat', from: this.id, text: clean });

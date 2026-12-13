@@ -14,9 +14,13 @@ export const SKINS = [
   { id: 'padrao', name: 'Padrão', level: 1, jacket: 0x2a9d8f, pants: 0x1b1b1b, trim: 0xf5f5f5 },
   { id: 'natal', name: 'Natalino', level: 2, jacket: 0xc1272d, pants: 0x1e7a46, trim: 0xffffff },
   { id: 'gelo', name: 'Gelo', level: 3, jacket: 0x2f6fd0, pants: 0xe8e0d0, trim: 0xaee8ff },
+  { id: 'neon', name: 'Neon', level: 4, jacket: 0x39ff88, pants: 0x10151c, trim: 0xd6ffe9 },
   { id: 'dourado', name: 'Dourado', level: 5, jacket: 0xff9f1c, pants: 0x5a4632, trim: 0xffc94d },
+  { id: 'magma', name: 'Magma', level: 6, jacket: 0xff5722, pants: 0x2b2b33, trim: 0xffc94d },
   { id: 'sombra', name: 'Sombra', level: 7, jacket: 0x23232e, pants: 0x14141c, trim: 0x7a4fb5 },
-  { id: 'lenda', name: 'Lenda', level: 10, jacket: 0xffc94d, pants: 0x8c1d2b, trim: 0xffffff }
+  { id: 'fantasma', name: 'Fantasma', level: 9, jacket: 0xe8e0d0, pants: 0x3a3f45, trim: 0x8c969d },
+  { id: 'lenda', name: 'Lenda', level: 10, jacket: 0xffc94d, pants: 0x8c1d2b, trim: 0xffffff },
+  { id: 'galaxia', name: 'Galáxia', level: 12, jacket: 0x5b2ee5, pants: 0x191224, trim: 0xff5fd2 }
 ];
 
 export const SKIN_IDS = SKINS.map((s) => s.id);
@@ -27,8 +31,10 @@ export const WEAPON_SKINS = [
   { id: 'arma-natal', name: 'Vermelha de Natal', level: 2, color: 0xc1272d },
   { id: 'arma-gelo', name: 'Azul Gelo', level: 4, color: 0x2f6fd0 },
   { id: 'arma-dourada', name: 'Dourada', level: 6, color: 0xffc94d },
+  { id: 'arma-neon', name: 'Neon', level: 7, color: 0x39ff88 },
   { id: 'arma-sombra', name: 'Sombra', level: 8, color: 0x23232e },
-  { id: 'arma-lenda', name: 'Lenda', level: 12, color: 0x8c1d2b }
+  { id: 'arma-lenda', name: 'Lenda', level: 11, color: 0x8c1d2b },
+  { id: 'arma-galaxia', name: 'Galáxia', level: 13, color: 0x5b2ee5 }
 ];
 
 // Acessórios de arma: vários podem ficar equipados ao mesmo tempo e os
@@ -36,8 +42,10 @@ export const WEAPON_SKINS = [
 export const ATTACHMENTS = [
   { id: 'mira', name: 'Mira Red Dot', level: 3, desc: 'Dispersão -15%', spreadMul: 0.85, recoilMul: 1, reloadMul: 1 },
   { id: 'carregador', name: 'Carregador Rápido', level: 4, desc: 'Recarga -30%', spreadMul: 1, recoilMul: 1, reloadMul: 0.7 },
+  { id: 'laser', name: 'Mira Laser', level: 5, desc: 'Dispersão -10%', spreadMul: 0.9, recoilMul: 1, reloadMul: 1 },
   { id: 'coronha', name: 'Coronha Estável', level: 6, desc: 'Recuo -25%', spreadMul: 1, recoilMul: 0.75, reloadMul: 1 },
-  { id: 'supressor', name: 'Supressor', level: 8, desc: 'Dispersão -10% · Recuo -10%', spreadMul: 0.9, recoilMul: 0.9, reloadMul: 1 }
+  { id: 'supressor', name: 'Supressor', level: 8, desc: 'Dispersão -10% · Recuo -10%', spreadMul: 0.9, recoilMul: 0.9, reloadMul: 1 },
+  { id: 'gatilho', name: 'Gatilho Leve', level: 9, desc: 'Recarga -20%', spreadMul: 1, recoilMul: 1, reloadMul: 0.8 }
 ];
 
 // Títulos exibidos no perfil conforme o nível alcançado.

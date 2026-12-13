@@ -127,14 +127,16 @@ export class Zombies {
   applyHit(object, damage) {
     const zombie = this.hitboxMap.get(object);
 
-    if (!zombie || !zombie.alive) return;
+    if (!zombie || !zombie.alive) return false;
 
     const multiplier = object === zombie.headHitbox ? 2 : 1;
     zombie.hp -= damage * multiplier;
 
     if (zombie.hp <= 0) {
       this.kill(zombie);
+      return true;
     }
+    return false;
   }
 
   kill(zombie) {

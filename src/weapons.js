@@ -2088,7 +2088,7 @@ updateIce(dt) {
       : [];
 
     const hits = this.raycaster.intersectObjects(
-      [...visibleTargets, ...visibleGlass, ...hitboxes, ...(this.remoteHitboxes || [])],
+      [...visibleTargets, ...visibleGlass, ...hitboxes, ...(this.remoteHitboxes || []), ...(this.zombies?.hitboxes || [])],
       false
     );
 
@@ -2130,6 +2130,18 @@ updateIce(dt) {
       // Gancho fixo (missões/feedback): nunca é substituído pelo CS
       if (this.onPlayerHitEnemy) this.onPlayerHitEnemy(!!hit.object.userData.head, actualDamage, killed);
       if (this.onHitEnemy) this.onHitEnemy(hit.object.userData.head, killed);
+      return false;
+    }
+
+    if (this.zombies && this.zombies.hitboxMap.has(hit.object)) {
+      const zombie = this.zombies.hitboxMap.get(hit.object);
+      const head = hit.object === zombie.headHitbox;
+      const actualDamage = p.damage * (head ? 2.5 : 1);
+      const killed = this.zombies.applyHit(hit.object, p.damage);
+      this.spawnParticles(hit.point, 0x9be15d, 8, 3, 0.4);
+      this.showDamageIndicator(hit.point, actualDamage, killed);
+      hitSound();
+      if (this.onPlayerHitEnemy) this.onPlayerHitEnemy(head, actualDamage, killed);
       return false;
     }
 

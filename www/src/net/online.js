@@ -139,7 +139,7 @@ export class OnlineClient {
 
   // Chat rápido: frase curta pré-pronta do menu "FALAR".
   sendChat(text) {
-    const clean = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    const clean = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
     if (clean) this.send({ type: 'chat', text: clean });
   }
 

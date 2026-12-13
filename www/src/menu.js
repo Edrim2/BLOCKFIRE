@@ -236,6 +236,14 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
             <strong>MATA-MATA ONLINE</strong>
             <small>Wi-Fi local · até 8 jogadores · crie ou entre numa sala com código</small>
           </button>
+          <button class="bf-tile bf-mode bf-guns" data-mode="zombies">
+            <strong>ZUMBIS 🧟</strong>
+            <small>Hordas sem fim na cidade. Sobreviva o máximo que der.</small>
+          </button>
+          <button class="bf-tile bf-mode bf-cfg" data-mode="sniper">
+            <strong>SNIPER 🎯</strong>
+            <small>Só a sniper, um tiro por vez. Longa distância, poucos abates.</small>
+          </button>
           <button class="bf-back" id="bf-back">VOLTAR</button>
         </div>
       </div>

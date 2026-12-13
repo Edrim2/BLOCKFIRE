@@ -443,7 +443,7 @@ export function startLanGame(server, opts = {}) {
 
       // Chat rápido: frases curtas, valem no lobby e na partida
       if (msg.type === 'chat') {
-        const text = String(msg.text || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+        const text = String(msg.text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
         if (text && !room.ended) broadcast(room, { type: 'chat', id: player.id, text });
         return;
       }

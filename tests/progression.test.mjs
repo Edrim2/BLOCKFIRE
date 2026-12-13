@@ -73,8 +73,8 @@ test('equipar: bloqueada falha, desbloqueada salva a escolha', () => {
 
 test('skinsUnlockedBetween respeita o intervalo de níveis', () => {
   assert.deepEqual(skinsUnlockedBetween(1, 1), []);
-  assert.deepEqual(skinsUnlockedBetween(2, 5).map((s) => s.id), ['gelo', 'dourado']);
-  assert.ok(SKINS.every((s) => s.level >= 1 && s.level <= 10));
+  assert.deepEqual(skinsUnlockedBetween(2, 5).map((s) => s.id), ['gelo', 'neon', 'dourado']);
+  assert.ok(SKINS.every((s) => s.level >= 1 && s.level <= 12));
 });
 
 test('skins de arma: bloqueadas por nível e equipáveis ao desbloquear', () => {
