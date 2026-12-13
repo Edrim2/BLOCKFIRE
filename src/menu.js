@@ -2,7 +2,9 @@
 // Modos: sobrevivência (inimigos que voltam a nascer) e treino de tiro (alvos que reaparecem).
 // Mata-mata online (Wi-Fi/LAN) abre a tela de sala quando o servidor está no ar.
 
-import { SKINS, equipSkin, equippedSkin, getProgress } from './progression.js';
+import {
+  SKINS, WEAPON_SKINS, equipSkin, equipWeaponSkin, equippedSkin, equippedWeaponSkin, getProgress
+} from './progression.js';
 
 const STATS_KEY = 'blockfire-stats';
 const NAME_KEY = 'blockfire-name';
@@ -141,7 +143,7 @@ const showView = (view, root) => {
   if (skinsView) skinsView.classList.toggle('on', view === 'skins');
 };
 
-export function createMenu({ onPlay, onSettings, onOnline, onSkinChange }) {
+export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeaponSkinChange }) {
   if (!document.querySelector('#bf-menu-style')) {
     const style = document.createElement('style');
     style.id = 'bf-menu-style';
@@ -282,6 +284,10 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange }) {
           novas roupas. A skin muda seu avatar no online e o detalhe da sua arma —
           sem dar vantagem de jogo, é visual.</p>
           <div class="bf-skins-grid" id="bf-skins-grid"></div>
+          <h3>PINTURA DA ARMA</h3>
+          <p>Cor nova para o corpo das suas armas (pistola, rifle, espingarda...),
+          desbloqueável pelo nível.</p>
+          <div class="bf-skins-grid" id="bf-ws-grid"></div>
           <button class="bf-back" id="bf-skins-back">VOLTAR</button>
         </div>
       </div>
@@ -366,6 +372,42 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange }) {
         });
       }
       skinsGrid.appendChild(card);
+    }
+
+    // Pinturas de arma (mesma grade de cartões, prévia de uma cor só)
+    const wsGrid = root.querySelector('#bf-ws-grid');
+    wsGrid.replaceChildren();
+    for (const skin of WEAPON_SKINS) {
+      const unlocked = p.level >= skin.level;
+      const equipped = p.weaponSkin === skin.id;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'bf-skin-card' + (equipped ? ' on' : '') + (unlocked ? '' : ' locked');
+      const preview = document.createElement('div');
+      preview.className = 'bf-skin-preview';
+      const block = document.createElement('i');
+      block.style.background = skin.color ? hexCss(skin.color) : '#3d444d';
+      preview.appendChild(block);
+      const name = document.createElement('span');
+      name.className = 'bf-skin-name';
+      name.textContent = skin.name;
+      const req = document.createElement('span');
+      req.className = 'bf-skin-req';
+      req.textContent = equipped
+        ? 'EQUIPADA ✓'
+        : unlocked
+          ? 'TOQUE PARA EQUIPAR'
+          : `🔒 NÍVEL ${skin.level}`;
+      card.append(preview, name, req);
+      if (unlocked) {
+        card.addEventListener('click', () => {
+          if (equipWeaponSkin(skin.id)) {
+            buildSkinCards();
+            onWeaponSkinChange?.(equippedWeaponSkin());
+          }
+        });
+      }
+      wsGrid.appendChild(card);
     }
   };
 

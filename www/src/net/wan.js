@@ -101,6 +101,10 @@ export class WanClient {
     this.hostConnByPeer = new Map(); // host: peerId do convidado -> conexão
     this._joined = null;
     this._matchStarted = false;
+    this._matchEnded = false;
+    this._startedAt = 0;
+    this.matchKills = opts.matchKills ?? 15;
+    this.matchMs = opts.matchMs ?? 5 * 60 * 1000;
     this._botTimer = null;
     this._botSeq = 0;
     this._selfX = 0;
@@ -383,6 +387,19 @@ export class WanClient {
     } else if (msg.kind === 'match-start') {
       this._matchStarted = true;
       this.emit('match-start', {});
+    } else if (msg.kind === 'match-end') {
+      if (!this._matchEnded) {
+        this._matchEnded = true;
+        this.emit('match-end', { winnerId: msg.winnerId ?? null, players: this._scoreboard() });
+      }
+    } else if (msg.kind === 'match-reset') {
+      this._matchStarted = false;
+      this._matchEnded = false;
+      this.emit('match-reset', { spawns: msg.spawns || {} });
+    } else if (msg.kind === 'scoreboard') {
+      this.emit('scoreboard', { players: msg.players || [] });
+    } else if (msg.kind === 'chat') {
+      this.emit('chat', { id: from, text: msg.text });
     } else if (msg.kind === 'shot') {
       this.emit('shot', { id: from, from: msg.shotFrom, end: msg.end });
     } else if (msg.kind === 'hit') {
@@ -469,6 +486,20 @@ export class WanClient {
       killerId
     });
     this.emit('scoreboard', { players: scoreboard });
+    const killer = killerId ? this.players.get(killerId) : null;
+    if (killer && killerId !== victimId && killer.kills >= this.matchKills) {
+      this._endMatch(killerId);
+    }
+  }
+
+  // Fim da partida: por abates (acima) ou por tempo (no tick do host).
+  _endMatch(winnerId) {
+    if (this._matchEnded) return;
+    this._matchEnded = true;
+    this.emit('match-end', { winnerId: winnerId ?? null, players: this._scoreboard() });
+    if (this.isHost) {
+      this._broadcast({ kind: 'match-end', from: this.id, winnerId: winnerId ?? null });
+    }
   }
 
   _broadcast(msg) {
@@ -535,6 +566,16 @@ export class WanClient {
   _botTick() {
     if (!this.isHost || this._closing) return;
     const now = Date.now();
+    // Tempo esgotado: termina com o líder de abates (empate se dois dividem o topo)
+    if (this._matchStarted && !this._matchEnded && now - this._startedAt >= this.matchMs) {
+      let winnerId = null;
+      let best = 0;
+      for (const p of this.players.values()) {
+        if (p.kills > best) { best = p.kills; winnerId = p.id; }
+        else if (p.kills === best && best > 0) winnerId = null;
+      }
+      this._endMatch(winnerId);
+    }
     for (const bot of [...this.players.values()]) {
       if (!bot.bot || !bot.alive) continue;
       const wp = bot.waypoint || (bot.waypoint = this._randomWaypoint());
@@ -550,7 +591,7 @@ export class WanClient {
         bot.yaw = Math.atan2(-dx, -dz);
       }
       let aiming = false;
-      if (this._matchStarted) {
+      if (this._matchStarted && !this._matchEnded) {
         let target = null;
         let best = Infinity;
         for (const o of this.players.values()) {
@@ -635,11 +676,53 @@ export class WanClient {
 
   // Host começa a partida: avisa a si mesmo (via evento) e aos convidados.
   startMatch() {
-    if (!this.isHost || this._closing || this._matchStarted) return;
+    if (!this.isHost || this._closing || this._matchStarted || this._matchEnded) return;
     this._matchStarted = true;
+    this._startedAt = Date.now();
     if (this._joined) this._joined.started = true;
     this.emit('match-start', {});
     this._broadcast({ kind: 'match-start', from: this.id });
+  }
+
+  // Revanche do host: zera placar/vida/posições e volta todo mundo ao lobby.
+  rematch() {
+    if (!this.isHost || this._closing || !this._matchEnded) return;
+    this._matchEnded = false;
+    this._matchStarted = false;
+    this._startedAt = 0;
+    const spawns = {};
+    const assigned = [];
+    for (const p of this.players.values()) {
+      clearTimeout(p.timer);
+      p.kills = 0;
+      p.deaths = 0;
+      p.alive = true;
+      if (p.bot) p.hp = 100;
+      const spawn = pickSpawnFor(assigned);
+      p.x = spawn.x;
+      p.z = spawn.z;
+      p.yaw = spawn.yaw || 0;
+      if (p.id === this.id) { this._selfX = spawn.x; this._selfZ = spawn.z; }
+      if (p.bot) {
+        p.waypoint = this._randomWaypoint();
+        p.nextShotAt = Date.now() + 2000;
+      }
+      assigned.push(p);
+      spawns[p.id] = { x: spawn.x, z: spawn.z, yaw: spawn.yaw || 0 };
+    }
+    const board = this._scoreboard();
+    this.emit('scoreboard', { players: board });
+    this._broadcast({ kind: 'scoreboard', from: this.id, players: board });
+    this.emit('match-reset', { spawns });
+    this._broadcast({ kind: 'match-reset', from: this.id, spawns });
+  }
+
+  // Chat rápido: frase curta pré-pronta (eco local + repasse pela rede).
+  sendChat(text) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (!clean) return;
+    this.emit('chat', { id: this.id, text: clean });
+    this._broadcast({ kind: 'chat', from: this.id, text: clean });
   }
 
   sendState(state) {

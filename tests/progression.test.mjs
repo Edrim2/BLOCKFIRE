@@ -5,7 +5,9 @@ import {
   SKINS,
   addXP,
   equipSkin,
+  equipWeaponSkin,
   equippedSkin,
+  equippedWeaponSkin,
   getProgress,
   isSkinUnlocked,
   levelFromXp,
@@ -73,4 +75,14 @@ test('skinsUnlockedBetween respeita o intervalo de níveis', () => {
   assert.deepEqual(skinsUnlockedBetween(1, 1), []);
   assert.deepEqual(skinsUnlockedBetween(2, 5).map((s) => s.id), ['gelo', 'dourado']);
   assert.ok(SKINS.every((s) => s.level >= 1 && s.level <= 10));
+});
+
+test('skins de arma: bloqueadas por nível e equipáveis ao desbloquear', () => {
+  resetProgressForTest();
+  assert.equal(equippedWeaponSkin().id, 'arma-padrao');
+  assert.equal(equipWeaponSkin('arma-dourada'), false); // nível 6
+  const r = addXP(xpForLevel(6));
+  assert.ok(r.unlockedWeaponSkins.some((s) => s.id === 'arma-dourada'));
+  assert.equal(equipWeaponSkin('arma-dourada'), true);
+  assert.equal(equippedWeaponSkin().color, 0xffc94d);
 });

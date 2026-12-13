@@ -6,7 +6,7 @@ import { Weapon, setVolume, jingleSound, remoteShotSound } from './weapons.js';
 import { createSnowfall, startDomSnow } from './christmas.js';
 import { OnlineClient } from './net/online.js';
 import { WanClient } from './net/wan.js';
-import { addXP, equippedSkin } from './progression.js';
+import { addXP, equippedSkin, equippedWeaponSkin } from './progression.js';
 import { RemotePlayers } from './net/remote-players.js';
 import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
@@ -320,11 +320,13 @@ const mainMenu = createMenu({
   onPlay: (mode, diff) => startGame(mode, diff),
   onSettings: () => settingsMenu.show(),
   onOnline: (opts) => startOnline(opts),
-  onSkinChange: (skin) => weapon.setSkinAccent?.(skin.trim)
+  onSkinChange: (skin) => weapon.setSkinAccent?.(skin.trim),
+  onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color)
 });
 
 // Skin equipada: detalhe colorido na arma desde o início
 weapon.setSkinAccent?.(equippedSkin().trim);
+weapon.setWeaponSkin?.(equippedWeaponSkin().color);
 
 // Modo atual: 'sobrevivencia' (inimigos) ou 'treino' (só alvos)
 let mode = 'sobrevivencia';
@@ -483,6 +485,7 @@ function hideLobby() {
 function beginOnlineMatch() {
   if (started) return;
   hideLobby();
+  hideResults();
   matchStart = performance.now();
   started = true;
   paused = false;
@@ -492,6 +495,190 @@ function beginOnlineMatch() {
   const statusLine = document.querySelector('#status-line');
   if (statusLine) statusLine.textContent = `SALA ${lobbyCode} · NATAL`;
   showMsg(`SALA ${lobbyCode} — boa caçada!`, 4000);
+}
+
+// ---------- Fim de partida online: tela de resultados/pódio ----------
+let resultsEl = null;
+let resultsTitleEl = null;
+let resultsListEl = null;
+let resultsRematchBtn = null;
+let lastWasWan = false;
+
+function ensureResults() {
+  if (resultsEl) return resultsEl;
+  resultsEl = document.createElement('div');
+  resultsEl.id = 'online-results';
+  resultsEl.style.cssText =
+    'position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;' +
+    'background:rgba(8,14,20,.55);font-family:system-ui,Arial,sans-serif;color:#fff;';
+  const panel = document.createElement('div');
+  panel.style.cssText =
+    'width:min(420px,92vw);max-height:88vh;overflow:auto;background:#160b12f2;' +
+    'border:2px solid #ffc94d;border-radius:14px;padding:18px;';
+  panel.innerHTML =
+    '<h2 id="res-title" style="margin:0 0 12px;font-size:20px;letter-spacing:1px;text-align:center;"></h2>' +
+    '<div id="res-list"></div>' +
+    '<button id="res-rematch" style="width:100%;padding:14px;margin-top:16px;border:0;border-radius:10px;' +
+    'background:#c1272d;color:#fff;font:900 15px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;">REVANCHE (VOLTA AO LOBBY)</button>' +
+    '<button id="res-menu" style="width:100%;padding:11px;margin-top:8px;border:0;border-radius:10px;' +
+    'background:#ffffff1a;color:#fff;font:800 13px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;">MENU</button>';
+  resultsEl.appendChild(panel);
+  document.body.appendChild(resultsEl);
+  resultsTitleEl = panel.querySelector('#res-title');
+  resultsListEl = panel.querySelector('#res-list');
+  resultsRematchBtn = panel.querySelector('#res-rematch');
+  resultsRematchBtn.addEventListener('click', () => onlineClient?.rematch?.());
+  panel.querySelector('#res-menu').addEventListener('click', () => {
+    onlineClient?.close();
+    location.reload();
+  });
+  return resultsEl;
+}
+
+function hideResults() {
+  if (resultsEl) resultsEl.style.display = 'none';
+}
+
+function showResults(winnerId) {
+  ensureResults();
+  const board = [...onlineScores].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  const winner = board.find((p) => p.id === winnerId);
+  resultsTitleEl.textContent = !winnerId
+    ? 'EMPATE!'
+    : winnerId === onlineId
+      ? '🏆 VOCÊ VENCEU!'
+      : `🏆 ${winner?.name || 'Alguém'} venceu!`;
+  resultsListEl.replaceChildren();
+  const medals = ['🥇', '🥈', '🥉'];
+  board.forEach((p, i) => {
+    const row = document.createElement('div');
+    row.style.cssText =
+      'display:flex;justify-content:space-between;padding:9px 2px;border-bottom:1px solid #ffffff1f;font-size:15px;';
+    const name = document.createElement('span');
+    name.textContent = `${medals[i] || '•'} ${p.name}${p.id === onlineId ? ' (você)' : ''}`;
+    const score = document.createElement('b');
+    score.style.color = '#b7ff8a';
+    score.textContent = `${p.kills ?? 0} × ${p.deaths ?? 0}`;
+    row.append(name, score);
+    resultsListEl.appendChild(row);
+  });
+  resultsRematchBtn.style.display = lobbyIsHost ? 'block' : 'none';
+  resultsEl.style.display = 'flex';
+}
+
+// Depois da revanche: vida cheia, posições novas do sorteio e de volta ao lobby
+function resetOnlineAfterMatch(spawns) {
+  state.hp = 100;
+  onlineAlive = true;
+  player.frozen = false;
+  const mine = spawns?.[onlineId];
+  if (mine) onlineTeleport(mine);
+  remotePlayers.clear();
+  for (const p of onlineScores) {
+    if (p.id === onlineId) continue;
+    const s = spawns?.[p.id];
+    remotePlayers.add(s ? { ...p, x: s.x, z: s.z, yaw: s.yaw } : p);
+  }
+  for (const b of chatBubbles.values()) b.el.remove();
+  chatBubbles.clear();
+  hideResults();
+  if (!started) showLobby(lobbyCode, lobbyIsHost, lastWasWan);
+}
+
+// ---------- Chat rápido: frases prontas, feed e balão sobre o jogador ----------
+const CHAT_PHRASES = ['Boa!', 'Segura aí!', 'Ajuda!', 'kkkk', 'Boa caçada!', 'Recarregando…', 'Corre!', 'GG!'];
+let chatFeedEl = null;
+let chatBtnEl = null;
+let chatMenuEl = null;
+const chatBubbles = new Map(); // id -> { el, until }
+const chatVec = new THREE.Vector3();
+
+function ensureChatUI() {
+  if (chatBtnEl) return;
+  chatFeedEl = document.createElement('div');
+  chatFeedEl.style.cssText =
+    'position:fixed;left:14px;top:150px;z-index:15;pointer-events:none;display:flex;' +
+    'flex-direction:column;gap:4px;width:min(280px,62vw);font-family:system-ui,Arial,sans-serif;';
+  chatMenuEl = document.createElement('div');
+  chatMenuEl.style.cssText =
+    'position:fixed;left:14px;bottom:352px;z-index:16;display:none;flex-direction:column;gap:6px;' +
+    'background:#160b12f2;border:2px solid #ffc94d;border-radius:12px;padding:10px;';
+  for (const phrase of CHAT_PHRASES) {
+    const btn = document.createElement('button');
+    btn.textContent = phrase;
+    btn.style.cssText =
+      'border:0;border-radius:8px;padding:9px 14px;background:#ffffff1a;color:#fff;' +
+      'font:800 13px system-ui,Arial,sans-serif;cursor:pointer;text-align:left;';
+    btn.addEventListener('click', () => {
+      onlineClient?.sendChat?.(phrase);
+      chatMenuEl.style.display = 'none';
+    });
+    chatMenuEl.appendChild(btn);
+  }
+  chatBtnEl = document.createElement('button');
+  chatBtnEl.textContent = '💬 FALAR';
+  chatBtnEl.style.cssText =
+    'position:fixed;left:14px;bottom:306px;z-index:15;border:0;border-radius:999px;padding:9px 14px;' +
+    'background:rgba(0,0,0,.5);color:#fff;font:800 12px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;';
+  chatBtnEl.addEventListener('click', () => {
+    chatMenuEl.style.display = chatMenuEl.style.display === 'flex' ? 'none' : 'flex';
+  });
+  document.body.append(chatFeedEl, chatMenuEl, chatBtnEl);
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyT' && mode === 'online') {
+      chatMenuEl.style.display = chatMenuEl.style.display === 'flex' ? 'none' : 'flex';
+    }
+  });
+}
+
+function feedChat(name, text) {
+  ensureChatUI();
+  const line = document.createElement('div');
+  line.style.cssText =
+    'background:rgba(0,0,0,.45);border-radius:8px;padding:5px 10px;color:#fff;' +
+    'font:600 13px system-ui,Arial,sans-serif;';
+  line.textContent = `${name}: ${text}`;
+  chatFeedEl.appendChild(line);
+  while (chatFeedEl.children.length > 5) chatFeedEl.firstChild.remove();
+  setTimeout(() => line.remove(), 5000);
+}
+
+function showChatBubble(id, text) {
+  if (id === onlineId) return;
+  ensureChatUI();
+  let b = chatBubbles.get(id);
+  if (!b) {
+    const el = document.createElement('div');
+    el.style.cssText =
+      'position:fixed;transform:translate(-50%,-100%);background:#fff;color:#16202a;' +
+      'border-radius:10px;padding:4px 10px;font:700 13px system-ui,Arial,sans-serif;' +
+      'pointer-events:none;z-index:15;white-space:nowrap;display:none;';
+    document.body.appendChild(el);
+    b = { el, until: 0 };
+    chatBubbles.set(id, b);
+  }
+  b.el.textContent = text;
+  b.el.style.display = 'block';
+  b.until = performance.now() + 3500;
+}
+
+function updateChatBubbles() {
+  if (!chatBubbles.size) return;
+  const now = performance.now();
+  for (const [id, b] of [...chatBubbles]) {
+    if (now > b.until) {
+      b.el.remove();
+      chatBubbles.delete(id);
+      continue;
+    }
+    const a = remotePlayers.map.get(id);
+    if (!a) { b.el.style.display = 'none'; continue; }
+    chatVec.set(a.tx || 0, (a.ty || 0) + 2.7, a.tz || 0).project(camera);
+    if (chatVec.z > 1) { b.el.style.display = 'none'; continue; }
+    b.el.style.display = 'block';
+    b.el.style.left = `${(chatVec.x * 0.5 + 0.5) * window.innerWidth}px`;
+    b.el.style.top = `${(-chatVec.y * 0.5 + 0.5) * window.innerHeight}px`;
+  }
 }
 
 // ---------- Minimapa (canto, sem girar: norte para cima) ----------
@@ -551,7 +738,8 @@ let lastKillCount = 0;
 function awardXP(amount) {
   const r = addXP(amount);
   if (r.leveledUp) {
-    const novas = r.unlockedSkins.map((s) => s.name).join(', ');
+    const novas = [...r.unlockedSkins, ...(r.unlockedWeaponSkins || [])]
+      .map((s) => s.name).join(', ');
     showMsg(`NÍVEL ${r.newLevel}!` + (novas ? ` Desbloqueou: ${novas}!` : ''), 4500);
   }
   return r;
@@ -603,6 +791,8 @@ async function startOnline({ action, code, host, name }) {
 
   try {
     const isWan = action === 'create-wan' || action === 'join-wan';
+    lastWasWan = isWan;
+    ensureChatUI();
     mainMenu.setOnlineStatus(isWan
       ? 'Conectando pela internet (o host coordena a sala)…'
       : 'Conectando ao servidor Wi-Fi…');
@@ -663,9 +853,31 @@ async function startOnline({ action, code, host, name }) {
     });
     onlineClient.on('scoreboard', (m) => { onlineScores = m.players || []; refreshLobby(); });
     onlineClient.on('match-start', () => beginOnlineMatch());
+    onlineClient.on('match-end', (m) => {
+      onlineScores = m.players || onlineScores;
+      started = false;
+      controls.deactivate();
+      hideLobby();
+      showResults(m.winnerId);
+    });
+    onlineClient.on('match-reset', (m) => resetOnlineAfterMatch(m.spawns));
+    onlineClient.on('chat', (m) => {
+      const name = m.id === onlineId
+        ? 'Você'
+        : (onlineScores.find((p) => p.id === m.id)?.name || 'Jogador');
+      feedChat(name, m.text);
+      showChatBubble(m.id, m.text);
+    });
     onlineClient.on('close', () => {
-      if (mode === 'online' && started) {
+      if (mode !== 'online') return;
+      if (started) {
         onlineEndScreen('Conexão perdida com a sala. Toque para voltar ao menu.');
+      } else if (lobbyEl && lobbyEl.style.display !== 'none') {
+        // Caiu no lobby (host/servidor saiu antes de começar): volta ao menu
+        hideLobby();
+        hideResults();
+        mainMenu.setOnlineStatus('A conexão com a sala caiu (o host saiu?). Crie ou entre numa sala de novo.');
+        mainMenu.show();
       }
     });
 
@@ -693,6 +905,7 @@ async function startOnline({ action, code, host, name }) {
     }
   } catch (err) {
     hideLobby();
+    hideResults();
     onlineClient?.close();
     onlineClient = null;
     mainMenu.setOnlineStatus(`Não conectou: ${err.message}`);
@@ -848,7 +1061,9 @@ function updateHud() {
     redScore.textContent = mode === 'treino' ? '—' : enemies.list.filter(e => e.alive).length;
   }
 
-  const secs = started && matchStart ? Math.floor((performance.now() - matchStart) / 1000) : 0;
+  const elapsed = started && matchStart ? Math.floor((performance.now() - matchStart) / 1000) : 0;
+  // No online o relógio conta para baixo até o fim da partida (5:00)
+  const secs = mode === 'online' ? Math.max(0, 300 - elapsed) : elapsed;
   const mm = String(Math.floor(secs / 60)).padStart(2, '0');
   const ss = String(secs % 60).padStart(2, '0');
   timerEl.textContent = `${mm}:${ss}`;
@@ -932,6 +1147,7 @@ function loop(now) {
       awardXP((state.kills - lastKillCount) * 10);
       lastKillCount = state.kills;
     }
+    updateChatBubbles();
     // Minimapa: redesenha umas 10 vezes por segundo
     minimapT += dt;
     if (minimapT >= 0.1) {

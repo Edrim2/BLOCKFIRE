@@ -132,6 +132,17 @@ export class OnlineClient {
     this.send({ type: 'start' });
   }
 
+  // Host pede a revanche depois do fim da partida (volta ao lobby, placar zerado).
+  rematch() {
+    this.send({ type: 'rematch' });
+  }
+
+  // Chat rápido: frase curta pré-pronta do menu "FALAR".
+  sendChat(text) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (clean) this.send({ type: 'chat', text: clean });
+  }
+
   sendState(state) {
     this.send({ type: 'state', ...state });
   }

@@ -21,6 +21,16 @@ export const SKINS = [
 
 export const SKIN_IDS = SKINS.map((s) => s.id);
 
+// Skins de arma: pintam o corpo das armas de fogo (sem efeito de jogo)
+export const WEAPON_SKINS = [
+  { id: 'arma-padrao', name: 'Padrão', level: 1, color: null },
+  { id: 'arma-natal', name: 'Vermelha de Natal', level: 2, color: 0xc1272d },
+  { id: 'arma-gelo', name: 'Azul Gelo', level: 4, color: 0x2f6fd0 },
+  { id: 'arma-dourada', name: 'Dourada', level: 6, color: 0xffc94d },
+  { id: 'arma-sombra', name: 'Sombra', level: 8, color: 0x23232e },
+  { id: 'arma-lenda', name: 'Lenda', level: 12, color: 0x8c1d2b }
+];
+
 // Títulos exibidos no perfil conforme o nível alcançado.
 const TITLES = [
   { level: 10, name: 'Lenda' },
@@ -51,10 +61,11 @@ function loadData() {
     const parsed = JSON.parse(readRaw() || '{}');
     return {
       xp: Math.max(0, Math.floor(Number(parsed.xp) || 0)),
-      skin: SKINS.some((s) => s.id === parsed.skin) ? parsed.skin : 'padrao'
+      skin: SKINS.some((s) => s.id === parsed.skin) ? parsed.skin : 'padrao',
+      weaponSkin: WEAPON_SKINS.some((s) => s.id === parsed.weaponSkin) ? parsed.weaponSkin : 'arma-padrao'
     };
   } catch {
-    return { xp: 0, skin: 'padrao' };
+    return { xp: 0, skin: 'padrao', weaponSkin: 'arma-padrao' };
   }
 }
 
@@ -92,6 +103,14 @@ export function skinsUnlockedBetween(fromLevel, toLevel) {
   return SKINS.filter((s) => s.level > fromLevel && s.level <= toLevel);
 }
 
+export function weaponSkinById(id) {
+  return WEAPON_SKINS.find((s) => s.id === id) || null;
+}
+
+export function weaponsUnlockedBetween(fromLevel, toLevel) {
+  return WEAPON_SKINS.filter((s) => s.level > fromLevel && s.level <= toLevel);
+}
+
 export function titleForLevel(level) {
   const found = TITLES.find((t) => level >= t.level);
   return found ? found.name : 'Recruta';
@@ -110,6 +129,7 @@ export function getProgress() {
     level,
     title: titleForLevel(level),
     skin: data.skin,
+    weaponSkin: data.weaponSkin,
     xpIntoLevel: intoLevel,
     xpForNext: span,
     xpPct: level >= MAX_LEVEL ? 1 : Math.min(1, intoLevel / span)
@@ -127,7 +147,8 @@ export function addXP(amount) {
     ...getProgress(),
     leveledUp: after > before,
     newLevel: after,
-    unlockedSkins: after > before ? skinsUnlockedBetween(before, after) : []
+    unlockedSkins: after > before ? skinsUnlockedBetween(before, after) : [],
+    unlockedWeaponSkins: after > before ? weaponsUnlockedBetween(before, after) : []
   };
 }
 
@@ -144,6 +165,21 @@ export function equipSkin(id) {
 
 export function equippedSkin() {
   return skinById(loadData().skin) || SKINS[0];
+}
+
+// Equipa a pintura da arma se estiver desbloqueada pelo nível atual.
+export function equipWeaponSkin(id) {
+  const skin = weaponSkinById(id);
+  if (!skin) return false;
+  const data = loadData();
+  if (levelFromXp(data.xp) < skin.level) return false;
+  data.weaponSkin = skin.id;
+  persist(data);
+  return true;
+}
+
+export function equippedWeaponSkin() {
+  return weaponSkinById(loadData().weaponSkin) || WEAPON_SKINS[0];
 }
 
 // Só para testes: zera o progresso salvo.

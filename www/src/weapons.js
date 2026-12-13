@@ -775,6 +775,13 @@ setSkinAccent(hex) {
   if (this.skinMat) this.skinMat.color.set(hex);
 }
 
+// Pintura da arma (skin desbloqueável): troca a cor do corpo das armas de
+// fogo e redesenha o modelo atual na hora.
+setWeaponSkin(hex) {
+  this.weaponSkinColor = hex || null;
+  if (this.preset) this.buildModel(this.preset);
+}
+
   gunMat(color) {
     if (color === 0x8c969d && this.skinAccentColor) {
       if (!this.skinMat) {
@@ -948,7 +955,7 @@ this.model.add(
     const rubber = 0x202328;
     const skin = 0xd9a77e;
     const trim = 0x8c969d;
-    const body = p.body || 0x30363c;
+    const body = this.weaponSkinColor || p.body || 0x30363c;
 
     if (p.throwable) {
       const heldGrenade = this.createGrenadeMesh(p.utilityType || 'he');
