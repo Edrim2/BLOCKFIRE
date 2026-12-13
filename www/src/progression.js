@@ -31,6 +31,15 @@ export const WEAPON_SKINS = [
   { id: 'arma-lenda', name: 'Lenda', level: 12, color: 0x8c1d2b }
 ];
 
+// Acessórios de arma: vários podem ficar equipados ao mesmo tempo e os
+// efeitos se multiplicam (dispersão/recuo/recarga menores).
+export const ATTACHMENTS = [
+  { id: 'mira', name: 'Mira Red Dot', level: 3, desc: 'Dispersão -15%', spreadMul: 0.85, recoilMul: 1, reloadMul: 1 },
+  { id: 'carregador', name: 'Carregador Rápido', level: 4, desc: 'Recarga -30%', spreadMul: 1, recoilMul: 1, reloadMul: 0.7 },
+  { id: 'coronha', name: 'Coronha Estável', level: 6, desc: 'Recuo -25%', spreadMul: 1, recoilMul: 0.75, reloadMul: 1 },
+  { id: 'supressor', name: 'Supressor', level: 8, desc: 'Dispersão -10% · Recuo -10%', spreadMul: 0.9, recoilMul: 0.9, reloadMul: 1 }
+];
+
 // Títulos exibidos no perfil conforme o nível alcançado.
 const TITLES = [
   { level: 10, name: 'Lenda' },
@@ -62,10 +71,12 @@ function loadData() {
     return {
       xp: Math.max(0, Math.floor(Number(parsed.xp) || 0)),
       skin: SKINS.some((s) => s.id === parsed.skin) ? parsed.skin : 'padrao',
-      weaponSkin: WEAPON_SKINS.some((s) => s.id === parsed.weaponSkin) ? parsed.weaponSkin : 'arma-padrao'
+      weaponSkin: WEAPON_SKINS.some((s) => s.id === parsed.weaponSkin) ? parsed.weaponSkin : 'arma-padrao',
+      attachments: (Array.isArray(parsed.attachments) ? parsed.attachments : [])
+        .filter((id) => ATTACHMENTS.some((a) => a.id === id))
     };
   } catch {
-    return { xp: 0, skin: 'padrao', weaponSkin: 'arma-padrao' };
+    return { xp: 0, skin: 'padrao', weaponSkin: 'arma-padrao', attachments: [] };
   }
 }
 
@@ -130,6 +141,7 @@ export function getProgress() {
     title: titleForLevel(level),
     skin: data.skin,
     weaponSkin: data.weaponSkin,
+    attachments: [...data.attachments],
     xpIntoLevel: intoLevel,
     xpForNext: span,
     xpPct: level >= MAX_LEVEL ? 1 : Math.min(1, intoLevel / span)
@@ -148,7 +160,10 @@ export function addXP(amount) {
     leveledUp: after > before,
     newLevel: after,
     unlockedSkins: after > before ? skinsUnlockedBetween(before, after) : [],
-    unlockedWeaponSkins: after > before ? weaponsUnlockedBetween(before, after) : []
+    unlockedWeaponSkins: after > before ? weaponsUnlockedBetween(before, after) : [],
+    unlockedAttachments: after > before
+      ? ATTACHMENTS.filter((a) => a.level > before && a.level <= after)
+      : []
   };
 }
 
@@ -182,6 +197,40 @@ export function equippedWeaponSkin() {
   return weaponSkinById(loadData().weaponSkin) || WEAPON_SKINS[0];
 }
 
+export function attachmentById(id) {
+  return ATTACHMENTS.find((a) => a.id === id) || null;
+}
+
+export function equippedAttachments() {
+  const owned = new Set(loadData().attachments);
+  return ATTACHMENTS.filter((a) => owned.has(a.id));
+}
+
+// Multiplicadores combinados dos acessórios equipados (para a arma).
+export function attachmentMultipliers() {
+  const m = { spread: 1, recoil: 1, reload: 1 };
+  for (const a of equippedAttachments()) {
+    m.spread *= a.spreadMul;
+    m.recoil *= a.recoilMul;
+    m.reload *= a.reloadMul;
+  }
+  return m;
+}
+
+// Liga/desliga um acessório se o nível permitir. Devolve se ficou equipado.
+export function toggleAttachment(id) {
+  const att = attachmentById(id);
+  if (!att) return false;
+  const data = loadData();
+  const has = data.attachments.includes(id);
+  if (!has && levelFromXp(data.xp) < att.level) return false;
+  data.attachments = has
+    ? data.attachments.filter((x) => x !== id)
+    : [...data.attachments, id];
+  persist(data);
+  return !has;
+}
+
 // --- Ferramentas do painel DEV (só a build de desenvolvedor chama) ---
 // Equipa a skin ignorando o nível exigido.
 export function debugEquipSkin(id) {
@@ -200,6 +249,18 @@ export function debugEquipWeaponSkin(id) {
   data.weaponSkin = skin.id;
   persist(data);
   return true;
+}
+
+// Liga/desliga acessório ignorando o nível (painel DEV).
+export function debugToggleAttachment(id) {
+  if (!attachmentById(id)) return false;
+  const data = loadData();
+  const has = data.attachments.includes(id);
+  data.attachments = has
+    ? data.attachments.filter((x) => x !== id)
+    : [...data.attachments, id];
+  persist(data);
+  return !has;
 }
 
 // Fixa o XP total num valor (para testar níveis na hora).

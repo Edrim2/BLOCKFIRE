@@ -777,6 +777,13 @@ setSkinAccent(hex) {
   if (this.skinMat) this.skinMat.color.set(hex);
 }
 
+// Acessórios desbloqueáveis: multiplicadores de dispersão, recuo e recarga.
+setAttachments({ spread = 1, recoil = 1, reload = 1 } = {}) {
+  this.attachSpreadMul = spread;
+  this.attachRecoilMul = recoil;
+  this.attachReloadMul = reload;
+}
+
 // Pintura da arma (skin desbloqueável): troca a cor do corpo das armas de
 // fogo e redesenha o modelo atual na hora.
 setWeaponSkin(hex) {
@@ -1560,8 +1567,8 @@ startReload() {
   this.shotgunReloading = p.name === 'ESPINGARDA';
 
   this.reloadT = this.shotgunReloading
-    ? (p.shellReload || 0.62)
-    : p.reload;
+    ? (p.shellReload || 0.62) * (this.attachReloadMul || 1)
+    : p.reload * (this.attachReloadMul || 1);
 
   reloadStartSound();
   this.updateLabel();
@@ -1595,7 +1602,7 @@ if (this.reloadT > 0) {
 
     this.ammo--;
     this.cooldown = p.fireRate;
-    const aimRecoil = this.aiming ? 0.48 : 1;
+    const aimRecoil = (this.aiming ? 0.48 : 1) * (this.attachRecoilMul || 1);
     this.kick = p.recoil * aimRecoil;
     this.pull = p.pull;
     this.shotKick = Math.min(0.24, this.shotKick + 0.045 + p.recoil * 0.38);
@@ -1661,7 +1668,7 @@ this.camera.updateMatrixWorld(true);
     const moveSpread = (p.moveSpread || 0) * this.moveAmt;
     const crouchMul = this.crouching ? 0.62 : 1;
     const aimMul = this.aiming ? (p.scope ? 0.12 : 0.38) : 1;
-    const spread = (p.spread + moveSpread) * crouchMul * aimMul;
+    const spread = (p.spread + moveSpread) * crouchMul * aimMul * (this.attachSpreadMul || 1);
 
     for (let i = 0; i < p.pellets; i++) {
       const dir = baseDir.clone();

@@ -8,10 +8,13 @@ import { DEV_MODE } from './devgate.js';
 import {
   SKINS,
   WEAPON_SKINS,
+  ATTACHMENTS,
   addXP,
   debugEquipSkin,
   debugEquipWeaponSkin,
   debugSetXp,
+  debugToggleAttachment,
+  equippedAttachments,
   equippedSkin,
   equippedWeaponSkin,
   getProgress,
@@ -185,6 +188,19 @@ export function createDevPanel(hooks = {}) {
       addBtn(g3, `${on ? '✓ ' : ''}${skin.name} (Nv${skin.level})`, () => {
         if (debugEquipWeaponSkin(skin.id)) {
           hooks.onWeaponSkinChange?.(equippedWeaponSkin());
+          changed();
+        }
+      });
+    }
+
+    // Acessórios: liga/desliga qualquer um, sem nível
+    const gAtt = section('ACESSÓRIOS (força equipar/tirar)');
+    const equippedAtt = new Set(equippedAttachments().map((a) => a.id));
+    for (const att of ATTACHMENTS) {
+      const on = equippedAtt.has(att.id);
+      addBtn(gAtt, `${on ? '✓ ' : ''}${att.name} (Nv${att.level})`, () => {
+        if (debugToggleAttachment(att.id)) {
+          hooks.onAttachmentsChange?.();
           changed();
         }
       });

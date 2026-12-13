@@ -86,3 +86,27 @@ test('skins de arma: bloqueadas por nível e equipáveis ao desbloquear', () => 
   assert.equal(equipWeaponSkin('arma-dourada'), true);
   assert.equal(equippedWeaponSkin().color, 0xffc94d);
 });
+
+test('acessórios: equipar exige nível, efeitos se multiplicam, DEV força', async () => {
+  const {
+    attachmentMultipliers, debugToggleAttachment, equippedAttachments,
+    toggleAttachment
+  } = await import('../src/progression.js');
+  resetProgressForTest();
+  assert.deepEqual(attachmentMultipliers(), { spread: 1, recoil: 1, reload: 1 });
+  assert.equal(toggleAttachment('mira'), false); // nível 3 exigido
+  assert.equal(equippedAttachments().length, 0);
+
+  addXP(xpForLevel(6)); // libera mira (3), carregador (4) e coronha (6)
+  assert.equal(toggleAttachment('mira'), true);
+  assert.equal(toggleAttachment('coronha'), true);
+  const m = attachmentMultipliers();
+  assert.ok(Math.abs(m.spread - 0.85) < 1e-9, `spread ${m.spread}`);
+  assert.ok(Math.abs(m.recoil - 0.75) < 1e-9, `recoil ${m.recoil}`);
+  assert.equal(toggleAttachment('mira'), false); // desligou
+  assert.equal(equippedAttachments().length, 1);
+
+  assert.equal(debugToggleAttachment('supressor'), true); // nível 8, forçado
+  assert.ok(equippedAttachments().some((a) => a.id === 'supressor'));
+  resetProgressForTest();
+});

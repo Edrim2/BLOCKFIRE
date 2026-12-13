@@ -6,7 +6,7 @@ import { Weapon, setVolume, jingleSound, remoteShotSound } from './weapons.js';
 import { createSnowfall, startDomSnow } from './christmas.js';
 import { OnlineClient } from './net/online.js';
 import { WanClient } from './net/wan.js';
-import { addXP, equippedSkin, equippedWeaponSkin } from './progression.js';
+import { addXP, attachmentMultipliers, equippedSkin, equippedWeaponSkin } from './progression.js';
 import { RemotePlayers } from './net/remote-players.js';
 import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
@@ -332,19 +332,26 @@ const mainMenu = createMenu({
   onSettings: () => settingsMenu.show(),
   onOnline: (opts) => startOnline(opts),
   onSkinChange: (skin) => weapon.setSkinAccent?.(skin.trim),
-  onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color)
+  onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color),
+  onAttachmentsChange: () => applyAttachments()
 });
 
 // Missões: dano/cabeça/utilitários direto da arma (vale em todo modo)
-weapon.onPlayerHitEnemy = (head, damage) => {
+weapon.onPlayerHitEnemy = (head, damage, killed) => {
   recordMission('damage', Math.round(damage));
   if (head) recordMission('headshots', 1);
+  buzz(killed ? 30 : 10);
 };
 weapon.onPlayerUtility = () => recordMission('utilities', 1);
+
+function applyAttachments() {
+  weapon.setAttachments?.(attachmentMultipliers());
+}
 
 // Skin equipada: detalhe colorido na arma desde o início
 weapon.setSkinAccent?.(equippedSkin().trim);
 weapon.setWeaponSkin?.(equippedWeaponSkin().color);
+applyAttachments();
 
 // Painel DEV (só na build de desenvolvedor): botão ao lado do CONFIG com
 // cheats de nível/skins/partida. Na versão normal não cria nada.
@@ -362,6 +369,7 @@ createDevPanel({
   onProgressChange: () => mainMenu.refresh?.(),
   onSkinChange: (skin) => weapon.setSkinAccent?.(skin.trim),
   onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color),
+  onAttachmentsChange: () => applyAttachments(),
   onHeal: () => { state.hp = 100; },
   onGodMode: (on) => { devGodMode = on; if (on) state.hp = 100; },
   onAmmo: (on) => { devAmmo = on; if (on) refillAmmoDev(); },
@@ -472,6 +480,7 @@ let lobbyStartBtn = null;
 let lobbyWaitEl = null;
 let lobbyCode = '';
 let lobbyIsHost = false;
+let lobbyHostAddr = '';
 
 function ensureLobby() {
   if (lobbyEl) return lobbyEl;
@@ -490,7 +499,9 @@ function ensureLobby() {
     '<div class="bf-net-label" style="margin-bottom:8px;">JOGADORES NA SALA</div>' +
     '<div id="lobby-players"></div>' +
     '<p id="lobby-wait" style="font-size:13px;color:#ffd98a;min-height:34px;line-height:1.45;"></p>' +
-    '<button id="lobby-start" style="width:100%;padding:14px;border:0;border-radius:10px;' +
+    '<button id="lobby-share" style="width:100%;padding:11px;border:0;border-radius:10px;' +
+    'background:#1e7a46;color:#fff;font:800 13px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;">📤 CONVIDAR AMIGOS</button>' +
+    '<button id="lobby-start" style="width:100%;padding:14px;margin-top:8px;border:0;border-radius:10px;' +
     'background:#c1272d;color:#fff;font:900 15px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;">COMEÇAR PARTIDA</button>' +
     '<button id="lobby-leave" style="width:100%;padding:11px;margin-top:8px;border:0;border-radius:10px;' +
     'background:#ffffff1a;color:#fff;font:800 13px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;">SAIR DA SALA</button>';
@@ -500,6 +511,27 @@ function ensureLobby() {
   lobbyStartBtn = panel.querySelector('#lobby-start');
   lobbyWaitEl = panel.querySelector('#lobby-wait');
   lobbyStartBtn.addEventListener('click', () => onlineClient?.startMatch?.());
+  panel.querySelector('#lobby-share').addEventListener('click', async (e) => {
+    const modeTxt = lastWasWan ? 'INTERNET (cada um no seu Wi-Fi)' : 'MESMO WI-FI';
+    const extra = lastWasWan ? '' : `\nServidor: ${lobbyHostAddr || '(IP do host)'}`;
+    const text = `🎮 Joga BLOCKFIRE online comigo!\nModo: ${modeTxt}\nCódigo da sala: ${lobbyCode}${extra}`;
+    const btn = e.currentTarget;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'BLOCKFIRE online', text });
+        return;
+      }
+      throw new Error('sem share');
+    } catch {
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = '📋 CONVITE COPIADO!';
+      } catch {
+        btn.textContent = 'Código: ' + lobbyCode;
+      }
+      setTimeout(() => { btn.textContent = '📤 CONVIDAR AMIGOS'; }, 2000);
+    }
+  });
   panel.querySelector('#lobby-leave').addEventListener('click', () => {
     onlineClient?.close();
     location.reload();
@@ -824,6 +856,10 @@ function drawMinimap() {
 // Progressão: XP por abates/vitórias; subir de nível desbloqueia skins.
 let lastKillCount = 0;
 let lastZonePhase = 0;
+let lastInfHp = 100;
+// Feedback mobile: vibração curtinha (hit, dano, level up). Sem suporte, ignora.
+const buzz = (pattern) => { try { navigator.vibrate?.(pattern); } catch { /* sem vibração */ } };
+
 // Missões: soma progresso e avisa quando completa (resgate é no menu)
 function recordMission(metric, amount = 1) {
   const done = recordMetric(metric, amount);
@@ -835,9 +871,11 @@ function recordMission(metric, amount = 1) {
 function awardXP(amount) {
   const r = addXP(amount);
   if (r.leveledUp) {
-    const novas = [...r.unlockedSkins, ...(r.unlockedWeaponSkins || [])]
+    const novas = [...r.unlockedSkins, ...(r.unlockedWeaponSkins || []), ...(r.unlockedAttachments || [])]
       .map((s) => s.name).join(', ');
     showMsg(`NÍVEL ${r.newLevel}!` + (novas ? ` Desbloqueou: ${novas}!` : ''), 4500);
+    buzz([30, 50, 30]);
+    jingleThrottled();
   }
   return r;
 }
@@ -889,6 +927,7 @@ async function startOnline({ action, code, host, name }) {
   try {
     const isWan = action === 'create-wan' || action === 'join-wan';
     lastWasWan = isWan;
+    lobbyHostAddr = host || '';
     ensureChatUI();
     mainMenu.setOnlineStatus(isWan
       ? 'Conectando pela internet (o host coordena a sala)…'
@@ -1247,6 +1286,9 @@ function loop(now) {
         message.onclick = () => location.reload();
       }
     }
+    // Feedback mobile: vibra quando toma dano
+    if (state.hp < lastInfHp) buzz(35);
+    lastInfHp = state.hp;
     // Cheats DEV (build de desenvolvedor): vida/munição infinitas
     if (devGodMode) state.hp = 100;
     if (devAmmo && Array.isArray(weapon.reserveAmmo)) {

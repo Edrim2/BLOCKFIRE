@@ -3,7 +3,8 @@
 // Mata-mata online (Wi-Fi/LAN) abre a tela de sala quando o servidor está no ar.
 
 import {
-  SKINS, WEAPON_SKINS, addXP, equipSkin, equipWeaponSkin, equippedSkin, equippedWeaponSkin, getProgress
+  SKINS, WEAPON_SKINS, ATTACHMENTS, addXP, equipSkin, equipWeaponSkin, equippedAttachments,
+  equippedSkin, equippedWeaponSkin, getProgress, toggleAttachment
 } from './progression.js';
 import { claimMission, claimableCount, getMissions } from './missions.js';
 
@@ -146,7 +147,7 @@ const showView = (view, root) => {
   if (missionsView) missionsView.classList.toggle('on', view === 'missions');
 };
 
-export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeaponSkinChange }) {
+export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeaponSkinChange, onAttachmentsChange }) {
   if (!document.querySelector('#bf-menu-style')) {
     const style = document.createElement('style');
     style.id = 'bf-menu-style';
@@ -292,6 +293,10 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
           <p>Cor nova para o corpo das suas armas (pistola, rifle, espingarda...),
           desbloqueável pelo nível.</p>
           <div class="bf-skins-grid" id="bf-ws-grid"></div>
+          <h3>ACESSÓRIOS DA ARMA</h3>
+          <p>Equipe vários ao mesmo tempo: eles deixam o tiro mais preciso, o recuo menor
+          e a recarga mais rápida. Desbloqueie subindo de nível.</p>
+          <div class="bf-skins-grid" id="bf-att-grid"></div>
           <button class="bf-back" id="bf-skins-back">VOLTAR</button>
         </div>
       </div>
@@ -425,6 +430,41 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
         });
       }
       wsGrid.appendChild(card);
+    }
+
+    // Acessórios: vários equipados ao mesmo tempo (liga/desliga tocando)
+    const attGrid = root.querySelector('#bf-att-grid');
+    attGrid.replaceChildren();
+    const equippedAtt = new Set(equippedAttachments().map((a) => a.id));
+    for (const att of ATTACHMENTS) {
+      const unlocked = p.level >= att.level;
+      const equipped = equippedAtt.has(att.id);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'bf-skin-card' + (equipped ? ' on' : '') + (unlocked ? '' : ' locked');
+      const name = document.createElement('span');
+      name.className = 'bf-skin-name';
+      name.textContent = att.name;
+      const desc = document.createElement('span');
+      desc.className = 'bf-skin-req';
+      desc.style.color = '#fff';
+      desc.textContent = att.desc;
+      const req = document.createElement('span');
+      req.className = 'bf-skin-req';
+      req.textContent = equipped
+        ? 'EQUIPADO ✓ (toque p/ tirar)'
+        : unlocked
+          ? 'TOQUE PARA EQUIPAR'
+          : `🔒 NÍVEL ${att.level}`;
+      card.append(name, desc, req);
+      if (unlocked) {
+        card.addEventListener('click', () => {
+          toggleAttachment(att.id);
+          buildSkinCards();
+          onAttachmentsChange?.();
+        });
+      }
+      attGrid.appendChild(card);
     }
   };
 
