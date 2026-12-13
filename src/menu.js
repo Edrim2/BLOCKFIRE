@@ -91,6 +91,13 @@ const CSS = `
   background:#0b1218cc;border:2px dashed #ffc94d;border-radius:10px;padding:10px;}
 .bf-net-status{font-size:13px;min-height:38px;color:#ffd98a;line-height:1.45;white-space:pre-line;}
 .bf-net-label{font:800 12px system-ui,Arial,sans-serif;letter-spacing:1px;color:#ffc94d;}
+.bf-net-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.bf-net-choice{border:2px solid #ffffff44;border-radius:12px;padding:14px;background:#0b1218cc;color:#fff;
+  font:900 15px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;text-align:left;
+  display:flex;flex-direction:column;gap:4px;}
+.bf-net-choice small{font:600 11px system-ui,Arial,sans-serif;opacity:.75;letter-spacing:.5px;}
+.bf-net-choice.on{background:#ffc94d;color:#1c1c1c;border-color:#ffc94d;}
+.bf-net-sub{display:flex;flex-direction:column;gap:10px;}
 @media (max-width:700px){
   .bf-body{flex-direction:column;overflow:auto;}
   .bf-side{width:100%;flex-direction:row;}
@@ -194,25 +201,43 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
 
       <div class="bf-view" id="bf-online-view">
         <div class="bf-net-panel">
-          <h3>MATA-MATA ONLINE (WI-FI)</h3>
-          <p>Na <b>mesma rede Wi-Fi</b>: o servidor precisa estar ligado (<b>npm run lan</b>) em algum
-          aparelho; no APK preencha o IP do host no passo 1 e toque em CRIAR/ENTRAR.
-          <b>Sem o mesmo Wi-Fi</b>: use os botões azuis da internet — o host vira o servidor da
-          sala e cada um só precisa de internet.</p>
-          <div class="bf-net-label">1) SERVIDOR DO HOST (IP:PORTA)</div>
-          <input class="bf-net-input" id="bf-host-addr" maxlength="40"
-            placeholder="Ex.: 192.168.18.7:8080 — obrigatório no APK"
-            autocomplete="off" style="text-transform:none">
-          <div class="bf-net-label">2) CRIAR UMA SALA NOVA</div>
-          <button class="bf-net-btn" id="bf-host-btn">CRIAR SALA</button>
-          <div class="bf-net-code" id="bf-room-code" style="display:none"></div>
-          <div class="bf-net-label">3) OU ENTRAR COM O CÓDIGO DA SALA</div>
-          <input class="bf-net-input" id="bf-join-code" maxlength="6" placeholder="CÓDIGO DA SALA"
-            autocomplete="off" autocapitalize="characters">
-          <button class="bf-net-btn alt" id="bf-join-btn">ENTRAR NA SALA</button>
-          <div class="bf-net-label">SEM ESTAR NO MESMO WI-FI (INTERNET)</div>
-          <button class="bf-net-btn" id="bf-wan-host-btn" style="background:#2563eb">CRIAR SALA PELA INTERNET</button>
-          <button class="bf-net-btn alt" id="bf-wan-join-btn" style="background:#1d4ed8">ENTRAR PELA INTERNET (use o código do passo 3)</button>
+          <h3>MATA-MATA ONLINE</h3>
+          <p>Escolha <b>como</b> vocês vão se conectar:</p>
+          <div class="bf-net-choices">
+            <button class="bf-net-choice on" id="bf-choice-lan" type="button">
+              1 · MESMO WI-FI<small>todos na mesma rede, sem internet</small>
+            </button>
+            <button class="bf-net-choice" id="bf-choice-wan" type="button">
+              2 · WI-FIS DIFERENTES<small>cada um na sua internet</small>
+            </button>
+          </div>
+
+          <div class="bf-net-sub" id="bf-lan-panel">
+            <p>Todo mundo precisa estar no <b>mesmo Wi-Fi</b>. O servidor roda com
+            <b>npm run lan</b> em algum aparelho da rede; no APK, preencha o IP do host abaixo.</p>
+            <div class="bf-net-label">IP:PORTA DO SERVIDOR</div>
+            <input class="bf-net-input" id="bf-host-addr" maxlength="40"
+              placeholder="Ex.: 192.168.18.7:8080 — obrigatório no APK"
+              autocomplete="off" style="text-transform:none">
+            <button class="bf-net-btn" id="bf-host-btn">CRIAR SALA NESTE WI-FI</button>
+            <div class="bf-net-code" id="bf-room-code" style="display:none"></div>
+            <div class="bf-net-label">OU ENTRAR COM O CÓDIGO DA SALA</div>
+            <input class="bf-net-input" id="bf-join-code" maxlength="5" placeholder="CÓDIGO DA SALA"
+              autocomplete="off" autocapitalize="characters">
+            <button class="bf-net-btn alt" id="bf-join-btn">ENTRAR NESTE WI-FI</button>
+          </div>
+
+          <div class="bf-net-sub" id="bf-wan-panel" style="display:none">
+            <p>Cada jogador fica na <b>sua própria internet</b> (Wi-Fi de casa, dados móveis...).
+            Não precisa de IP: quem cria a sala vira o host e recebe um
+            <b>código de 6 letras/números</b> para passar aos amigos.</p>
+            <button class="bf-net-btn" id="bf-wan-host-btn" style="background:#2563eb">CRIAR SALA PELA INTERNET</button>
+            <div class="bf-net-label">OU ENTRAR COM O CÓDIGO DE UMA SALA</div>
+            <input class="bf-net-input" id="bf-wan-code" maxlength="6" placeholder="CÓDIGO DA SALA"
+              autocomplete="off" autocapitalize="characters">
+            <button class="bf-net-btn alt" id="bf-wan-join-btn" style="background:#1d4ed8">ENTRAR PELA INTERNET</button>
+          </div>
+
           <div class="bf-net-status" id="bf-online-status"></div>
           <button class="bf-back" id="bf-online-back">VOLTAR</button>
         </div>
@@ -364,8 +389,25 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
       host: hostAddrInput.value.trim()
     });
   });
-  // Modo pela internet: não precisa do IP nem do mesmo Wi-Fi — o host da
-  // sala é quem coordena a partida (os códigos são gerados na criação).
+  // Duas escolhas de conexão: (1) mesmo Wi-Fi (LAN, com IP do servidor) e
+  // (2) Wi-Fis diferentes (internet, o host da sala coordena a partida).
+  const lanPanel = root.querySelector('#bf-lan-panel');
+  const wanPanel = root.querySelector('#bf-wan-panel');
+  const choiceLan = root.querySelector('#bf-choice-lan');
+  const choiceWan = root.querySelector('#bf-choice-wan');
+  const showNetChoice = (which) => {
+    lanPanel.style.display = which === 'lan' ? 'flex' : 'none';
+    wanPanel.style.display = which === 'wan' ? 'flex' : 'none';
+    choiceLan.classList.toggle('on', which === 'lan');
+    choiceWan.classList.toggle('on', which === 'wan');
+  };
+  choiceLan.addEventListener('click', () => showNetChoice('lan'));
+  choiceWan.addEventListener('click', () => showNetChoice('wan'));
+
+  const wanCodeInput = root.querySelector('#bf-wan-code');
+  wanCodeInput.addEventListener('input', () => {
+    wanCodeInput.value = wanCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  });
   root.querySelector('#bf-wan-host-btn').addEventListener('click', () => {
     setOnlineStatus('Criando a sala pela internet…');
     onOnline?.({
@@ -374,7 +416,7 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
     });
   });
   root.querySelector('#bf-wan-join-btn').addEventListener('click', () => {
-    const code = joinCodeInput.value.trim().toUpperCase();
+    const code = wanCodeInput.value.trim().toUpperCase();
     if (!code) {
       setOnlineStatus('Digite o código da sala (6 letras/números) e toque de novo.');
       return;
