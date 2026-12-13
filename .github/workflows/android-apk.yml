@@ -95,6 +95,19 @@ jobs:
           print('Orientacao travada em paisagem')
           PY
 
+      - name: Permitir WebSocket local (Wi-Fi)
+        run: |
+          python3 - << 'PY'
+          import re, pathlib
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          if 'usesCleartextTraffic' not in s:
+              new, n = re.subn(r'(<application\b[^>]*?)(\s*>)', r'\1 android:usesCleartextTraffic="true"\2', s, count=1)
+              assert n == 1, '<application> nao encontrada no AndroidManifest.xml'
+              p.write_text(new)
+          print('Conexao local (ws:// na rede Wi-Fi) permitida no APK')
+          PY
+
       - name: Construir APK
         run: |
           cd android
