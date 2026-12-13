@@ -88,14 +88,6 @@ export function createSettings({
     onChange(settings);
   };
 
-  // Botão de verificar atualização
-  const updateBtn = el(
-    'button',
-    'width:100%;padding:10px;border:0;border-radius:8px;background:#c1272d;color:#fff;font:600 12px system-ui,sans-serif;letter-spacing:1px;cursor:pointer;',
-    'VERIFICAR ATUALIZAÇÃO'
-  );
-  row('Atualização', updateBtn, null);
-
   const row = (label, control, extra) => {
     const wrap = el('div', 'margin:14px 0;');
 
@@ -112,28 +104,41 @@ export function createSettings({
     box.appendChild(wrap);
   };
 
-  const checkUpdate = () => {
-    // Versão atual do jogo
+  // Botão de verificar atualização (mostra status na própria linha).
+  const updateStatus = el('div', 'margin-top:6px;font-size:12px;opacity:.85;min-height:16px;', 'Versão atual: 1.1.0');
+  const updateBtn = el(
+    'button',
+    'width:100%;padding:10px;border:0;border-radius:8px;background:#c1272d;color:#fff;font:700 12px system-ui,sans-serif;letter-spacing:1px;cursor:pointer;',
+    'VERIFICAR ATUALIZAÇÃO'
+  );
+  const updateWrap = el('div', '');
+  updateWrap.append(updateBtn, updateStatus);
+  row('Atualização', updateWrap, null);
+
+  const checkUpdate = async () => {
     const currentVersion = '1.1.0';
-    // Endpoint que pode ser conectado depois (ou deixar como placeholder)
     const updateUrl = 'https://edrim2.github.io/blockfire/update.json';
-    fetch(updateUrl)
-      .then(response => {
-        if (!response.ok) throw new Error('Network error');
-        return response.json();
-      })
-      .then(data => {
-        if (data.version && data.version > currentVersion) {
-          showMsg(`Nova versão disponível: ${data.version} — ${data.changelog || ''}`, 8000);
-        } else {
-          showMsg('Você já tem a versão mais recente.', 3000);
-        }
-      })
-      .catch(error => {
-        console.error('Erro ao verificar atualização:', error);
-        showMsg('Não foi possível verificar atualização.', 3000);
-      });
+    updateBtn.disabled = true;
+    updateBtn.textContent = 'VERIFICANDO...';
+    updateStatus.textContent = 'Procurando atualização...';
+    try {
+      const response = await fetch(updateUrl, { cache: 'no-store' });
+      if (!response.ok) throw new Error('Network error');
+      const data = await response.json();
+      if (data && data.version && data.version !== currentVersion) {
+        updateStatus.textContent = `Nova versão disponível: ${data.version}${data.changelog ? ' — ' + data.changelog : ''}`;
+      } else {
+        updateStatus.textContent = `Você já está na versão mais recente (${currentVersion}).`;
+      }
+    } catch (err) {
+      console.warn('Erro ao verificar atualização:', err);
+      updateStatus.textContent = `Não foi possível verificar agora. Versão atual: ${currentVersion}.`;
+    } finally {
+      updateBtn.disabled = false;
+      updateBtn.textContent = 'VERIFICAR ATUALIZAÇÃO';
+    }
   };
+  updateBtn.addEventListener('click', checkUpdate);
 
   const slider = (key, label, min, max, step, fmt) => {
     const input = el('input', 'width:100%;');
