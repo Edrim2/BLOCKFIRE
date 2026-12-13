@@ -100,6 +100,8 @@ function vec3(raw, fallback) {
 // Retorna { wss, rooms, close } — close limpa timers e encerra tudo.
 export function startLanGame(server, opts = {}) {
   const respawnMs = opts.respawnMs ?? 3000;
+  const matchKills = opts.matchKills ?? 15;
+  const matchMs = opts.matchMs ?? 5 * 60 * 1000;
   const botsEnabled = opts.bots !== false;
   const botTarget = opts.botTarget ?? BOT_TARGET_PLAYERS;
   const wss = new WebSocketServer({
@@ -226,6 +228,16 @@ export function startLanGame(server, opts = {}) {
   const botTimer = setInterval(() => {
     const now = Date.now();
     for (const room of rooms.values()) {
+      // Tempo esgotado: termina com o líder de abates (empate se dois dividem o topo)
+      if (room.started && !room.ended && now - room.startedAt >= matchMs) {
+        let winnerId = null;
+        let best = 0;
+        for (const p of room.players.values()) {
+          if (p.kills > best) { best = p.kills; winnerId = p.id; }
+          else if (p.kills === best && best > 0) winnerId = null;
+        }
+        endMatch(room, winnerId);
+      }
       for (const p of [...room.players.values()]) {
         if (!p.bot || !p.alive) continue;
         const wp = p.waypoint || (p.waypoint = randomWaypoint());
@@ -242,7 +254,7 @@ export function startLanGame(server, opts = {}) {
         }
         p.aim = false;
         broadcast(room, { type: 'state', ...publicPlayer(p) });
-        if (!room.started) continue;
+        if (!room.started || room.ended) continue;
         // Ataca o humano vivo mais perto (com chance de acertar por distância)
         let target = null;
         let best = Infinity;
@@ -271,6 +283,13 @@ export function startLanGame(server, opts = {}) {
     }
   }, 100);
   botTimer.unref?.();
+
+  // Fim da partida: avisa todo mundo com o placar final (sem renascer mais)
+  function endMatch(room, winnerId) {
+    if (room.ended) return;
+    room.ended = true;
+    broadcast(room, { type: 'match-end', winnerId: winnerId ?? null, players: scoreboard(room) });
+  }
 
   function respawn(room, player) {
     if (!room.players.has(player.id)) return;
@@ -321,6 +340,12 @@ export function startLanGame(server, opts = {}) {
     });
     broadcast(room, { type: 'scoreboard', players: scoreboard(room) });
 
+    // Objetivo da partida: chegou ao limite de abates, a partida acaba
+    if (attacker.kills >= matchKills) {
+      endMatch(room, attacker.id);
+      return;
+    }
+
     if (target.respawnTimer) clearTimeout(target.respawnTimer);
     target.respawnTimer = setTimeout(() => respawn(room, target), respawnMs);
     target.respawnTimer.unref?.();
@@ -339,7 +364,7 @@ export function startLanGame(server, opts = {}) {
       if (msg.type === 'create') {
         if (ws._bfRoom) return send(ws, { type: 'error', message: 'Você já está em uma sala.' });
         const code = makeCode();
-        const room = { code, players: new Map(), hostId: null, started: false };
+        const room = { code, players: new Map(), hostId: null, started: false, ended: false, startedAt: 0 };
         rooms.set(code, room);
         const { player, spawn } = addPlayer(ws, room, sanitizeName(msg.name));
         room.hostId = player.id;
@@ -381,12 +406,49 @@ export function startLanGame(server, opts = {}) {
       // Lobby: só o host (quem criou a sala) começa a partida, e o jogo
       // (posições/tiros/dano) só vale depois que ela começou.
       if (msg.type === 'start') {
-        if (player.id !== room.hostId || room.started) return;
+        if (player.id !== room.hostId || room.started || room.ended) return;
         room.started = true;
+        room.startedAt = Date.now();
         broadcast(room, { type: 'match-start' });
         return;
       }
-      if (!room.started) return;
+
+      // Revanche: host zera o placar e manda todo mundo de volta ao lobby
+      if (msg.type === 'rematch') {
+        if (player.id !== room.hostId || !room.ended) return;
+        room.ended = false;
+        room.started = false;
+        room.startedAt = 0;
+        const spawns = {};
+        const assigned = [];
+        for (const p of room.players.values()) {
+          if (p.respawnTimer) clearTimeout(p.respawnTimer);
+          p.kills = 0;
+          p.deaths = 0;
+          p.hp = 100;
+          p.alive = true;
+          p.hitTimes = [];
+          const spawnIndex = pickSpawn(assigned);
+          const spawn = SPAWNS[spawnIndex];
+          p.spawnIndex = spawnIndex;
+          p.x = spawn.x; p.y = 0; p.z = spawn.z;
+          p.yaw = spawn.yaw; p.pitch = 0;
+          assigned.push(p);
+          spawns[p.id] = { ...spawn, index: spawnIndex };
+        }
+        broadcast(room, { type: 'scoreboard', players: scoreboard(room) });
+        broadcast(room, { type: 'match-reset', spawns });
+        return;
+      }
+
+      // Chat rápido: frases curtas, valem no lobby e na partida
+      if (msg.type === 'chat') {
+        const text = String(msg.text || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+        if (text && !room.ended) broadcast(room, { type: 'chat', id: player.id, text });
+        return;
+      }
+
+      if (!room.started || room.ended) return;
 
       if (msg.type === 'state') {
         const now = Date.now();

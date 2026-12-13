@@ -248,3 +248,87 @@ test('bots preenchem a sala e saem quando humanos entram', async () => {
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('fim de partida por abates, revanche volta ao lobby e chat rápido', async () => {
+  const server = http.createServer((req, res) => { res.end('ok'); });
+  const game = startLanGame(server, { respawnMs: 200, bots: false, matchKills: 2, matchMs: 60000 });
+  await new Promise((resolve) => server.listen(0, resolve));
+  const port = server.address().port;
+  const url = `ws://127.0.0.1:${port}/ws`;
+  const clients = [];
+  try {
+    const host = await open(url);
+    clients.push(host);
+    const pCreated = nextType(host, 'created');
+    host.send(JSON.stringify({ type: 'create', name: 'Host' }));
+    const created = await pCreated;
+    const guest = await open(url);
+    clients.push(guest);
+    const pJoined = nextType(guest, 'joined');
+    guest.send(JSON.stringify({ type: 'join', code: created.code, name: 'Guest' }));
+    const joined = await pJoined;
+
+    // Chat no lobby chega para o outro lado
+    const pChat = nextType(host, 'chat');
+    guest.send(JSON.stringify({ type: 'chat', text: 'Boa!' }));
+    const chat = await pChat;
+    assert.equal(chat.id, joined.id);
+    assert.equal(chat.text, 'Boa!');
+
+    const pStart = nextType(guest, 'match-start');
+    host.send(JSON.stringify({ type: 'start' }));
+    await pStart;
+
+    // Dois abates do host encerram a partida (limite do teste).
+    // Guest se aproxima do host antes de cada hit (tiro vale até 180 m).
+    const guestNear = async () => {
+      guest.send(JSON.stringify({
+        type: 'state', x: created.spawn.x + 2, y: 0, z: created.spawn.z,
+        yaw: 0, pitch: 0, crouch: false, aim: false, weapon: 1, walking: true
+      }));
+      await new Promise((r) => setTimeout(r, 80));
+    };
+    await guestNear();
+    host.send(JSON.stringify({ type: 'hit', target: joined.id, damage: 100, head: true }));
+    await nextType(guest, 'died');
+    await nextType(guest, 'respawn');
+    const pEndHost = nextType(host, 'match-end');
+    const pEndGuest = nextType(guest, 'match-end');
+    await guestNear();
+    host.send(JSON.stringify({ type: 'hit', target: joined.id, damage: 100, head: true }));
+    const endHost = await pEndHost;
+    const endGuest = await pEndGuest;
+    assert.equal(endHost.winnerId, created.id);
+    assert.equal(endGuest.winnerId, created.id);
+    assert.equal(endGuest.players.find((p) => p.id === created.id).kills, 2);
+
+    // Depois do fim, hit não vale mais (sem evento de dano)
+    let damageVeio = false;
+    const onDamage = (raw) => {
+      try {
+        if (JSON.parse(raw.toString()).type === 'damage') damageVeio = true;
+      } catch {}
+    };
+    guest.on('message', onDamage);
+    host.send(JSON.stringify({ type: 'hit', target: joined.id, damage: 10 }));
+    await new Promise((r) => setTimeout(r, 150));
+    guest.off('message', onDamage);
+    assert.equal(damageVeio, false);
+
+    // Convidado não pode pedir revanche; o host pode (volta ao lobby zerado)
+    guest.send(JSON.stringify({ type: 'rematch' }));
+    const pResetGuest = nextType(guest, 'match-reset');
+    const pScoreGuest = nextType(guest, 'scoreboard');
+    host.send(JSON.stringify({ type: 'rematch' }));
+    const reset = await pResetGuest;
+    const score = await pScoreGuest;
+    assert.ok(reset.spawns[joined.id], 'spawn do convidado no reset');
+    assert.ok(score.players.every((p) => p.kills === 0 && p.deaths === 0));
+  } finally {
+    for (const c of clients) {
+      try { c.terminate(); } catch {}
+    }
+    await game.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

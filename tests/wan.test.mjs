@@ -99,3 +99,37 @@ test('host mantém bots até completar 4 e bot morre/renasce com dano', async ()
 
   client.close(); // limpa o timer de renascimento do bot
 });
+
+test('partida pela internet termina por abates e a revanche zera o placar', () => {
+  const client = new WanClient({ action: 'create-wan', name: 'Host', matchKills: 2 });
+  client.id = 'p-host';
+  client.players.set('p-host', { id: 'p-host', name: 'Host', kills: 0, deaths: 0, alive: true });
+  client.players.set('p-guest', { id: 'p-guest', name: 'Amigo', kills: 0, deaths: 0, alive: true });
+
+  const seen = [];
+  for (const type of ['match-end', 'match-reset']) {
+    client.on(type, (m) => seen.push({ type, ...m }));
+  }
+
+  client._noteDeath('p-guest', 'p-host');
+  assert.equal(client._matchEnded, false);
+  client._noteDeath('p-guest', 'p-host');
+  assert.equal(client._matchEnded, true);
+  const end = seen.find((e) => e.type === 'match-end');
+  assert.equal(end.winnerId, 'p-host');
+  assert.equal(end.players.find((p) => p.id === 'p-host').kills, 2);
+
+  client.rematch();
+  const reset = seen.find((e) => e.type === 'match-reset');
+  assert.ok(reset, 'revanche deve emitir match-reset');
+  assert.ok(reset.spawns['p-host'] && reset.spawns['p-guest']);
+  assert.equal(client._matchEnded, false);
+  assert.equal(client._matchStarted, false);
+  assert.ok([...client.players.values()].every((p) => p.kills === 0 && p.deaths === 0));
+
+  // Chat rápido sai pelo mesmo canal (eco local imediato)
+  let chat = null;
+  client.on('chat', (m) => { chat = m; });
+  client.sendChat('Boa!');
+  assert.deepEqual(chat, { id: 'p-host', text: 'Boa!' });
+});
