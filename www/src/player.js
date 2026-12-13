@@ -28,12 +28,6 @@ export class Player {
     this.inputZ = 0;
     this.smoothInputX = 0;
     this.smoothInputZ = 0;
-    this.allowSprint = true;
-    this.sprinting = false;
-    this.sprintingNow = false;
-    this.sprintMultiplier = 1.42;
-    this.sprintAcceleration = 44;
-    this.sprintMaxSpeed = 12.5;
 
     this.speed = 8;
     this.groundAcceleration = 35;
@@ -51,20 +45,33 @@ export class Player {
     this.jumpBuffer = 0;
     this.jumpBufferDuration = 0.12;
 
+    // Corrida no estilo Blood Strike: automática no analógico para frente,
+    // Shift no teclado. Sem stamina e sem inventar habilidade.
+    this.allowSprint = true;
+    this.sprinting = false;
+    this.sprintingNow = false;
+    this.sprintMultiplier = 1.42;
+    this.sprintAcceleration = 44;
+    this.sprintMaxSpeed = 12.5;
+
+    // Deslize curto com inércia, no lugar do antigo dash instantâneo.
     this.isSliding = false;
-    this.slideSpeed = 26;
+    this.slideSpeed = 13;
     this.slideMinSpeed = 5.5;
-    this.slideDuration = 0.85;
+    this.slideDuration = 0.72;
     this.slideElapsed = 0;
     this.slideInitialSpeed = 0;
     this.slideDirection = new THREE.Vector3();
+    this.slideExitSpeed = 4.5;
 
     this.slideCooldown = 0;
-    this.slideCooldownDuration = 1.15;
+    this.slideCooldownDuration = 0.9;
     this.maxBhopSpeed = 12.5;
 
     this.slideTilt = 0;
     this.slideTiltTarget = 0;
+    this.slideCrouch = 0;
+    this.strafeTilt = 0;
   }
 
   jump() {
@@ -72,12 +79,15 @@ export class Player {
   }
 
   setCrouch(on) {
+    // No Blood Strike, agachar durante a corrida vira deslize.
+    if (on && this.sprinting && this.canSlide() && this.slide()) return;
     this.crouching = !!on;
   }
 
   setSprint(on) {
     this.sprinting = !!on;
   }
+
   setJumpHeld(held) {
     this.jumpHeld = !!held;
   }
@@ -86,9 +96,16 @@ export class Player {
     this.aiming = !!on;
   }
 
+  canSlide() {
+    if (!this.allowDash || this.aiming) return false;
+    if (!this.onGround || this.isSliding || this.slideCooldown > 0) return false;
+
+    const horizontalSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+    return this.sprinting || horizontalSpeed >= this.slideMinSpeed;
+  }
+
   slide() {
-    if (!this.allowDash || this.aiming) return;
-    if (!this.onGround || this.isSliding || this.slideCooldown > 0) return;
+    if (!this.canSlide()) return false;
 
     const horizontalSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     if (horizontalSpeed > 0.5) {
@@ -100,7 +117,10 @@ export class Player {
       this.slideDirection.copy(this.direction).normalize();
     }
 
-    this.slideInitialSpeed = Math.max(this.slideSpeed, horizontalSpeed);
+    this.slideInitialSpeed = Math.min(
+      16,
+      Math.max(this.slideSpeed, horizontalSpeed * 1.08)
+    );
     this.slideElapsed = 0;
     this.isSliding = true;
     this.slideCooldown = this.slideCooldownDuration;
@@ -110,15 +130,15 @@ export class Player {
     this.direction.normalize();
     this.right.crossVectors(this.direction, this.up).normalize();
     const lateral = this.slideDirection.dot(this.right);
-    this.slideTiltTarget = THREEClamp(-0.075 - lateral * 0.10, -0.18, 0.18);
+    this.slideTiltTarget = THREEClamp(-0.06 - lateral * 0.09, -0.16, 0.16);
 
     this.velocity.x = this.slideDirection.x * this.slideInitialSpeed;
     this.velocity.z = this.slideDirection.z * this.slideInitialSpeed;
+    return true;
   }
 
   dash() {
-    if (!this.allowDash || this.aiming || this.slideCooldown > 0) return;
-    this.slide();
+    return this.slide();
   }
 
   accelerate(wishDirection, wishSpeed, acceleration, dt, air = false) {
@@ -263,9 +283,12 @@ export class Player {
       this.smoothInputZ = 0;
       this.jumpBuffer = 0;
       this.isSliding = false;
+      this.sprintingNow = false;
       this.slideTiltTarget = 0;
       this.slideTilt += (0 - this.slideTilt) * Math.min(1, dt * 12);
-      this.camera.rotation.z = this.slideTilt;
+      this.slideCrouch += (0 - this.slideCrouch) * Math.min(1, dt * 12);
+      this.strafeTilt += (0 - this.strafeTilt) * Math.min(1, dt * 10);
+      this.camera.rotation.z = this.slideTilt + this.strafeTilt;
       return;
     }
 
@@ -281,12 +304,6 @@ export class Player {
       this.isSliding = false;
       this.slideTiltTarget = 0;
     }
-
-    // Corrida: Shift segurado acelera além da velocidade normal
-    this.sprintingNow = !!(
-      this.allowSprint && this.sprinting && !this.aiming &&
-      this.crouch < 0.5
-    );
 
     this.camera.getWorldDirection(this.direction);
     this.direction.y = 0;
@@ -313,8 +330,9 @@ export class Player {
       if (result.blockedX || result.blockedZ) this.slideElapsed = this.slideDuration;
       if (this.slideElapsed >= this.slideDuration) {
         this.isSliding = false;
-        this.velocity.x = 0;
-        this.velocity.z = 0;
+        // Sai do deslize embalado, sem frear seco no chão
+        this.velocity.x = this.slideDirection.x * this.slideExitSpeed;
+        this.velocity.z = this.slideDirection.z * this.slideExitSpeed;
         this.slideTiltTarget = 0;
       }
     } else {
@@ -330,17 +348,24 @@ export class Player {
 
       let wishSpeed = this.speed * (1 - 0.55 * this.crouch);
       if (this.aiming) wishSpeed *= 0.68;
-    // Sprint: Shift corrida (estilo Blood Strike)
-    if (this.sprintingNow) {
-      wishSpeed = Math.min(this.sprintMaxSpeed, wishSpeed * this.sprintMultiplier);
-    }
       const inputMagnitude = this.movement.length();
+
+      // Corrida (Shift no teclado, analógico todo para a frente no celular):
+      // só para a frente, sem agachar e sem mirar. Sem stamina.
+      this.sprintingNow = !!(
+        this.allowSprint && this.sprinting && !this.aiming &&
+        this.crouch < 0.5 && -this.smoothInputZ > 0.25
+      );
 
       if (inputMagnitude > 0.0001) {
         wishSpeed *= Math.min(inputMagnitude, 1);
+        if (this.sprintingNow) {
+          wishSpeed = Math.min(this.sprintMaxSpeed, wishSpeed * this.sprintMultiplier);
+        }
         this.movement.normalize();
         if (this.onGround) {
-          this.accelerate(this.movement, wishSpeed, this.groundAcceleration, dt);
+          const acc = this.sprintingNow ? this.sprintAcceleration : this.groundAcceleration;
+          this.accelerate(this.movement, wishSpeed, acc, dt);
         } else {
           this.accelerate(this.movement, wishSpeed, this.airAcceleration, dt, true);
         }
@@ -388,9 +413,14 @@ export class Player {
 
     const tiltAlpha = 1 - Math.exp(-dt * 10);
     this.slideTilt += (this.slideTiltTarget - this.slideTilt) * tiltAlpha;
-    this.camera.rotation.z = this.slideTilt;
 
-    this.camera.position.y = this.feetY + this.height - 0.55 * this.crouch;
+    // Inclinação leve ao strafar + altura da câmera ao deslizar
+    const strafeTarget = this.isSliding ? 0 : -this.smoothInputX * 0.03;
+    this.strafeTilt += (strafeTarget - this.strafeTilt) * Math.min(1, dt * 10);
+    this.slideCrouch += ((this.isSliding ? 1 : 0) - this.slideCrouch) * Math.min(1, dt * 10);
+    this.camera.rotation.z = this.slideTilt + this.strafeTilt;
+
+    this.camera.position.y = this.feetY + this.height - 0.55 * this.crouch - 0.35 * this.slideCrouch;
   }
 }
 
