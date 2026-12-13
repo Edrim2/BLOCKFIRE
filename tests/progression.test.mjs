@@ -1,0 +1,76 @@
+// Teste da progressão (nível/XP/skins) — sem navegador, com fallback em memória.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  SKINS,
+  addXP,
+  equipSkin,
+  equippedSkin,
+  getProgress,
+  isSkinUnlocked,
+  levelFromXp,
+  resetProgressForTest,
+  skinsUnlockedBetween,
+  titleForLevel,
+  xpForLevel
+} from '../src/progression.js';
+
+test('curva de XP: nível 1 começa em 0 e os limiares crescem', () => {
+  assert.equal(xpForLevel(1), 0);
+  let prev = -1;
+  for (let l = 1; l <= 20; l++) {
+    const xp = xpForLevel(l);
+    assert.ok(xp > prev, `limiar do nível ${l} deve crescer`);
+    prev = xp;
+    assert.equal(levelFromXp(xp), l);
+    assert.equal(levelFromXp(xp - 1), Math.max(1, l - 1));
+  }
+});
+
+test('títulos por nível', () => {
+  assert.equal(titleForLevel(1), 'Recruta');
+  assert.equal(titleForLevel(5), 'Caçador');
+  assert.equal(titleForLevel(12), 'Lenda');
+});
+
+test('progressão nova: nível 1, skin padrão equipada, resto bloqueado', () => {
+  resetProgressForTest();
+  const p = getProgress();
+  assert.equal(p.level, 1);
+  assert.equal(p.xp, 0);
+  assert.equal(p.title, 'Recruta');
+  assert.equal(equippedSkin().id, 'padrao');
+  assert.equal(isSkinUnlocked('padrao'), true);
+  assert.equal(isSkinUnlocked('natal'), false);
+  assert.equal(isSkinUnlocked('lenda'), false);
+  assert.equal(isSkinUnlocked('inexistente'), false);
+});
+
+test('addXP sobe de nível e reporta skins desbloqueadas no salto', () => {
+  resetProgressForTest();
+  const r = addXP(xpForLevel(3) + 10); // direto para o nível 3
+  assert.equal(r.leveledUp, true);
+  assert.equal(r.newLevel, 3);
+  assert.deepEqual(r.unlockedSkins.map((s) => s.id), ['natal', 'gelo']);
+  assert.equal(isSkinUnlocked('gelo'), true);
+  const again = addXP(5);
+  assert.equal(again.leveledUp, false);
+  assert.deepEqual(again.unlockedSkins, []);
+});
+
+test('equipar: bloqueada falha, desbloqueada salva a escolha', () => {
+  resetProgressForTest();
+  assert.equal(equipSkin('dourado'), false); // nível 5
+  assert.equal(equippedSkin().id, 'padrao');
+  addXP(xpForLevel(5));
+  assert.equal(equipSkin('dourado'), true);
+  assert.equal(equippedSkin().id, 'dourado');
+  assert.equal(getProgress().skin, 'dourado');
+  assert.equal(equipSkin('nao-existe'), false);
+});
+
+test('skinsUnlockedBetween respeita o intervalo de níveis', () => {
+  assert.deepEqual(skinsUnlockedBetween(1, 1), []);
+  assert.deepEqual(skinsUnlockedBetween(2, 5).map((s) => s.id), ['gelo', 'dourado']);
+  assert.ok(SKINS.every((s) => s.level >= 1 && s.level <= 10));
+});

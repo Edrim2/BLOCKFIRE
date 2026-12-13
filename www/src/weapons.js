@@ -768,7 +768,27 @@ window.addEventListener('pointercancel', e => {
 
   // ---------- Modelo da arma ----------
 
-gunMat(color) {
+// Tint da skin do personagem: os detalhes "trim" (0x8c969d) da arma ganham
+// a cor da skin equipada. Material dedicado, atualizado na troca de skin.
+setSkinAccent(hex) {
+  this.skinAccentColor = hex;
+  if (this.skinMat) this.skinMat.color.set(hex);
+}
+
+  gunMat(color) {
+    if (color === 0x8c969d && this.skinAccentColor) {
+      if (!this.skinMat) {
+        const T = this.THREE;
+        this.skinMat = new T.MeshLambertMaterial({
+          color: this.skinAccentColor,
+          side: T.DoubleSide,
+          depthTest: true,
+          depthWrite: true,
+          transparent: false
+        });
+      }
+      return this.skinMat;
+    }
   if (!this.gunMats.has(color)) {
     this.gunMats.set(
       color,

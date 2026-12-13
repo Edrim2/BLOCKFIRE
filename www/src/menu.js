@@ -2,6 +2,8 @@
 // Modos: sobrevivência (inimigos que voltam a nascer) e treino de tiro (alvos que reaparecem).
 // Mata-mata online (Wi-Fi/LAN) abre a tela de sala quando o servidor está no ar.
 
+import { SKINS, equipSkin, equippedSkin, getProgress } from './progression.js';
+
 const STATS_KEY = 'blockfire-stats';
 const NAME_KEY = 'blockfire-name';
 
@@ -54,6 +56,23 @@ const CSS = `
   font:800 18px system-ui,Arial,sans-serif;width:100%;padding:2px 0;outline:none;}
 .bf-stat{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ffffff1a;font-size:14px;}
 .bf-stat b{color:#b7ff8a;}
+.bf-level{font:800 12px system-ui,Arial,sans-serif;letter-spacing:1px;color:#ffc94d;margin-top:4px;}
+.bf-xpbar{height:8px;border-radius:4px;background:#ffffff22;margin-top:5px;overflow:hidden;}
+.bf-xpbar i{display:block;height:100%;background:#ffc94d;border-radius:4px;}
+.bf-skins-open{margin-top:8px;border:0;border-radius:8px;padding:8px 10px;background:#c1272d;color:#fff;
+  font:800 12px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;width:100%;}
+.bf-skins-panel{max-width:640px;margin:8px auto;display:flex;flex-direction:column;gap:12px;}
+.bf-skins-panel h3{margin:0;font-size:20px;letter-spacing:2px;}
+.bf-skins-panel p{margin:0;font-size:13px;line-height:1.5;opacity:.9;}
+.bf-skins-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;}
+.bf-skin-card{border:2px solid #ffffff33;border-radius:12px;padding:10px;background:#0b1218cc;color:#fff;
+  font-family:inherit;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:8px;}
+.bf-skin-card.on{border-color:#ffc94d;}
+.bf-skin-card.locked{opacity:.55;cursor:not-allowed;}
+.bf-skin-preview{height:54px;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;}
+.bf-skin-preview i{display:block;flex:1;}
+.bf-skin-name{font:900 14px system-ui,Arial,sans-serif;letter-spacing:1px;}
+.bf-skin-req{font:700 11px system-ui,Arial,sans-serif;letter-spacing:1px;color:#ffd98a;}
 .bf-view{flex:1;min-width:0;display:none;overflow:auto;-webkit-overflow-scrolling:touch;}
 .bf-view.on{display:block;}
 .bf-grid{height:100%;display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;}
@@ -115,12 +134,14 @@ const showView = (view, root) => {
   const home = root.querySelector('#bf-home');
   const modes = root.querySelector('#bf-modes');
   const onlineView = root.querySelector('#bf-online-view');
+  const skinsView = root.querySelector('#bf-skins-view');
   if (home) home.classList.toggle('on', view === 'home');
   if (modes) modes.classList.toggle('on', view === 'modes');
   if (onlineView) onlineView.classList.toggle('on', view === 'online');
+  if (skinsView) skinsView.classList.toggle('on', view === 'skins');
 };
 
-export function createMenu({ onPlay, onSettings, onOnline }) {
+export function createMenu({ onPlay, onSettings, onOnline, onSkinChange }) {
   if (!document.querySelector('#bf-menu-style')) {
     const style = document.createElement('style');
     style.id = 'bf-menu-style';
@@ -139,7 +160,12 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
       <div class="bf-side">
         <div class="bf-card bf-profile">
           <div class="bf-avatar" id="bf-initial">J</div>
-          <input class="bf-name" id="bf-name" maxlength="14" placeholder="Seu nome">
+          <div style="flex:1;min-width:0;">
+            <input class="bf-name" id="bf-name" maxlength="14" placeholder="Seu nome">
+            <div class="bf-level" id="bf-level">Nível 1 · Recruta</div>
+            <div class="bf-xpbar"><i id="bf-xpfill" style="width:0%"></i></div>
+            <button class="bf-skins-open" id="bf-skins-btn" type="button">PERSONAGEM / SKINS</button>
+          </div>
         </div>
         <div class="bf-card">
           <div class="bf-stat"><span>Abates totais</span><b id="bf-kills">0</b></div>
@@ -243,6 +269,17 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
         </div>
       </div>
 
+      <div class="bf-view" id="bf-skins-view">
+        <div class="bf-skins-panel">
+          <h3>PERSONAGEM — SKINS</h3>
+          <p>Ganhe XP jogando (abates e vitórias) para subir de nível e desbloquear
+          novas roupas. A skin muda seu avatar no online e o detalhe da sua arma —
+          sem dar vantagem de jogo, é visual.</p>
+          <div class="bf-skins-grid" id="bf-skins-grid"></div>
+          <button class="bf-back" id="bf-skins-back">VOLTAR</button>
+        </div>
+      </div>
+
     </div>`;
   document.body.appendChild(root);
 
@@ -266,12 +303,71 @@ export function createMenu({ onPlay, onSettings, onOnline }) {
     }
   });
 
+  const hexCss = (hex) => '#' + hex.toString(16).padStart(6, '0');
+
   const refreshStats = () => {
     const s = loadStats();
     root.querySelector('#bf-kills').textContent = s.kills;
     root.querySelector('#bf-best').textContent = s.best;
     root.querySelector('#bf-games').textContent = s.games;
+    // Nível/XP e avatar do perfil vestindo a skin equipada
+    const p = getProgress();
+    root.querySelector('#bf-level').textContent =
+      `Nível ${p.level} · ${p.title}` + (p.level >= 20 ? ' (máx)' : ` · ${p.xpIntoLevel}/${p.xpForNext} XP`);
+    root.querySelector('#bf-xpfill').style.width = `${Math.round(p.xpPct * 100)}%`;
+    const skin = equippedSkin();
+    const avatar = root.querySelector('#bf-initial');
+    avatar.style.background = hexCss(skin.jacket);
+    avatar.style.color = hexCss(skin.trim);
   };
+
+  // Cartões de skin: prévia de cores, nível exigido e estado equipada/bloqueada
+  const skinsGrid = root.querySelector('#bf-skins-grid');
+  const buildSkinCards = () => {
+    const p = getProgress();
+    skinsGrid.replaceChildren();
+    for (const skin of SKINS) {
+      const unlocked = p.level >= skin.level;
+      const equipped = p.skin === skin.id;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'bf-skin-card' + (equipped ? ' on' : '') + (unlocked ? '' : ' locked');
+      const preview = document.createElement('div');
+      preview.className = 'bf-skin-preview';
+      const top = document.createElement('i');
+      top.style.background = hexCss(skin.jacket);
+      const bottom = document.createElement('i');
+      bottom.style.background = hexCss(skin.pants);
+      preview.append(top, bottom);
+      const name = document.createElement('span');
+      name.className = 'bf-skin-name';
+      name.textContent = skin.name;
+      const req = document.createElement('span');
+      req.className = 'bf-skin-req';
+      req.textContent = equipped
+        ? 'EQUIPADA ✓'
+        : unlocked
+          ? 'TOQUE PARA EQUIPAR'
+          : `🔒 NÍVEL ${skin.level}`;
+      card.append(preview, name, req);
+      if (unlocked) {
+        card.addEventListener('click', () => {
+          if (equipSkin(skin.id)) {
+            buildSkinCards();
+            refreshStats();
+            onSkinChange?.(equippedSkin());
+          }
+        });
+      }
+      skinsGrid.appendChild(card);
+    }
+  };
+
+  root.querySelector('#bf-skins-btn').addEventListener('click', () => {
+    buildSkinCards();
+    showView('skins', root);
+  });
+  root.querySelector('#bf-skins-back').addEventListener('click', () => showView('home', root));
 
   const refreshDiff = () => {
     for (const b of modes.querySelectorAll('.bf-dif')) {

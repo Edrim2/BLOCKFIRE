@@ -12,6 +12,7 @@
 // tiro e taxa de disparos/acerto para um cliente bugado não derrubar a sala.
 
 import { WebSocketServer } from 'ws';
+import { SKIN_IDS } from '../src/progression.js';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -122,7 +123,7 @@ export function startLanGame(server, opts = {}) {
     x: p.x, y: p.y, z: p.z,
     yaw: p.yaw, pitch: p.pitch,
     crouch: p.crouch, aim: p.aim, sliding: p.sliding,
-    weapon: p.weapon, alive: p.alive
+    weapon: p.weapon, alive: p.alive, skin: p.skin || undefined
   });
 
   const scoreboard = (room) => [...room.players.values()]
@@ -149,7 +150,7 @@ export function startLanGame(server, opts = {}) {
       x: spawn.x, y: 0, z: spawn.z,
       yaw: spawn.yaw, pitch: 0,
       crouch: false, aim: false, sliding: false, weapon: 1,
-      hp: 100, alive: true, kills: 0, deaths: 0,
+      hp: 100, alive: true, kills: 0, deaths: 0, skin: null,
       spawnIndex, hitTimes: [], lastStateAt: 0, lastShotAt: 0,
       respawnTimer: null
     };
@@ -286,6 +287,7 @@ export function startLanGame(server, opts = {}) {
         player.aim = !!msg.aim;
         player.sliding = !!msg.sliding;
         player.weapon = Math.max(0, Math.min(8, Math.floor(Number(msg.weapon) || 0)));
+        if (SKIN_IDS.includes(msg.skin)) player.skin = msg.skin;
         broadcast(room, { type: 'state', ...publicPlayer(player) }, player.id);
         return;
       }

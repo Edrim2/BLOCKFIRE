@@ -6,6 +6,7 @@ import { Weapon, setVolume, jingleSound, remoteShotSound } from './weapons.js';
 import { createSnowfall, startDomSnow } from './christmas.js';
 import { OnlineClient } from './net/online.js';
 import { WanClient } from './net/wan.js';
+import { addXP, equippedSkin } from './progression.js';
 import { RemotePlayers } from './net/remote-players.js';
 import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
@@ -316,8 +317,12 @@ const settingsMenu = createSettings({
 const mainMenu = createMenu({
   onPlay: (mode, diff) => startGame(mode, diff),
   onSettings: () => settingsMenu.show(),
-  onOnline: (opts) => startOnline(opts)
+  onOnline: (opts) => startOnline(opts),
+  onSkinChange: (skin) => weapon.setSkinAccent?.(skin.trim)
 });
+
+// Skin equipada: detalhe colorido na arma desde o início
+weapon.setSkinAccent?.(equippedSkin().trim);
 
 // Modo atual: 'sobrevivencia' (inimigos) ou 'treino' (só alvos)
 let mode = 'sobrevivencia';
@@ -335,6 +340,7 @@ function startGame(chosen, diff) {
   const statusLine = document.querySelector('#status-line');
   if (statusLine) statusLine.textContent = 'BLOCKFIRE · NATAL';
   matchStart = performance.now();
+  lastKillCount = state.kills;
   enemies.noRevive = mode === 'squad';
   if (mode !== 'squad') {
     // No CS a dificuldade escolhida no menu também vale para os CT
@@ -538,6 +544,17 @@ function drawMinimap() {
   dot(camera.position.x, camera.position.z, '#ffffff', 4);
 }
 
+// Progressão: XP por abates/vitórias; subir de nível desbloqueia skins.
+let lastKillCount = 0;
+function awardXP(amount) {
+  const r = addXP(amount);
+  if (r.leveledUp) {
+    const novas = r.unlockedSkins.map((s) => s.name).join(', ');
+    showMsg(`NÍVEL ${r.newLevel}!` + (novas ? ` Desbloqueou: ${novas}!` : ''), 4500);
+  }
+  return r;
+}
+
 function onlineTeleport(spawn) {
   player.frozen = false;
   player.velocity.set(0, 0, 0);
@@ -640,7 +657,7 @@ async function startOnline({ action, code, host, name }) {
     onlineClient.on('player-respawned', (m) => remotePlayers.setAlive(m.id, true, m.spawn));
     onlineClient.on('killfeed', (m) => {
       showMsg(m.text, 2600);
-      if (m.killerId === onlineId) jingleThrottled();
+      if (m.killerId === onlineId) { jingleThrottled(); awardXP(15); }
     });
     onlineClient.on('scoreboard', (m) => { onlineScores = m.players || []; refreshLobby(); });
     onlineClient.on('match-start', () => beginOnlineMatch());
@@ -700,6 +717,7 @@ enemies.onPlayerDeath = () => {
   if (mode === 'squad' || mode === 'cs' || mode === 'online') return;
   started = false;
   recordGame(state.kills);
+  awardXP(15); // participação na sobrevivência
   saveProgress();
   message.textContent = 'Você morreu. Toque para jogar de novo';
   message.style.pointerEvents = 'auto';
@@ -878,9 +896,10 @@ function loop(now) {
       const ev = csMode.update(dt, player, enemies, weapon);
       if (ev === 'live') showMsg('RODADA INICIADA');
       if (ev === 'planted') showMsg('BOMBA PLANTADA');
-      if (ev === 'win_T') showMsg('TERRORISTAS VENCERAM A RODADA');
+      if (ev === 'win_T') { showMsg('TERRORISTAS VENCERAM A RODADA'); awardXP(25); }
       if (ev === 'win_CT') showMsg('CT VENCEU A RODADA');
       if (ev === 'match_T' || ev === 'match_CT') {
+        if (ev === 'match_T') awardXP(75);
         started = false;
         const sc = csMode.getScore();
         message.textContent = `${ev === 'match_T' ? 'VITÓRIA' : 'DERROTA'} NA PARTIDA · ${sc.T} x ${sc.CT} · Toque para voltar`;
@@ -892,10 +911,11 @@ function loop(now) {
     if (mode === 'squad') {
       const st = squad.update(dt, camera.position, enemies, weapon, player);
       const sc = squad.getScore();
-      if (st === 'won_round') showMsg(`VOCÊ VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
+      if (st === 'won_round') { showMsg(`VOCÊ VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`); awardXP(25); }
       if (st === 'lost_round') showMsg(`TIME ADVERSÁRIO VENCEU A RODADA · ${sc.ours} x ${sc.theirs}`);
       if (st === 'respawn') showMsg('VOCÊ RENASCEU');
       if (st === 'match_won' || st === 'match_lost') {
+        if (st === 'match_won') awardXP(75);
         started = false;
         saveProgress();
         const title = st === 'match_won' ? 'VITÓRIA DA PARTIDA' : 'DERROTA NA PARTIDA';
@@ -904,6 +924,11 @@ function loop(now) {
         message.style.cursor = 'pointer';
         message.onclick = () => location.reload();
       }
+    }
+    // Progressão: abate novo em modo com inimigos rende XP
+    if (mode !== 'online' && mode !== 'treino' && state.kills > lastKillCount) {
+      awardXP((state.kills - lastKillCount) * 10);
+      lastKillCount = state.kills;
     }
     // Minimapa: redesenha umas 10 vezes por segundo
     minimapT += dt;
@@ -928,7 +953,8 @@ function loop(now) {
             aim: player.aiming,
             sliding: player.isSliding,
             walking: sp > 0.8,
-            weapon: weapon.index
+            weapon: weapon.index,
+            skin: equippedSkin().id
           });
         }
       }

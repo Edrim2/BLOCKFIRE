@@ -7,6 +7,8 @@
 // o boneco anda até ela com interpolação suave e balança as pernas/pernas
 // ao andar, abaixa ao agachar/deslizar e cai ao morrer.
 
+import { skinById } from '../progression.js';
+
 const SKINS = [
   { jacket: 0xc1272d, pants: 0x274b73 }, // vermelho natal
   { jacket: 0x1e7a46, pants: 0x3a3f45 }, // verde
@@ -88,7 +90,9 @@ export class RemotePlayers {
   add(info) {
     if (!info || info.id == null || this.map.has(info.id)) return this.map.get(info?.id);
     const THREE = this.THREE;
-    const skin = SKINS[Math.abs(Number(info.id) || 0) % SKINS.length];
+    // Skin escolhida pelo jogador (progressão) ou, sem ela, cor por id.
+    const chosenSkin = skinById(info.skin);
+    const skin = chosenSkin || SKINS[Math.abs(Number(info.id) || 0) % SKINS.length];
     const pants = skin.pants;
     const boots = 0x1b1b1b;
     const skinTone = 0xd9a77e;
@@ -113,7 +117,9 @@ export class RemotePlayers {
       crouch: 0, tcrouch: 0, aim: false, sliding: false, walking: false,
       alive: info.alive !== false,
       deathT: 0, walkPhase: Math.random() * 6, flashT: 0,
-      hitboxes: []
+      hitboxes: [],
+      skinId: chosenSkin ? chosenSkin.id : null,
+      jacketParts: [], pantsParts: []
     };
 
     // Pernas nos quadris (balançam ao andar)
@@ -123,8 +129,8 @@ export class RemotePlayers {
     const legR = new THREE.Group();
     legR.position.set(0.2, 0.95, 0);
     group.add(legR);
-    this.part(legL, pants, 0, -0.35, 0, 0.3, 0.7, 0.3);
-    this.part(legR, pants, 0, -0.35, 0, 0.3, 0.7, 0.3);
+    a.pantsParts.push(this.part(legL, pants, 0, -0.35, 0, 0.3, 0.7, 0.3));
+    a.pantsParts.push(this.part(legR, pants, 0, -0.35, 0, 0.3, 0.7, 0.3));
     this.part(legL, boots, 0, -0.83, -0.04, 0.32, 0.24, 0.36);
     this.part(legR, boots, 0, -0.83, -0.04, 0.32, 0.24, 0.36);
     a.legL = legL;
@@ -135,7 +141,7 @@ export class RemotePlayers {
     a.body = body;
 
     // Tronco com faixa, cinto, cabeça, barba e gorro de Papai Noel
-    this.part(body, skin.jacket, 0, 1.2, 0, 0.7, 0.9, 0.4);
+    a.jacketParts.push(this.part(body, skin.jacket, 0, 1.2, 0, 0.7, 0.9, 0.4));
     this.part(body, trim, 0, 1.28, -0.21, 0.18, 0.72, 0.03);
     this.part(body, 0x2a2a2a, 0, 0.84, 0, 0.72, 0.1, 0.42);
     this.part(body, 0xffc94d, 0, 0.84, -0.22, 0.16, 0.1, 0.03);
@@ -149,7 +155,7 @@ export class RemotePlayers {
     const arm = new THREE.Group();
     arm.position.set(0.5, 1.5, -0.05);
     body.add(arm);
-    this.part(arm, skin.jacket, 0, -0.3, 0, 0.25, 0.8, 0.25);
+    a.jacketParts.push(this.part(arm, skin.jacket, 0, -0.3, 0, 0.25, 0.8, 0.25));
     this.part(arm, skinTone, -0.05, -0.48, -0.35, 0.14, 0.14, 0.14);
     this.part(arm, gunDark, -0.05, -0.25, -0.7, 0.14, 0.16, 0.9);
     this.part(arm, stock, -0.05, -0.3, 0.07, 0.12, 0.2, 0.4);
@@ -196,6 +202,15 @@ export class RemotePlayers {
     a.sliding = !!s.sliding;
     a.walking = !!s.walking;
     if (s.alive !== undefined) a.alive = !!s.alive;
+    // Skin de personagem: recolore jaqueta/calça quando o jogador troca.
+    if (s.skin && s.skin !== a.skinId) {
+      const sk = skinById(s.skin);
+      if (sk) {
+        for (const m of a.jacketParts) m.material = this.mat(sk.jacket);
+        for (const m of a.pantsParts) m.material = this.mat(sk.pants);
+        a.skinId = sk.id;
+      }
+    }
   }
 
   setAlive(id, alive, spawn) {
