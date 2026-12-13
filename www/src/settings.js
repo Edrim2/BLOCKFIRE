@@ -269,7 +269,7 @@ export function createSettings({
   box.appendChild(el(
     'div',
     'font-size:12px;opacity:.75;margin:-6px 0 12px;',
-    'Desligar troca o mapa para o dia comum (céu, chão e árvores).'
+    'Desligar troca o mapa para o dia comum (céu, chão e árvores). Recarregue o jogo para aplicar.'
   ));
 
   // Editar HUD.
