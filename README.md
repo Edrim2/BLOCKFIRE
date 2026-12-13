@@ -40,9 +40,11 @@ src/                código-fonte do jogo  ← é aqui que se mexe
   hud-editor.js       arrastar os botões do HUD
   inventory.js, inventory-ui.js, loot.js, zombies.js
                       ⚠️ ainda não são usados por ninguém (código futuro)
+  nexora/              IA local no jogo (painel N) + contrato do llama.cpp
 www/                cópia gerada por `npm run build` (usada pelo APK/EXE)
 server/signal.js    servidor de sinalização WebRTC (multiplayer, ainda não usado)
-electron/main.cjs   janela do jogo no Windows
+electron/main.cjs   janela do jogo no Windows + proxy da IA local
+tools/nexora-dev.mjs  NEXORA Dev: análise, plano, testes e relatório
 scripts/copy-web.mjs  copia index.html + style.css + src/ para www/
 ```
 
@@ -66,6 +68,28 @@ npm run dist:win  # gera o .exe em dist/
 | Trocar arma | 1 a 6 | botões embaixo |
 | Recarregar | R | RECARREGAR |
 | Parede de gelo | Q | GELO |
+| NEXORA (IA local) | N | botão NEXORA |
+
+## NEXORA
+
+O painel **NEXORA (N)** usa IA local de verdade em `127.0.0.1:9931` (llama.cpp
+compatível com OpenAI). Sem esse servidor, ele mostra indisponível e não inventa
+resposta. A NEXORA não controla o jogador nem o placar.
+
+No Electron, o jogo faz proxy de `/nexora/*` para o servidor local. No Android
+atual, o plugin nativo da NEXORA ainda não está incluído.
+
+Para o agente de desenvolvimento:
+
+```bash
+npm run nexora:status
+npm run nexora:analyze
+npm run nexora:test
+npm run nexora:run -- "objetivo" . --authorize --mode=propose
+```
+
+Testes só rodam com `--authorize`; nada é enviado ao GitHub. Detalhes em
+[`docs/nexora.md`](docs/nexora.md).
 
 ## Modos
 

@@ -9,7 +9,12 @@
     "start": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "test": "node --test tests/*.test.mjs",
-    "check": "node --test tests/*.test.mjs && node scripts/copy-web.mjs"
+    "check": "node --test tests/*.test.mjs && node scripts/copy-web.mjs",
+    "nexora": "node tools/nexora-dev.mjs",
+    "nexora:status": "node tools/nexora-dev.mjs status",
+    "nexora:analyze": "node tools/nexora-dev.mjs analyze .",
+    "nexora:test": "node tools/nexora-dev.mjs test . --authorize",
+    "nexora:run": "node tools/nexora-dev.mjs run"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",

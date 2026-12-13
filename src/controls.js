@@ -37,7 +37,13 @@ this.recoilCurrentYaw = 0;
   }
 
   bindKeyboard() {
+    // Não roubar teclas de campos de texto (NEXORA, login, configurações).
+    const isTyping = target =>
+      target instanceof HTMLElement &&
+      (target.matches('input, textarea, select') || target.isContentEditable);
+
     window.addEventListener('keydown', e => {
+      if (isTyping(e.target)) return;
       this.keys[e.code] = true;
 
       if (

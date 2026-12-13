@@ -22,6 +22,40 @@ const mime = {
 
 let server;
 
+// A NEXORA roda no llama.cpp em 127.0.0.1:9931. O jogo é servido em
+// 127.0.0.1:4173, então o painel usa /nexora/* para evitar CORS no Electron.
+function proxyNexora(req, res, pathname) {
+    const upstreamPath = pathname.slice('/nexora'.length) || '/';
+    const headers = { ...req.headers, host: '127.0.0.1:9931' };
+
+    const upstream = http.request({
+        host: '127.0.0.1',
+        port: 9931,
+        path: upstreamPath,
+        method: req.method,
+        headers,
+        timeout: 60000
+    }, response => {
+        res.writeHead(response.statusCode || 502, response.headers);
+        response.pipe(res);
+    });
+
+    upstream.on('timeout', () => upstream.destroy(new Error('timeout')));
+    upstream.on('error', error => {
+        if (res.headersSent) {
+            res.destroy();
+            return;
+        }
+        res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+            error: 'IA local indisponível em 127.0.0.1:9931',
+            detail: error.message
+        }));
+    });
+
+    req.pipe(upstream);
+}
+
 function startServer() {
     return new Promise((resolve, reject) => {
         server = http.createServer((req, res) => {
@@ -34,6 +68,10 @@ function startServer() {
             } catch {
                 res.writeHead(400);
                 return res.end('Bad request');
+            }
+
+            if (pathname === '/nexora' || pathname.startsWith('/nexora/')) {
+                return proxyNexora(req, res, pathname);
             }
 
             const relative = pathname === '/'
