@@ -105,7 +105,9 @@ export function createSettings({
   };
 
   // Botão de verificar atualização (mostra status na própria linha).
-  const updateStatus = el('div', 'margin-top:6px;font-size:12px;opacity:.85;min-height:16px;', 'Versão atual: 1.1.0');
+  const GAME_VERSION = '1.2.0';
+  let updateDownloadUrl = null;
+  const updateStatus = el('div', 'margin-top:6px;font-size:12px;opacity:.85;min-height:16px;', `Versão atual: ${GAME_VERSION}`);
   const updateBtn = el(
     'button',
     'width:100%;padding:10px;border:0;border-radius:8px;background:#c1272d;color:#fff;font:700 12px system-ui,sans-serif;letter-spacing:1px;cursor:pointer;',
@@ -115,30 +117,55 @@ export function createSettings({
   updateWrap.append(updateBtn, updateStatus);
   row('Atualização', updateWrap, null);
 
+  // Compara "1.10.0" > "1.2.0" como números (não como texto).
+  const compareVersions = (a, b) => {
+    const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const diff = (pa[i] || 0) - (pb[i] || 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  };
+
+  // O botão só VERIFICA e avisa: quem baixa e instala o APK novo é o jogador
+  // (Android não deixa o jogo se atualizar sozinho). A consulta é no
+  // update.json publicado no repositório; a cada release ele é atualizado.
   const checkUpdate = async () => {
-    const currentVersion = '1.1.0';
-    const updateUrl = 'https://edrim2.github.io/blockfire/update.json';
+    updateDownloadUrl = null;
     updateBtn.disabled = true;
     updateBtn.textContent = 'VERIFICANDO...';
     updateStatus.textContent = 'Procurando atualização...';
     try {
-      const response = await fetch(updateUrl, { cache: 'no-store' });
+      const url = `https://raw.githubusercontent.com/Edrim2/BLOCKFIRE/main/update.json?t=${Date.now()}`;
+      const response = await fetch(url, { cache: 'no-store' });
       if (!response.ok) throw new Error('Network error');
       const data = await response.json();
-      if (data && data.version && data.version !== currentVersion) {
-        updateStatus.textContent = `Nova versão disponível: ${data.version}${data.changelog ? ' — ' + data.changelog : ''}`;
+      if (data && data.version && compareVersions(data.version, GAME_VERSION) > 0) {
+        updateDownloadUrl = typeof data.url === 'string' && data.url ? data.url : null;
+        updateStatus.textContent =
+          `Nova versão ${data.version} disponível!${data.changelog ? ' Novidades: ' + data.changelog + '.' : ''}` +
+          ' Para atualizar: baixe o APK novo no GitHub (botão abaixo ou aba Actions) e instale por cima do atual.';
       } else {
-        updateStatus.textContent = `Você já está na versão mais recente (${currentVersion}).`;
+        updateStatus.textContent = `Você já está na versão mais recente (${GAME_VERSION}).`;
       }
     } catch (err) {
       console.warn('Erro ao verificar atualização:', err);
-      updateStatus.textContent = `Não foi possível verificar agora. Versão atual: ${currentVersion}.`;
+      updateStatus.textContent = `Não foi possível verificar agora. Versão atual: ${GAME_VERSION}.`;
     } finally {
       updateBtn.disabled = false;
-      updateBtn.textContent = 'VERIFICAR ATUALIZAÇÃO';
+      updateBtn.textContent = updateDownloadUrl ? 'BAIXAR NOVA VERSÃO' : 'VERIFICAR ATUALIZAÇÃO';
     }
   };
-  updateBtn.addEventListener('click', checkUpdate);
+  updateBtn.addEventListener('click', () => {
+    if (updateDownloadUrl) {
+      updateStatus.textContent =
+        'Abrindo o download… instale o APK baixado por cima do atual. Se nada abrir, baixe pela aba Actions no GitHub.';
+      window.open(updateDownloadUrl, '_system');
+      return;
+    }
+    checkUpdate();
+  });
 
   const slider = (key, label, min, max, step, fmt) => {
     const input = el('input', 'width:100%;');
