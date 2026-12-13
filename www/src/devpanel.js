@@ -19,6 +19,7 @@ import {
   xpForLevel,
   MAX_LEVEL
 } from './progression.js';
+import { applyProject, buildProjectJson, parseProject } from './devproject.js';
 
 const BTN_STYLE =
   'border:0;border-radius:8px;padding:9px 10px;background:#ffffff1a;color:#fff;' +
@@ -29,7 +30,7 @@ const LABEL_STYLE = 'font:900 11px system-ui,Arial,sans-serif;letter-spacing:1px
 export function createDevPanel(hooks = {}) {
   if (!DEV_MODE) return null;
 
-  const state = { god: false, ammo: false };
+  const state = { god: false, ammo: false, freeze: false };
 
   const btn = document.createElement('button');
   btn.textContent = '🛠 DEV';
@@ -91,6 +92,69 @@ export function createDevPanel(hooks = {}) {
       return b;
     };
 
+    // Projeto: exportar/importar TODO o estado salvo do jogo (backup/teste)
+    const g0 = section('PROJETO — EXPORTAR/IMPORTAR');
+    const projArea = document.createElement('textarea');
+    projArea.rows = 6;
+    projArea.placeholder = 'JSON do projeto aparece aqui (exportar) ou cole um projeto e toque em Importar…';
+    projArea.style.cssText =
+      'width:100%;box-sizing:border-box;margin-top:8px;border-radius:10px;border:1px solid #ffffff44;' +
+      'background:#0b1218;color:#bfe3b4;font:600 11px ui-monospace,Menlo,monospace;padding:8px;';
+    panel.appendChild(projArea);
+    const projMsg = document.createElement('div');
+    projMsg.style.cssText = 'font-size:12px;min-height:18px;margin-top:6px;color:#ffd98a;';
+    panel.appendChild(projMsg);
+    const downloadProject = () => {
+      const blob = new Blob([projArea.value], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'blockfire-projeto.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    };
+    addBtn(g0, '📤 EXPORTAR', () => {
+      projArea.value = buildProjectJson();
+      projMsg.textContent = 'Projeto gerado abaixo. Copie/baixe e guarde.';
+    });
+    addBtn(g0, '⬇️ BAIXAR .JSON', () => {
+      if (!projArea.value) projArea.value = buildProjectJson();
+      downloadProject();
+      projMsg.textContent = 'Download de blockfire-projeto.json iniciado.';
+    });
+    addBtn(g0, '📋 COPIAR', async () => {
+      if (!projArea.value) projArea.value = buildProjectJson();
+      try {
+        await navigator.clipboard.writeText(projArea.value);
+        projMsg.textContent = 'JSON copiado para a área de transferência.';
+      } catch {
+        projArea.select();
+        document.execCommand?.('copy');
+        projMsg.textContent = 'JSON selecionado — use copiar do sistema.';
+      }
+    });
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'application/json,.json';
+    fileInput.style.display = 'none';
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      projArea.value = await file.text();
+      projMsg.textContent = `Arquivo "${file.name}" carregado. Toque em IMPORTAR para aplicar.`;
+    });
+    panel.appendChild(fileInput);
+    addBtn(g0, '📂 ABRIR ARQUIVO…', () => fileInput.click());
+    addBtn(g0, '📥 IMPORTAR E RECARREGAR', () => {
+      try {
+        const project = parseProject(projArea.value);
+        const applied = applyProject(project);
+        projMsg.textContent = `Aplicado: ${applied.join(', ') || 'nada'}. Recarregando o jogo…`;
+        setTimeout(() => location.reload(), 1000);
+      } catch (err) {
+        projMsg.textContent = err.message;
+      }
+    }, true);
+
     // Jogador: nível e XP na hora
     const g1 = section('JOGADOR — NÍVEL/XP');
     addBtn(g1, '+100 XP', () => { addXP(100); changed(); });
@@ -141,6 +205,48 @@ export function createDevPanel(hooks = {}) {
     });
     addBtn(g4, '💰 +$9.999 (CS)', () => hooks.onMoney?.());
     addBtn(g4, '☠️ MATAR TODOS', () => hooks.onKillAll?.(), true);
+
+    // Mundo/partida: modificar o jogo ao vivo (velocidade, gravidade, FOV, tempo)
+    const g5 = section('MUNDO — MODIFICAR O JOGO');
+    const slider = (label, min, max, step, value, fmt, fn) => {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'margin-top:10px;';
+      const head = document.createElement('div');
+      head.style.cssText = 'display:flex;justify-content:space-between;font-size:12px;opacity:.9;';
+      const name = document.createElement('span');
+      name.textContent = label;
+      const val = document.createElement('b');
+      val.textContent = fmt(value);
+      head.append(name, val);
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = min;
+      input.max = max;
+      input.step = step;
+      input.value = value;
+      input.style.cssText = 'width:100%;margin-top:4px;';
+      input.addEventListener('input', () => {
+        const v = Number(input.value);
+        val.textContent = fmt(v);
+        fn(v);
+      });
+      wrap.append(head, input);
+      panel.appendChild(wrap);
+    };
+    slider('Velocidade do jogador', 0.5, 3, 0.1, 1, (v) => `${Number(v).toFixed(1)}x`, (v) => hooks.onPlayerSpeed?.(v));
+    slider('Gravidade', 0.2, 2.5, 0.1, 1, (v) => `${Number(v).toFixed(1)}x`, (v) => hooks.onGravity?.(v));
+    slider('Campo de visão (FOV)', 60, 115, 1, 75, (v) => `${Math.round(v)}°`, (v) => hooks.onFov?.(v));
+    slider('Tempo do jogo', 0.25, 2.5, 0.25, 1, (v) => `${Number(v).toFixed(2)}x`, (v) => hooks.onTimeScale?.(v));
+
+    addBtn(g5, state.freeze ? '🧊 INIMIGOS CONGELADOS: ON' : '🧊 Congelar inimigos: OFF', () => {
+      state.freeze = !state.freeze;
+      hooks.onFreezeEnemies?.(state.freeze);
+      build();
+    });
+    addBtn(g5, '📍 Ir para o centro', () => hooks.onTeleportCenter?.());
+    addBtn(g5, '🎲 Ir para um spawn', () => hooks.onTeleportRandomSpawn?.());
+    addBtn(g5, '👾 Spawnar inimigo', () => hooks.onSpawnEnemy?.());
+    addBtn(g5, '❤️ Renascer', () => hooks.onRevive?.());
   }
 
   const toggle = (force) => {

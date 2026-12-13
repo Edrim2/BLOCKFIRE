@@ -338,6 +338,10 @@ weapon.setWeaponSkin?.(equippedWeaponSkin().color);
 // cheats de nível/skins/partida. Na versão normal não cria nada.
 let devGodMode = false;
 let devAmmo = false;
+let devTimeScale = 1;
+let devFreezeEnemies = false;
+const devBaseSpeed = player.speed;
+const devBaseGravity = player.gravity;
 function refillAmmoDev() {
   if (Array.isArray(weapon.reserveAmmo)) weapon.reserveAmmo.fill(9999);
   if (weapon.preset) weapon.ammo = weapon.preset.mag;
@@ -351,6 +355,26 @@ createDevPanel({
   onAmmo: (on) => { devAmmo = on; if (on) refillAmmoDev(); },
   onMoney: () => csMode.addMoney?.(99999),
   onKillAll: () => enemies.damageArea(camera.position.x, camera.position.z, 600, 9999),
+  onPlayerSpeed: (mul) => { player.speed = devBaseSpeed * mul; },
+  onGravity: (mul) => { player.gravity = devBaseGravity * mul; },
+  onFov: (fov) => { camera.fov = fov; camera.updateProjectionMatrix(); },
+  onTimeScale: (mul) => { devTimeScale = mul; },
+  onFreezeEnemies: (on) => { devFreezeEnemies = on; },
+  onTeleportCenter: () => onlineTeleport({ x: 0, z: 0, yaw: 0 }),
+  onTeleportRandomSpawn: () => {
+    const s = world.spawns[Math.floor(Math.random() * world.spawns.length)];
+    if (s) onlineTeleport({ x: s[0], z: s[1], yaw: 0 });
+  },
+  onSpawnEnemy: () => {
+    const fx = -Math.sin(controls.yaw);
+    const fz = -Math.cos(controls.yaw);
+    enemies.spawn(camera.position.x + fx * 7, camera.position.z + fz * 7);
+  },
+  onRevive: () => {
+    state.hp = 100;
+    player.frozen = false;
+    if (mode === 'online') onlineAlive = true;
+  },
   onPanelOpen: () => { paused = true; document.exitPointerLock?.(); },
   onPanelClose: () => {
     if (started) {
@@ -1111,7 +1135,7 @@ const lastBase = camera.position.clone();
 function loop(now) {
   requestAnimationFrame(loop);
 
-  const dt = Math.min((now - last) / 1000, 0.04);
+  const dt = Math.min((now - last) / 1000, 0.04) * devTimeScale;
   last = now;
 
   // Tira o balanço do quadro anterior antes de atualizar a posição real
@@ -1137,8 +1161,8 @@ function loop(now) {
     }
     if (mode === 'cs') {
       // Bots só se movem/atirar com a rodada ao vivo (congelados na compra)
-      if (csMode.getPhase().phase === 'live') enemies.update(dt, camera.position);
-    } else if (mode === 'sobrevivencia' || mode === 'squad') {
+      if (csMode.getPhase().phase === 'live' && !devFreezeEnemies) enemies.update(dt, camera.position);
+    } else if ((mode === 'sobrevivencia' || mode === 'squad') && !devFreezeEnemies) {
       enemies.update(dt, camera.position);
     }
     if (mode === 'cs') {
