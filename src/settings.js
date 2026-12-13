@@ -59,7 +59,9 @@ export function createSettings({
 
   const overlay = el(
     'div',
-    'position:fixed;inset:0;z-index:20;display:none;align-items:center;' +
+    // z-index acima do menu (30) e dos painéis online (40/45): a config
+    // também é aberta a partir da tela inicial, senão ficava atrás do menu.
+    'position:fixed;inset:0;z-index:50;display:none;align-items:center;' +
     'justify-content:center;background:rgba(10,20,30,.7);' +
     'font:14px system-ui,sans-serif;color:#fff;'
   );
@@ -106,7 +108,7 @@ export function createSettings({
   };
 
   // Botão de verificar atualização (mostra status na própria linha).
-  const GAME_VERSION = '1.2.1';
+  const GAME_VERSION = '1.2.2';
   let updateDownloadUrl = null;
   const updateStatus = el('div', 'margin-top:6px;font-size:12px;opacity:.85;min-height:16px;', `Versão atual: ${GAME_VERSION}`);
   const updateBtn = el(

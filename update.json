@@ -1,5 +1,5 @@
 {
-  "version": "1.2.1",
-  "changelog": "Bots no online (LAN e internet), seletor de mapa do CS, tema de Natal liga/desliga, fim de partida com pódio e revanche, chat rápido e skins de arma",
-  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v1.2.1/BLOCKFIRE-v1.2.1.apk"
+  "version": "1.2.2",
+  "changelog": "Correção: botão CONFIG da tela inicial agora abre as configurações (a tela ficava atrás do menu)",
+  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v1.2.2/BLOCKFIRE-v1.2.2.apk"
 }
