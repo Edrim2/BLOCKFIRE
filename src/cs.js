@@ -1043,7 +1043,7 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
   };
 
   // ---------- API do modo ----------
-  const enter = (enemies, player, weapon) => {
+  const enter = (enemies, player, weapon, preferredMapId = null) => {
     enemiesRef = enemies;
     playerRef = player;
     weaponRef = weapon;
@@ -1104,7 +1104,9 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
       }
     };
 
-    const map = MAPS[Math.floor(Math.random() * MAPS.length)];
+    // Mapa escolhido no menu (ou sorteio entre os 3 quando "aleatório")
+    const chosenMap = preferredMapId && MAPS.find((m) => m.id === preferredMapId);
+    const map = chosenMap || MAPS[Math.floor(Math.random() * MAPS.length)];
     buildMap(map);
     if (!saved) applyVisual();
 

@@ -50,7 +50,7 @@ test('helpers do LAN: nome, dano e nascimento', () => {
 
 test('online LAN: sala, posição, dano, morte, placar e renascimento', async () => {
   const server = http.createServer((req, res) => { res.end('ok'); });
-  const game = startLanGame(server, { respawnMs: 250 });
+  const game = startLanGame(server, { respawnMs: 250, bots: false });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   const url = `ws://127.0.0.1:${port}/ws`;
@@ -183,6 +183,63 @@ test('online LAN: sala, posição, dano, morte, placar e renascimento', async ()
     const left = await pLeft;
     assert.equal(left.id, guestId);
     assert.equal(left.scoreboard.length, 1);
+  } finally {
+    for (const c of clients) {
+      try { c.terminate(); } catch {}
+    }
+    await game.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('bots preenchem a sala e saem quando humanos entram', async () => {
+  const server = http.createServer((req, res) => { res.end('ok'); });
+  const game = startLanGame(server, { respawnMs: 250 });
+  await new Promise((resolve) => server.listen(0, resolve));
+  const port = server.address().port;
+  const url = `ws://127.0.0.1:${port}/ws`;
+  const clients = [];
+  const joinAs = async (name, code) => {
+    const ws = await open(url);
+    clients.push(ws);
+    const pJoined = nextType(ws, 'joined');
+    ws.send(JSON.stringify(
+      code ? { type: 'join', code, name } : { type: 'create', name }
+    ));
+    return { ws, joined: await pJoined };
+  };
+
+  try {
+    const host = await open(url);
+    clients.push(host);
+    const pCreated = nextType(host, 'created');
+    host.send(JSON.stringify({ type: 'create', name: 'Host' }));
+    const created = await pCreated;
+    // Sala nasce com 4 no total: host + 3 bots
+    assert.equal(created.scoreboard.length, 4);
+    assert.equal(created.players.length, 4);
+    const botIds = created.players.filter((p) => p.id !== created.id).map((p) => p.id);
+    assert.equal(botIds.length, 3);
+
+    // Entra um humano: um bot sai, total continua 4
+    const g1 = await joinAs('Amigo1', created.code);
+    assert.equal(g1.joined.scoreboard.length, 4);
+    assert.ok(g1.joined.scoreboard.some((p) => p.name === 'Amigo1'));
+
+    // Host começa: bots mandam posição (estado) para os humanos
+    const pStart = nextType(host, 'match-start');
+    host.send(JSON.stringify({ type: 'start' }));
+    await pStart;
+    const botState = await nextType(host, 'state', 4000);
+    assert.ok(botIds.includes(botState.id), `estado deveria ser de bot, veio ${botState.id}`);
+
+    // Chegam mais dois humanos: restam 4 humanos e nenhum bot
+    const g2 = await joinAs('Amigo2', created.code);
+    const g3 = await joinAs('Amigo3', created.code);
+    const names = g3.joined.scoreboard.map((p) => p.name);
+    assert.equal(g3.joined.scoreboard.length, 4);
+    assert.deepEqual([...names].sort(), ['Amigo1', 'Amigo2', 'Amigo3', 'Host']);
+    void g2;
   } finally {
     for (const c of clients) {
       try { c.terminate(); } catch {}

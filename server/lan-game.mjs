@@ -17,6 +17,10 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 export const MAX_PLAYERS = 8;
+// Bots preenchem a sala até este total (saem quando humanos entram)
+export const BOT_TARGET_PLAYERS = 4;
+const BOT_NAMES = ['Noel', 'Rena', 'Duende', 'Neve', 'Papai', 'Biscoito', 'Sino', 'Treno'];
+const BOT_SKINS = ['padrao', 'natal', 'gelo', 'dourado', 'sombra', 'lenda'];
 export const MAX_HITS_PER_SECOND = 30;
 export const MAX_SHOT_RANGE = 180;
 
@@ -96,6 +100,8 @@ function vec3(raw, fallback) {
 // Retorna { wss, rooms, close } — close limpa timers e encerra tudo.
 export function startLanGame(server, opts = {}) {
   const respawnMs = opts.respawnMs ?? 3000;
+  const botsEnabled = opts.bots !== false;
+  const botTarget = opts.botTarget ?? BOT_TARGET_PLAYERS;
   const wss = new WebSocketServer({
     server,
     path: opts.path || '/ws',
@@ -159,6 +165,112 @@ export function startLanGame(server, opts = {}) {
     ws._bfPlayerId = player.id;
     return { player, spawn: { ...spawn, index: spawnIndex } };
   }
+
+  const randomWaypoint = () => ({
+    x: -170 + Math.random() * 340,
+    z: -170 + Math.random() * 340
+  });
+
+  // Bot da sala: jogador simulado pelo servidor (sem WebSocket). Anda até
+  // pontos aleatórios, atira nos humanos próximos e pode ser abatido —
+  // serve para treinar/testar online sozinho. Sai quando humanos entram.
+  function addBot(room) {
+    const used = new Set([...room.players.values()].map((p) => p.name));
+    const id = nextId++;
+    const name = BOT_NAMES.find((n) => !used.has(n)) || `Bot${id}`;
+    const others = [...room.players.values()];
+    const spawnIndex = pickSpawn(others);
+    const spawn = SPAWNS[spawnIndex];
+    const bot = {
+      id,
+      name,
+      ws: null,
+      bot: true,
+      x: spawn.x, y: 0, z: spawn.z,
+      yaw: spawn.yaw, pitch: 0,
+      crouch: false, aim: false, sliding: false, weapon: 1,
+      hp: 100, alive: true, kills: 0, deaths: 0,
+      skin: BOT_SKINS[id % BOT_SKINS.length],
+      spawnIndex, hitTimes: [], lastStateAt: 0, lastShotAt: 0,
+      respawnTimer: null,
+      waypoint: randomWaypoint(),
+      nextShotAt: Date.now() + 2500 + Math.random() * 2500
+    };
+    room.players.set(bot.id, bot);
+    return bot;
+  }
+
+  // Mantém o total de jogadores em botTarget: adiciona bots se faltar
+  // gente, remove bots se entraram humanos demais.
+  function syncBots(room, announce = true) {
+    if (!botsEnabled) return;
+    const target = Math.min(botTarget, MAX_PLAYERS);
+    while (room.players.size < target) {
+      const bot = addBot(room);
+      if (announce) {
+        broadcast(room, { type: 'player-joined', player: publicPlayer(bot), scoreboard: scoreboard(room) });
+      }
+    }
+    while (room.players.size > target) {
+      const bot = [...room.players.values()].find((p) => p.bot);
+      if (!bot) break;
+      if (bot.respawnTimer) clearTimeout(bot.respawnTimer);
+      room.players.delete(bot.id);
+      if (announce) {
+        broadcast(room, { type: 'player-left', id: bot.id, scoreboard: scoreboard(room) });
+      }
+    }
+  }
+
+  // Movimento e tiros dos bots (10x por segundo, salas com bots).
+  const botTimer = setInterval(() => {
+    const now = Date.now();
+    for (const room of rooms.values()) {
+      for (const p of [...room.players.values()]) {
+        if (!p.bot || !p.alive) continue;
+        const wp = p.waypoint || (p.waypoint = randomWaypoint());
+        const dx = wp.x - p.x;
+        const dz = wp.z - p.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 2) {
+          p.waypoint = randomWaypoint();
+        } else {
+          const step = Math.min(dist, 5.5 * 0.1);
+          p.x += (dx / dist) * step;
+          p.z += (dz / dist) * step;
+          p.yaw = Math.atan2(-dx, -dz);
+        }
+        p.aim = false;
+        broadcast(room, { type: 'state', ...publicPlayer(p) });
+        if (!room.started) continue;
+        // Ataca o humano vivo mais perto (com chance de acertar por distância)
+        let target = null;
+        let best = Infinity;
+        for (const o of room.players.values()) {
+          if (o.bot || !o.alive) continue;
+          const d = Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z);
+          if (d < best) { best = d; target = o; }
+        }
+        if (target && best <= 55 && now >= p.nextShotAt) {
+          p.nextShotAt = now + 900 + Math.random() * 1400;
+          p.yaw = Math.atan2(-(target.x - p.x), -(target.z - p.z));
+          p.aim = true;
+          broadcast(room, {
+            type: 'shot', id: p.id,
+            from: [p.x, p.y + 1.6, p.z],
+            end: [target.x, target.y + 1.3, target.z],
+            weapon: p.weapon
+          });
+          const hitChance = best < 20 ? 0.55 : best < 40 ? 0.4 : 0.28;
+          if (Math.random() < hitChance) {
+            handleHit(room, p, { target: target.id, damage: 6 + Math.floor(Math.random() * 9), head: false });
+          }
+          broadcast(room, { type: 'state', ...publicPlayer(p) });
+        }
+      }
+    }
+  }, 100);
+  botTimer.unref?.();
 
   function respawn(room, player) {
     if (!room.players.has(player.id)) return;
@@ -231,10 +343,11 @@ export function startLanGame(server, opts = {}) {
         rooms.set(code, room);
         const { player, spawn } = addPlayer(ws, room, sanitizeName(msg.name));
         room.hostId = player.id;
+        syncBots(room, false); // sala nasce com bots; o host já os vê no placar
         send(ws, {
           type: 'created', code, id: player.id, spawn,
           isHost: true, started: false,
-          players: [publicPlayer(player)],
+          players: [...room.players.values()].map(publicPlayer),
           scoreboard: scoreboard(room)
         });
         return;
@@ -249,6 +362,7 @@ export function startLanGame(server, opts = {}) {
           return send(ws, { type: 'error', message: 'Essa sala já está cheia (máx. 8 jogadores).' });
         }
         const { player, spawn } = addPlayer(ws, room, sanitizeName(msg.name));
+        syncBots(room); // humano entrou: bot excedente sai antes da resposta
         send(ws, {
           type: 'joined', code, id: player.id, spawn,
           isHost: player.id === room.hostId, started: room.started,
@@ -315,15 +429,21 @@ export function startLanGame(server, opts = {}) {
       if (!player) return;
       if (player.respawnTimer) clearTimeout(player.respawnTimer);
       room.players.delete(player.id);
-      if (!room.players.size) {
+      if (![...room.players.values()].some((p) => !p.bot)) {
+        // Sem humanos, só restam bots: a sala acaba junto.
+        for (const p of room.players.values()) {
+          if (p.respawnTimer) clearTimeout(p.respawnTimer);
+        }
         rooms.delete(room.code);
         return;
       }
       broadcast(room, { type: 'player-left', id: player.id, scoreboard: scoreboard(room) });
+      syncBots(room); // volta a completar a sala com bot, se precisar
     });
   });
 
   async function close() {
+    clearInterval(botTimer);
     for (const room of rooms.values()) {
       for (const p of room.players.values()) {
         if (p.respawnTimer) clearTimeout(p.respawnTimer);

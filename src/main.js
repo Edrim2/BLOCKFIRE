@@ -353,7 +353,7 @@ function startGame(chosen, diff) {
   if (mode === 'squad') squad.enter(enemies, player, diff);
   if (mode === 'cs') {
     player.setCrouch(false);
-    csMode.enter(enemies, player, weapon);
+    csMode.enter(enemies, player, weapon, diff?.csMap);
     moneyEl.style.display = 'block';
     if (dashBtn) dashBtn.textContent = 'AGACHAR';
   } else {

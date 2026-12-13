@@ -200,6 +200,12 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange }) {
               <button class="bf-dif" data-k="team" data-v="normal">NORMAL</button>
               <button class="bf-dif" data-k="team" data-v="dificil">DIFÍCIL</button>
             </div>
+            <div class="bf-dif-row"><span>MAPA DO CS</span>
+              <button class="bf-dif" data-k="csMap" data-v="auto">ALEATÓRIO</button>
+              <button class="bf-dif" data-k="csMap" data-v="poeira">POEIRA</button>
+              <button class="bf-dif" data-k="csMap" data-v="estacao">ESTAÇÃO</button>
+              <button class="bf-dif" data-k="csMap" data-v="usina">USINA</button>
+            </div>
           </div>
           <button class="bf-tile bf-mode bf-cfg" data-mode="sobrevivencia">
             <strong>SOBREVIVÊNCIA</strong>
@@ -377,7 +383,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange }) {
 
   // Dificuldade escolhida (inimigos e seu time), salva no navegador
   const DIF_KEY = 'blockfire-dif';
-  let diff = { enemy: 'normal', team: 'normal' };
+  let diff = { enemy: 'normal', team: 'normal', csMap: 'auto' };
   try {
     diff = { ...diff, ...JSON.parse(localStorage.getItem(DIF_KEY) || '{}') };
   } catch (err) {
