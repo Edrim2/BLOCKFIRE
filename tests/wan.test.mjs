@@ -69,3 +69,33 @@ test('dano recebido pela internet cuida da própria vida e morre/renasce', async
   assert.equal(client.alive, true);
   assert.equal(client.hp, 100);
 });
+
+test('host mantém bots até completar 4 e bot morre/renasce com dano', async () => {
+  const client = new WanClient({ action: 'create-wan', name: 'Host' });
+  client.id = 'p-host';
+  client.players.set('p-host', { id: 'p-host', name: 'Host', kills: 0, deaths: 0, alive: true });
+
+  client._syncBots();
+  assert.equal(client.players.size, 4);
+  const bots = [...client.players.values()].filter((p) => p.bot);
+  assert.equal(bots.length, 3);
+
+  const events = [];
+  for (const type of ['player-died', 'killfeed', 'scoreboard']) {
+    client.on(type, (m) => events.push({ type, ...m }));
+  }
+  const bot = bots[0];
+  client._applyBotHit(bot.id, 100, 'p-host');
+  assert.equal(bot.alive, false);
+  assert.equal(client.players.get('p-host').kills, 1);
+  assert.equal(bot.deaths, 1);
+  assert.ok(events.some((e) => e.type === 'killfeed' && e.text.includes('eliminou')));
+
+  // Entra um humano: um bot sai, total volta a 4
+  client.players.set('p-guest', { id: 'p-guest', name: 'Amigo', kills: 0, deaths: 0, alive: true });
+  client._syncBots();
+  assert.equal(client.players.size, 4);
+  assert.equal([...client.players.values()].filter((p) => p.bot).length, 2);
+
+  client.close(); // limpa o timer de renascimento do bot
+});

@@ -24,6 +24,10 @@ export const WAN_SPAWNS = [
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const MAX_WAN_PLAYERS = 8;
+// Bots mantidos pelo host até completar este total (saem quando humanos entram)
+export const BOT_TARGET_PLAYERS = 4;
+const BOT_NAMES = ['Noel', 'Rena', 'Duende', 'Neve', 'Papai', 'Biscoito', 'Sino', 'Treno'];
+const BOT_SKINS = ['padrao', 'natal', 'gelo', 'dourado', 'sombra', 'lenda'];
 
 export function genRoomCode() {
   let code = '';
@@ -97,6 +101,10 @@ export class WanClient {
     this.hostConnByPeer = new Map(); // host: peerId do convidado -> conexão
     this._joined = null;
     this._matchStarted = false;
+    this._botTimer = null;
+    this._botSeq = 0;
+    this._selfX = 0;
+    this._selfZ = 0;
     this._pending = null; // {resolve,reject} da conexão atual
     this._closing = false;
     this._respawnTimer = null;
@@ -180,9 +188,13 @@ export class WanClient {
       }
     }
     this.players.set(this.id, {
-      id: this.id, name: this.name, kills: 0, deaths: 0, alive: true
+      id: this.id, name: this.name, kills: 0, deaths: 0, alive: true,
+      x: WAN_SPAWNS[0].x, z: WAN_SPAWNS[0].z
     });
     this.peer.on('connection', (conn) => this._onGuestConnection(conn));
+    this._syncBots(); // sala nasce com bots preenchendo até 4 jogadores
+    this._botTimer = setInterval(() => this._botTick(), 100);
+    this._botTimer?.unref?.();
     const spawn = WAN_SPAWNS[0];
     this._joined = {
       id: this.id,
@@ -190,7 +202,9 @@ export class WanClient {
       spawn,
       isHost: true,
       started: false,
-      players: [],
+      players: [...this.players.values()]
+        .filter((p) => p.id !== this.id)
+        .map((p) => ({ id: p.id, name: p.name, alive: p.alive, skin: p.skin })),
       scoreboard: this._scoreboard()
     };
   }
@@ -227,7 +241,12 @@ export class WanClient {
       id, name, kills: 0, deaths: 0, alive: true, conn, spawn: pickSpawnFor(others)
     };
     this.players.set(id, player);
-    const joinedPlayers = others.map((p) => ({ id: p.id, name: p.name, alive: p.alive }));
+    // Ajusta os bots ANTES do welcome: o convidado já recebe a lista certa
+    // (quem já estava na sala recebe os avisos de entra/sai dos bots).
+    this._syncBots(conn.peer);
+    const joinedPlayers = [...this.players.values()]
+      .filter((p) => p.id !== id)
+      .map((p) => ({ id: p.id, name: p.name, alive: p.alive, skin: p.skin }));
     try {
       conn.send({
         kind: 'welcome',
@@ -252,6 +271,7 @@ export class WanClient {
     this.players.delete(playerId);
     this.emit('player-left', { id: playerId, scoreboard: this._scoreboard() });
     this._hostBroadcast({ kind: 'player-left', id: playerId });
+    this._syncBots(); // repõe um bot no lugar de quem saiu
   }
 
   _hostBroadcast(msg, exceptPeer = null) {
@@ -271,6 +291,8 @@ export class WanClient {
     if (msg.kind === 'hit') {
       if (msg.targetId === this.id) {
         this._receiveRemote({ ...msg, from: senderId });
+      } else if (this.players.get(msg.targetId)?.bot) {
+        this._applyBotHit(msg.targetId, msg.damage, senderId);
       } else {
         const target = this._connForPlayer(msg.targetId);
         try { target?.send({ ...msg, from: senderId }); } catch { /* caiu */ }
@@ -457,6 +479,147 @@ export class WanClient {
     }
   }
 
+  // ---- Bots do host: preenchem a sala até ter gente de verdade ----
+  _randomWaypoint() {
+    return { x: -170 + Math.random() * 340, z: -170 + Math.random() * 340 };
+  }
+
+  _makeBot() {
+    const used = new Set([...this.players.values()].map((p) => p.name));
+    const id = randomId('bot');
+    const name = BOT_NAMES.find((n) => !used.has(n)) || `Bot${this._botSeq}`;
+    const spawn = pickSpawnFor([...this.players.values()]);
+    const bot = {
+      id,
+      name,
+      kills: 0, deaths: 0, alive: true, bot: true,
+      hp: 100,
+      x: spawn.x, z: spawn.z, yaw: spawn.yaw || 0,
+      skin: BOT_SKINS[this._botSeq++ % BOT_SKINS.length],
+      waypoint: this._randomWaypoint(),
+      nextShotAt: Date.now() + 2500 + Math.random() * 2500,
+      timer: null
+    };
+    this.players.set(id, bot);
+    return bot;
+  }
+
+  _removeBot(bot, exceptPeer = null) {
+    clearTimeout(bot.timer);
+    this.players.delete(bot.id);
+    this.emit('player-left', { id: bot.id, scoreboard: this._scoreboard() });
+    this._hostBroadcast({ kind: 'player-left', id: bot.id }, exceptPeer);
+  }
+
+  // Mantém BOT_TARGET_PLAYERS no total: adiciona bot se faltar gente,
+  // remove bot se entrou humano demais. Só roda no host.
+  _syncBots(exceptPeer = null) {
+    if (!this.isHost) return;
+    while (this.players.size < BOT_TARGET_PLAYERS) {
+      const bot = this._makeBot();
+      this.emit('player-joined', {
+        player: { id: bot.id, name: bot.name },
+        scoreboard: this._scoreboard()
+      });
+      this._hostBroadcast({ kind: 'player-joined', player: { id: bot.id, name: bot.name } }, exceptPeer);
+    }
+    while (this.players.size > BOT_TARGET_PLAYERS) {
+      const bot = [...this.players.values()].find((p) => p.bot);
+      if (!bot) break;
+      this._removeBot(bot, exceptPeer);
+    }
+  }
+
+  // Um passo dos bots: anda até um ponto aleatório e, com a partida rolando,
+  // atira no humano vivo mais perto. Roda só no aparelho do host.
+  _botTick() {
+    if (!this.isHost || this._closing) return;
+    const now = Date.now();
+    for (const bot of [...this.players.values()]) {
+      if (!bot.bot || !bot.alive) continue;
+      const wp = bot.waypoint || (bot.waypoint = this._randomWaypoint());
+      const dx = wp.x - bot.x;
+      const dz = wp.z - bot.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 2) {
+        bot.waypoint = this._randomWaypoint();
+      } else {
+        const step = Math.min(dist, 5.5 * 0.1);
+        bot.x += (dx / dist) * step;
+        bot.z += (dz / dist) * step;
+        bot.yaw = Math.atan2(-dx, -dz);
+      }
+      let aiming = false;
+      if (this._matchStarted) {
+        let target = null;
+        let best = Infinity;
+        for (const o of this.players.values()) {
+          if (o.bot || !o.alive) continue;
+          const ox = o.id === this.id ? this._selfX : o.x;
+          const oz = o.id === this.id ? this._selfZ : o.z;
+          const d = Math.hypot(ox - bot.x, oz - bot.z);
+          if (d < best) { best = d; target = { player: o, x: ox, z: oz }; }
+        }
+        if (target && best <= 55 && now >= bot.nextShotAt) {
+          bot.nextShotAt = now + 900 + Math.random() * 1400;
+          bot.yaw = Math.atan2(-(target.x - bot.x), -(target.z - bot.z));
+          aiming = true;
+          const shot = {
+            kind: 'shot', from: bot.id,
+            shotFrom: [bot.x, 1.6, bot.z],
+            end: [target.x, 1.3, target.z]
+          };
+          this._receiveRemote(shot);
+          this._hostBroadcast(shot);
+          const hitChance = best < 20 ? 0.55 : best < 40 ? 0.4 : 0.28;
+          if (Math.random() < hitChance) {
+            const damage = 6 + Math.floor(Math.random() * 9);
+            if (target.player.id === this.id) {
+              this._applyHit(bot.id, damage);
+            } else {
+              try {
+                target.player.conn?.send({ kind: 'hit', from: bot.id, targetId: target.player.id, damage, head: false });
+              } catch { /* caiu */ }
+            }
+          }
+        }
+      }
+      const stateMsg = {
+        kind: 'state', from: bot.id,
+        state: { x: bot.x, y: 0, z: bot.z, yaw: bot.yaw, pitch: 0, crouch: false, aim: aiming, sliding: false, walking: true, weapon: 1, alive: true, skin: bot.skin }
+      };
+      this._receiveRemote(stateMsg);
+      this._hostBroadcast(stateMsg);
+    }
+  }
+
+  // Dano num bot (quem atira é humano, host ou convidado via relay).
+  _applyBotHit(botId, rawDamage, killerId) {
+    const bot = this.players.get(botId);
+    if (!bot?.bot || !bot.alive) return;
+    const damage = Math.max(1, Math.min(100, Math.round(Number(rawDamage) || 0) || 1));
+    bot.hp = Math.max(0, bot.hp - damage);
+    if (bot.hp > 0) return;
+    bot.alive = false;
+    this._noteDeath(botId, killerId);
+    this._hostBroadcast({ kind: 'died', from: botId, victimId: botId, killerId });
+    clearTimeout(bot.timer);
+    bot.timer = setTimeout(() => {
+      if (this._closing || !this.players.has(botId)) return;
+      bot.alive = true;
+      bot.hp = 100;
+      const killer = this.players.get(killerId);
+      const spawn = pickFarthestSpawn(killer?.x || 0, killer?.z || 0);
+      bot.x = spawn.x;
+      bot.z = spawn.z;
+      bot.waypoint = this._randomWaypoint();
+      bot.nextShotAt = Date.now() + 2000;
+      const msg = { kind: 'respawned', from: botId, spawn };
+      this._receiveRemote(msg);
+      this._hostBroadcast(msg);
+    }, 3000);
+  }
+
   async createRoom(name) {
     if (name) this.name = sanitizeName(name);
     if (!this._joined) await this._startHost();
@@ -480,6 +643,8 @@ export class WanClient {
   }
 
   sendState(state) {
+    this._selfX = Number(state?.x) || 0;
+    this._selfZ = Number(state?.z) || 0;
     this._broadcast({ kind: 'state', from: this.id, state: { ...state, alive: this.alive } });
   }
 
@@ -491,6 +656,7 @@ export class WanClient {
     const msg = { kind: 'hit', from: this.id, targetId, damage, head: !!head };
     if (this.isHost) {
       if (targetId === this.id) { this._applyHit(this.id, damage); return; }
+      if (this.players.get(targetId)?.bot) { this._applyBotHit(targetId, damage, this.id); return; }
       try { this._connForPlayer(targetId)?.send(msg); } catch { /* caiu */ }
     } else {
       try { this.conn?.send(msg); } catch { /* caiu */ }
@@ -500,6 +666,9 @@ export class WanClient {
   close() {
     this._closing = true;
     clearTimeout(this._respawnTimer);
+    clearInterval(this._botTimer);
+    this._botTimer = null;
+    for (const p of this.players.values()) clearTimeout(p.timer);
     try { this.conn?.close(); } catch { /* ignora */ }
     for (const conn of this.hostConnByPeer.values()) {
       try { conn.close(); } catch { /* ignora */ }
