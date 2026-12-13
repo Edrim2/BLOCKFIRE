@@ -116,9 +116,11 @@ weapon.onFireDamage = (x, z, radius, damage) => {
 const squad = createSquad(THREE, scene, world, state, camera);
 const csMode = createCS(THREE, scene, world, state, camera, sun, renderer);
 
-// Neve de Natal: 3D sobre a cidade (segue o jogador) + 2D sobre os menus
+// Neve de Natal: 3D sobre a cidade (segue o jogador) + 2D sobre os menus.
+// Desligada nas configurações, o mundo é montado no tema comum (ver world.js).
+const natalOn = settings.natal !== 'nao';
 const snowfall = createSnowfall(THREE, scene);
-const stopDomSnowFn = startDomSnow();
+const stopDomSnowFn = natalOn ? startDomSnow() : () => {};
 let domSnowStopped = false;
 function stopMenuSnow() {
   if (domSnowStopped) return;
@@ -351,7 +353,7 @@ function startGame(chosen, diff) {
   if (mode === 'squad') squad.enter(enemies, player, diff);
   if (mode === 'cs') {
     player.setCrouch(false);
-    csMode.enter(enemies, player, weapon);
+    csMode.enter(enemies, player, weapon, diff?.csMap);
     moneyEl.style.display = 'block';
     if (dashBtn) dashBtn.textContent = 'AGACHAR';
   } else {
@@ -875,7 +877,7 @@ function loop(now) {
   // Online: morto não anda nem atira, só espera o servidor renascer
   const onlineDown = mode === 'online' && !onlineAlive;
 
-  snowfall.update(dt, camera);
+  if (natalOn) snowfall.update(dt, camera);
 
   if (minimapEl) minimapEl.style.display = started ? 'block' : 'none';
 

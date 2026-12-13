@@ -2,6 +2,7 @@
 // barracos têm interior com porta, paredes e mobília. Exporta createWorld e
 // retorna { colliders, targets, windows, spawns, sky }.
 // Paredes, janelas, telhados e árvores são desenhados em lote (InstancedMesh).
+import { loadSettings } from './settings.js';
 
 const ROADS = [-180, -120, -60, 0, 60, 120, 180];
 const ROAD_HALF = 7;
@@ -32,6 +33,8 @@ export function createWorld(THREE, scene) {
   const movables = [];
   const occupied = [];
   const rand = mulberry32(2026);
+  // Tema de Natal ligado/desligado nas configurações (padrão: ligado)
+  const natalOn = loadSettings().natal !== 'nao';
 
   const BOX = new THREE.BoxGeometry(1, 1, 1);
   const CONE = new THREE.ConeGeometry(1, 1, 6);
@@ -203,8 +206,8 @@ export function createWorld(THREE, scene) {
   const skyGeo = new THREE.SphereGeometry(190, 16, 10);
   const skyPos = skyGeo.attributes.position;
   const skyColors = [];
-  const skyTop = new THREE.Color(0x2a4d7f);
-  const skyHorizon = new THREE.Color(0xd7e6f2);
+  const skyTop = new THREE.Color(natalOn ? 0x2a4d7f : 0x2f6fd0);
+  const skyHorizon = new THREE.Color(natalOn ? 0xd7e6f2 : 0xbfe3f5);
   for (let i = 0; i < skyPos.count; i++) {
     const t = Math.max(0, Math.min(1, skyPos.getY(i) / 190));
     const c = skyHorizon.clone().lerp(skyTop, Math.pow(t, 0.6));
@@ -224,7 +227,7 @@ export function createWorld(THREE, scene) {
   scene.add(sky);
 
   // ---------- Chão, ruas e faixas (cidade nevada) ----------
-  block(0, -0.1, 0, 400, 0.2, 400, 0xdfe7ee);
+  block(0, -0.1, 0, 400, 0.2, 400, natalOn ? 0xdfe7ee : 0x8fa678);
 
   for (const r of ROADS) {
     block(r, 0.02, 0, ROAD_HALF * 2, 0.04, 400, 0x4c5866);
@@ -354,7 +357,7 @@ export function createWorld(THREE, scene) {
 
     block(x, 0.03, z, w - t * 2, 0.06, d - t * 2, 0x8a6d4f);
     block(x, h + 0.1, z, w + 0.5, 0.2, d + 0.5, 0x5a3b33);
-    block(x, h + 0.3, z, w + 0.6, 0.22, d + 0.6, 0xf2f6fa); // neve no telhado
+    if (natalOn) block(x, h + 0.3, z, w + 0.6, 0.22, d + 0.6, 0xf2f6fa); // neve no telhado
     block(x, 0.08, z + hd / 2, w * 0.4, 0.02, d * 0.4, 0x9b4d4d);
 
     if (furniture) {
@@ -420,7 +423,8 @@ export function createWorld(THREE, scene) {
 
   block(9.5, 0.4, 27, 2.0, 0.8, 0.5, 0x7a5a3a, true);
 
-  // ---------- Decoração de Natal ----------
+  // ---------- Decoração de Natal (só com o tema ligado) ----------
+  if (natalOn) {
   // Pista de gelo na praça central (só visual, o chão continua valendo)
   const icePlaza = new THREE.Mesh(
     new THREE.CylinderGeometry(5.5, 5.5, 0.08, 24),
@@ -512,6 +516,7 @@ export function createWorld(THREE, scene) {
     }
     block(sx, 1.0, (sz - 1.6 + rz + 0.95) / 2, 0.18, 0.18, 1.6, 0x5d4632);
   }
+  } // fim da decoração de Natal
 
   block(33, 0.6, 9, 20, 1.2, 0.4, 0x6b6f75, true);
   for (const z of [16, 22, 28, 34]) {
@@ -564,7 +569,7 @@ export function createWorld(THREE, scene) {
 
     // Telhado com camada de neve
     pushWall(cx, h + 0.2, cz, w + 0.6, 0.4, d + 0.6, 0x4a4a4a, false);
-    pushWall(cx, h + 0.48, cz, w + 0.7, 0.24, d + 0.7, 0xeef4fa, false);
+    if (natalOn) pushWall(cx, h + 0.48, cz, w + 0.7, 0.24, d + 0.7, 0xeef4fa, false);
 
     // Mobília do térreo: cama no quarto de trás e sofá na sala da frente
     if (w >= 8 && d >= 8) {
@@ -617,7 +622,7 @@ export function createWorld(THREE, scene) {
     buildRoom(x0, x1, z0, z1, h, color, pick(['x-', 'x+', 'z-', 'z+']));
     pushWall(cx, 0.03, cz, w - WALL_T * 2, 0.06, d - WALL_T * 2, 0x6b5a48, false);
     pushWall(cx, h + 0.15, cz, w + 0.4, 0.3, d + 0.4, 0x555a60, false);
-    pushWall(cx, h + 0.42, cz, w + 0.55, 0.24, d + 0.55, 0xe8f0f7, false); // neve
+    if (natalOn) pushWall(cx, h + 0.42, cz, w + 0.55, 0.24, d + 0.55, 0xe8f0f7, false); // neve
   };
 
   const buildFavela = (bx0, bx1, bz0, bz1) => {
@@ -702,7 +707,7 @@ export function createWorld(THREE, scene) {
     treeCount++;
     occupy(x - 1, x + 1, z - 1, z + 1);
     trunks.push({ x, y: 1, z, sx: 0.4, sy: 2, sz: 0.4, color: 0x5d4632 });
-    if (treeCount % 3 === 0) {
+    if (natalOn && treeCount % 3 === 0) {
       // Pinheiro de Natal: três cones, neve no topo e bolinhas coloridas
       canopies.push({ x, y: 2.6, z, sx: 1.5, sy: 2.2, sz: 1.5, color: 0x1e5c33 });
       canopies.push({ x, y: 3.9, z, sx: 1.1, sy: 2.0, sz: 1.1, color: 0x256b3c });
@@ -721,7 +726,7 @@ export function createWorld(THREE, scene) {
       ornaments.push({ x, y: 6.25, z, sx: 0.34, sy: 0.34, sz: 0.34, color: 0xffc94d }); // estrela
     } else {
       canopies.push({ x, y: 3.6, z, sx: 1.3, sy: 3.2, sz: 1.3, color: 0x2f6b3a });
-      canopies.push({ x, y: 5.0, z, sx: 0.55, sy: 0.9, sz: 0.55, color: 0xeef4fa }); // neve no topo
+      canopies.push({ x, y: 5.0, z, sx: 0.55, sy: 0.9, sz: 0.55, color: natalOn ? 0xeef4fa : 0x2f6b3a }); // neve no topo (só no Natal)
     }
     colliders.push({ minX: x - 0.2, maxX: x + 0.2, minZ: z - 0.2, maxZ: z + 0.2 });
   }

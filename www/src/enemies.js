@@ -2,6 +2,8 @@
 // atiram e caem ao morrer. Depois de alguns segundos voltam ao ponto onde
 // nasceram. Têm hitboxes invisíveis de corpo e cabeça (cabeça dá dano dobrado).
 
+import { loadSettings } from './settings.js';
+
 const MAX_HP = 100;
 const SHOOT_RANGE = 35;
 const REVIVE_DELAY = 8;
@@ -146,11 +148,13 @@ export class Enemies {
     this.part(group, pack, 0, 1.25, 0.3, 0.6, 0.7, 0.3);
     this.part(group, skin, 0, 1.85, 0, 0.42, 0.42, 0.42);
     this.part(group, hair, 0, 2.06, 0.02, 0.44, 0.12, 0.44);
-    // Gorro e barba de Papai Noel (edição de Natal)
-    this.part(group, 0xf5f5f5, 0, 1.68, -0.19, 0.36, 0.34, 0.1);
-    this.part(group, 0xc1272d, 0, 2.12, 0, 0.48, 0.15, 0.48);
-    this.part(group, 0xc1272d, 0.03, 2.33, 0.02, 0.4, 0.32, 0.4);
-    this.part(group, 0xffffff, 0.2, 2.52, 0.05, 0.16, 0.16, 0.16);
+    // Gorro e barba de Papai Noel (edição de Natal; some com o tema desligado)
+    if (loadSettings().natal !== 'nao') {
+      this.part(group, 0xf5f5f5, 0, 1.68, -0.19, 0.36, 0.34, 0.1);
+      this.part(group, 0xc1272d, 0, 2.12, 0, 0.48, 0.15, 0.48);
+      this.part(group, 0xc1272d, 0.03, 2.33, 0.02, 0.4, 0.32, 0.4);
+      this.part(group, 0xffffff, 0.2, 2.52, 0.05, 0.16, 0.16, 0.16);
+    }
 
     // Ombro direito: braço, mão e arma giram juntos ao atirar
     const arm = new THREE.Group();
