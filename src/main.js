@@ -376,7 +376,8 @@ const mainMenu = createMenu({
   onOnline: (opts) => startOnline(opts),
   onSkinChange: (skin) => { weapon.setSkinAccent?.(skin.trim); weapon.setCharacterFx?.(skin.fx); },
   onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color, skin.id),
-  onAttachmentsChange: () => applyAttachments()
+  onAttachmentsChange: () => applyAttachments(),
+  onSkinPreview: (open, skinId) => setSkinPreview(open, skinId)
 });
 
 // Missões: dano/cabeça/utilitários direto da arma (vale em todo modo)
@@ -1107,6 +1108,72 @@ async function tryReconnectOnline() {
   } finally {
     reconnecting = false;
   }
+}
+
+// ---------- Vestiário 3D (tela Personagem/Skins) ----------
+// Renderer próprio num canvas do menu mostrando o boneco girando com a skin
+// selecionada/equipada (mesmo modelo do online, com o efeito de partícula).
+let skinPreview = null;
+let skinPreviewRaf = 0;
+let skinPreviewLast = 0;
+let skinPreviewYaw = 0;
+
+function setSkinPreview(open, skinId) {
+  if (!open) {
+    if (skinPreviewRaf) cancelAnimationFrame(skinPreviewRaf);
+    skinPreviewRaf = 0;
+    return;
+  }
+  const canvas = document.querySelector('#bf-preview-canvas');
+  if (!canvas) return;
+  if (!skinPreview) {
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, 1.6, 0.1, 100);
+    camera.position.set(0, 1.7, 4.4);
+    camera.lookAt(0, 1.05, 0);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    const dir = new THREE.DirectionalLight(0xffffff, 1.1);
+    dir.position.set(2, 4, 3);
+    scene.add(dir);
+    const stub = new RemotePlayers(THREE, scene);
+    skinPreview = { renderer, scene, camera, stub, canvas, w: 0, h: 0 };
+  }
+  const { stub } = skinPreview;
+  if (!stub.map.get(777)) {
+    stub.add({ id: 777, name: 'VOCÊ', x: 0, y: 0, z: 0, yaw: 0, skin: equippedSkin().id });
+  }
+  if (skinId) {
+    stub.applyState({ id: 777, skin: skinId, x: 0, y: 0, z: 0, yaw: 0, alive: true });
+  }
+  if (skinPreviewRaf) return;
+  skinPreviewLast = performance.now();
+  const tick = (t) => {
+    skinPreviewRaf = requestAnimationFrame(tick);
+    const dt = Math.min(0.05, Math.max((t - skinPreviewLast) / 1000, 0.001));
+    skinPreviewLast = t;
+    const pv = skinPreview;
+    if (!pv) return;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (w && h && (w !== pv.w || h !== pv.h)) {
+      pv.w = w;
+      pv.h = h;
+      pv.renderer.setSize(w, h, false);
+      pv.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+      pv.camera.aspect = w / h;
+      pv.camera.updateProjectionMatrix();
+    }
+    pv.stub.update(dt);
+    const avatar = pv.stub.map.get(777);
+    if (avatar) {
+      skinPreviewYaw += dt * 0.7;
+      avatar.group.rotation.y = skinPreviewYaw;
+    }
+    pv.renderer.render(pv.scene, pv.camera);
+  };
+  skinPreviewRaf = requestAnimationFrame(tick);
 }
 
 async function startOnline({ action, code, host, name }) {

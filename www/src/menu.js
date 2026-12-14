@@ -69,6 +69,11 @@ const CSS = `
 .bf-skins-open{margin-top:8px;border:0;border-radius:8px;padding:8px 10px;background:#c1272d;color:#fff;
   font:800 12px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;width:100%;}
 .bf-skins-panel{max-width:640px;margin:8px auto;display:flex;flex-direction:column;gap:12px;}
+.bf-preview-wrap{position:relative;height:300px;border-radius:14px;overflow:hidden;
+  border:2px solid #ffc94d66;background:radial-gradient(circle at 50% 30%,#3d5a73 0%,#17242e 70%);}
+.bf-preview-wrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
+.bf-preview-name{position:absolute;left:12px;bottom:10px;font:900 16px system-ui,Arial,sans-serif;
+  letter-spacing:2px;color:#ffc94d;text-shadow:0 2px 6px #000;pointer-events:none;}
 .bf-skins-panel h3{margin:0;font-size:20px;letter-spacing:2px;}
 .bf-skins-panel p{margin:0;font-size:13px;line-height:1.5;opacity:.9;}
 .bf-skins-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;}
@@ -152,7 +157,7 @@ const showView = (view, root) => {
   if (achView) achView.classList.toggle('on', view === 'ach');
 };
 
-export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeaponSkinChange, onAttachmentsChange }) {
+export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeaponSkinChange, onAttachmentsChange, onSkinPreview }) {
   if (!document.querySelector('#bf-menu-style')) {
     const style = document.createElement('style');
     style.id = 'bf-menu-style';
@@ -309,11 +314,15 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
       </div>
 
       <div class="bf-view" id="bf-skins-view">
-        <div class="bf-skins-panel">
+        <div class="bf-skins-panel" style="max-width:860px;">
           <h3>PERSONAGEM — SKINS</h3>
+          <div class="bf-preview-wrap">
+            <canvas id="bf-preview-canvas"></canvas>
+            <div class="bf-preview-name" id="bf-preview-name"></div>
+          </div>
           <p>Ganhe XP jogando (abates e vitórias) para subir de nível e desbloquear
-          novas roupas. A skin muda seu avatar no online e o detalhe da sua arma —
-          sem dar vantagem de jogo, é visual.</p>
+          novas roupas. Toque num cartão para ver o boneco vestindo — skin muda seu
+          avatar no online e o detalhe da sua arma, sem vantagem de jogo: é visual.</p>
           <div class="bf-skins-grid" id="bf-skins-grid"></div>
           <h3>PINTURA DA ARMA</h3>
           <p>Cor nova para o corpo das suas armas (pistola, rifle, espingarda...),
@@ -400,6 +409,8 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
   const skinsGrid = root.querySelector('#bf-skins-grid');
   const buildSkinCards = () => {
     const p = getProgress();
+    const previewNameEl = root.querySelector('#bf-preview-name');
+    if (previewNameEl) previewNameEl.textContent = equippedSkin().name.toUpperCase();
     skinsGrid.replaceChildren();
     for (const skin of SKINS) {
       const unlocked = p.bestLevel >= skin.level;
@@ -425,15 +436,18 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
           ? 'TOQUE PARA EQUIPAR'
           : `🔒 NÍVEL ${skin.level}`;
       card.append(preview, name, req);
-      if (unlocked) {
-        card.addEventListener('click', () => {
-          if (equipSkin(skin.id)) {
-            buildSkinCards();
-            refreshStats();
-            onSkinChange?.(equippedSkin());
-          }
-        });
-      }
+      card.addEventListener('click', () => {
+        // Tocar no cartão mostra o boneco vestindo (bloqueada: só provar)
+        if (previewNameEl) {
+          previewNameEl.textContent = skin.name.toUpperCase() + (unlocked ? '' : ` 🔒Nv${skin.level}`);
+        }
+        onSkinPreview?.(true, skin.id);
+        if (unlocked && equipSkin(skin.id)) {
+          buildSkinCards();
+          refreshStats();
+          onSkinChange?.(equippedSkin());
+        }
+      });
       skinsGrid.appendChild(card);
     }
 
@@ -625,9 +639,13 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
 
   root.querySelector('#bf-skins-btn').addEventListener('click', () => {
     buildSkinCards();
+    onSkinPreview?.(true, equippedSkin().id);
     showView('skins', root);
   });
-  root.querySelector('#bf-skins-back').addEventListener('click', () => showView('home', root));
+  root.querySelector('#bf-skins-back').addEventListener('click', () => {
+    onSkinPreview?.(false);
+    showView('home', root);
+  });
 
   const refreshDiff = () => {
     for (const b of modes.querySelectorAll('.bf-dif')) {
@@ -898,6 +916,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
       buildAchievements();
     },
     show() {
+      onSkinPreview?.(false);
       const savedName = readName();
       if (savedName) {
         nameInput.value = savedName;
@@ -908,6 +927,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
       root.style.display = 'flex';
     },
     hide() {
+      onSkinPreview?.(false);
       root.style.display = 'none';
     }
   };
