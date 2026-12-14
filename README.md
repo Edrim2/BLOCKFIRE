@@ -18,6 +18,12 @@ Dá para jogar sozinho contra bots em vários modos ou **online com amigos**:
 - na **mesma rede Wi-Fi**, com servidor LAN local;
 - **pela internet**, cada um na sua própria rede/cidade, sem servidor próprio obrigatório.
 
+## 🎬 Gameplay (vídeo)
+
+[![Assistir BLOCKFIRE no YouTube](https://img.youtube.com/vi/pEauByksAe8/hqdefault.jpg)](https://youtu.be/pEauByksAe8)
+
+> ▶️ Clique na imagem para assistir no YouTube.
+
 ## Baixe e jogue
 
 | Onde | O que baixar |
