@@ -3,7 +3,8 @@
 FPS 3D low-poly (estilo blocos) feito em JavaScript + [Three.js](https://threejs.org/), para
 navegador, Android (APK) e Windows (EXE). A cidade está nevada e enfeitada para o Natal
 (pinheiros com luzes, presentes, bonecos de neve, trenó com rena, guirlandas e neve caindo),
-e dá para jogar **online com amigos na mesma rede Wi-Fi** (mata-mata para até 8 jogadores).
+e dá para jogar **online com amigos na mesma rede Wi-Fi ou pela internet, cada um na sua
+própria rede** (mata-mata para até 8 jogadores).
 
 ## Como rodar
 
@@ -21,7 +22,7 @@ Depois abra <http://127.0.0.1:8080>.
 **Android (APK)** e **Windows (EXE)**: os workflows em `.github/workflows/` geram os
 arquivos automaticamente a cada push na branch `main` (aba *Actions* → *Artifacts*).
 
-## Online no Wi-Fi (mata-mata, até 8 jogadores)
+## Online no Wi-Fi (mata-mata, até 8 jogadores) e pela internet
 
 1. No aparelho do host (PC ou celular), rode:
 
@@ -40,8 +41,63 @@ arquivos automaticamente a cada push na branch `main` (aba *Actions* → *Artifa
    (3 s, em ponto longe dos demais).
 
 No APK/Electron não há endereço web: informe o campo **IP do host:porta**
-(ex.: `192.168.0.10:8080`) na mesma tela. Limites: só rede local (sem internet),
-sem bots nem chat neste modo; se o host fechar o servidor, a sala cai.
+(ex.: `192.168.0.10:8080`) na mesma tela. Neste modo LAN, todo mundo precisa estar
+na mesma rede local; bots, chat rápido/de texto e emotes funcionam. Se o host fechar
+o servidor, a sala cai. Para jogar **sem estar no mesmo Wi-Fi**, use a opção pela
+internet logo abaixo.
+
+### Online pela internet (Wi-Fis e cidades diferentes)
+
+Este modo serve para amigos que moram longe e usam redes diferentes — por exemplo,
+três amigos em casas ou cidades diferentes, cada um no seu Wi-Fi ou nos dados móveis.
+Ninguém precisa rodar `npm run lan`, abrir portas no roteador ou manter um servidor próprio.
+
+Como jogar:
+
+1. O host abre **MATA-MATA ONLINE → 2 · WI-FIS DIFERENTES**.
+2. Antes de criar, ele pode ajustar a sala: duração, abates para vencer e quantidade
+   de bots. Para jogar só entre três pessoas, escolha **Sem bots**.
+3. O host toca em **CRIAR SALA PELA INTERNET** e compartilha o código de 6 caracteres
+   apenas com os amigos.
+4. Cada amigo abre o jogo, escolhe **2 · WI-FIS DIFERENTES**, digita o código e toca
+   em **ENTRAR PELA INTERNET**.
+5. No lobby, todos veem quem entrou; somente o host inicia a partida.
+
+Como funciona por dentro:
+
+- O aparelho do host vira o coordenador da sala;
+- a nuvem pública do PeerJS ajuda os aparelhos a se encontrarem e trocarem as
+  informações de conexão;
+- depois disso, posição, tiros, chat e emotes trafegam principalmente em conexões
+  WebRTC diretas entre os jogadores, com o host repassando as mensagens dos convidados
+  entre si;
+- cada aparelho simula o próprio jogador. Diferentemente do modo LAN, não há um
+  servidor central validando tudo: a vida de cada jogador é cuidada pelo próprio aparelho,
+  enquanto o host coordena sala, bots, placar e início/fim da partida;
+- o host precisa manter o jogo aberto. Se ele sair, a sala termina (convidados tentam
+  reconectar automaticamente por alguns instantes quando a conexão cai).
+
+#### Lag, distância e qualidade da conexão
+
+Morar a cerca de **1 km** ou **40 km** de distância, por si só, praticamente não causa lag.
+O sinal na fibra percorre essas distâncias rápido demais para isso importar; o atraso real
+vem principalmente da rota entre os provedores, da qualidade do Wi-Fi, de downloads/enlaces
+saturados e da estabilidade da conexão do host.
+
+- Em conexões residenciais estáveis na mesma cidade/região, a partida tende a rodar com
+  atraso baixo e praticamente imperceptível.
+- Atraso constante acima de aproximadamente **80–100 ms**, engasgos ou “rubber-band”
+  geralmente indicam problema de rota/conexão, não a distância física entre as casas.
+- O movimento remoto é suavizado por interpolação, o que disfarça pequenas variações.
+- O host merece atenção especial: use Wi-Fi forte, fique perto do roteador (ou no cabo,
+  se estiver no PC) e evite downloads pesados durante a partida.
+- Algumas redes móveis com CGNAT simétrico, Wi-Fis corporativos ou conexões muito
+  restritas podem impedir a conexão direta, mesmo com boa velocidade. Nesse caso,
+  trocar o lado que hospeda ou usar outra rede pode ajudar.
+
+O código da sala é o endereço temporário dela, não uma senha forte: compartilhe somente
+com quem você quer que entre. O modo pela internet dispensa o mesmo Wi-Fi, mas exige
+internet funcionando em todos os aparelhos.
 
 ## Estrutura do projeto
 
@@ -66,7 +122,8 @@ src/                código-fonte do jogo  ← é aqui que se mexe
                       ⚠️ ainda não são usados por ninguém (código futuro)
   nexora/              IA local no jogo (painel N) + contrato do llama.cpp
   christmas.js         neve 3D do mundo + neve 2D dos menus (tema de Natal)
-  net/online.js        cliente WebSocket do mata-mata Wi-Fi
+  net/online.js        cliente WebSocket do mata-mata Wi-Fi (LAN)
+  net/wan.js           cliente WebRTC/P2P do online pela internet (host coordena a sala)
   net/remote-players.js avatares dos outros jogadores (com hitboxes p/ a arma)
 www/                cópia gerada por `npm run build` (usada pelo APK/EXE)
 server/signal.js    servidor de sinalização WebRTC antigo (o online atual é o lan-game)
@@ -129,6 +186,8 @@ Testes só rodam com `--authorize`; nada é enviado ao GitHub. Detalhes em
 - **CS**: comprar arma, plantar/desarmar bomba, rodadas com placar.
 - **Mata-mata online (Wi-Fi)**: até 8 jogadores na mesma rede, salas com código,
   vida/placar/renascimento controlados pelo servidor LAN (`npm run lan`).
+- **Mata-mata online pela internet**: jogadores em Wi-Fis ou cidades diferentes,
+  sala coordenada pelo host via PeerJS/WebRTC, sem servidor próprio obrigatório.
 
 ## Estado atual
 
