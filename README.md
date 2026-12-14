@@ -1,6 +1,10 @@
 # BLOCKFIRE · Edição de Natal 🎄
 
-**Versão atual: 2.5.0**
+<p align="center">
+  <img src="assets/branding/icone-192.png" width="120" alt="BLOCKFIRE" style="border-radius:24px">
+</p>
+
+**Versão atual: 2.5.4** · [Baixe e jogue](#baixe-e-jogue) · [Novidades](CHANGELOG.md)
 
 FPS 3D low-poly (estilo blocos) feito em JavaScript + [Three.js](https://threejs.org/),
 para **navegador, Android (APK) e Windows (EXE)**.
@@ -13,6 +17,19 @@ Dá para jogar sozinho contra bots em vários modos ou **online com amigos**:
 
 - na **mesma rede Wi-Fi**, com servidor LAN local;
 - **pela internet**, cada um na sua própria rede/cidade, sem servidor próprio obrigatório.
+
+## Baixe e jogue
+
+| Onde | O que baixar |
+|---|---|
+| 📱 **Android (APK)** | [Releases](https://github.com/Edrim2/BLOCKFIRE/releases/latest) → `BLOCKFIRE-vX.apk` (versão normal) |
+| 🔐 **Android DEV** | Releases → tag `-dev` → APK de desenvolvedor (pede a senha) |
+| 🪟 **Windows 10+** | [Actions](https://github.com/Edrim2/BLOCKFIRE/actions) → *Build BLOCKFIRE Windows EXE* → artefato `BLOCKFIRE-Windows` |
+| 🪟 **Windows 7** | Releases → `BLOCKFIRE-vX-Windows7-Legacy.exe` (build legado) |
+| 🌐 **Navegador** | Clone o projeto e rode `npm run serve` → <http://127.0.0.1:8080> |
+
+Quem já tem o jogo pode atualizar pelo botão **VERIFICAR ATUALIZAÇÃO** nas configurações.
+O APK novo é instalado **por cima** do antigo (o progresso fica no aparelho).
 
 ## Índice
 
