@@ -9,11 +9,14 @@ import {
   SKINS,
   WEAPON_SKINS,
   ATTACHMENTS,
+  ACCESSORIES,
   addXP,
+  debugEquipAccessory,
   debugEquipSkin,
   debugEquipWeaponSkin,
   debugSetXp,
   debugToggleAttachment,
+  equippedAccessories,
   equippedAttachments,
   equippedSkin,
   equippedWeaponSkin,
@@ -203,6 +206,19 @@ export function createDevPanel(hooks = {}) {
       addBtn(gAtt, `${on ? '✓ ' : ''}${att.name} (Nv${att.level})`, () => {
         if (debugToggleAttachment(att.id)) {
           hooks.onAttachmentsChange?.();
+          changed();
+        }
+      });
+    }
+
+    // Acessórios do personagem: força equipar/tirar qualquer slot
+    const gAcc = section('ACESSÓRIOS (força equipar/tirar)');
+    const equippedAccNow = equippedAccessories();
+    for (const acc of ACCESSORIES) {
+      const on = equippedAccNow[acc.slot] === acc.id;
+      addBtn(gAcc, `${on ? '✓ ' : ''}${acc.name} (Nv${acc.level})`, () => {
+        if (debugEquipAccessory(acc.id)) {
+          hooks.onAccessoriesChange?.();
           changed();
         }
       });

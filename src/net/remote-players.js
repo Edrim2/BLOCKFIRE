@@ -7,7 +7,7 @@
 // o boneco anda até ela com interpolação suave e balança as pernas/pernas
 // ao andar, abaixa ao agachar/deslizar e cai ao morrer.
 
-import { SKIN_FX, skinById } from '../progression.js';
+import { SKIN_FX, accessoryById, skinById } from '../progression.js';
 import { loadSettings } from '../settings.js';
 
 const SKINS = [
@@ -147,12 +147,12 @@ export class RemotePlayers {
     this.part(body, 0x2a2a2a, 0, 0.84, 0, 0.72, 0.1, 0.42);
     this.part(body, 0xffc94d, 0, 0.84, -0.22, 0.16, 0.1, 0.03);
     this.part(body, skinTone, 0, 1.85, 0, 0.42, 0.42, 0.42);
-    if (loadSettings().natal !== 'nao') {
-      this.part(body, 0xf5f5f5, 0, 1.66, -0.19, 0.38, 0.36, 0.1); // barba
-      this.part(body, hatRed, 0, 2.12, 0, 0.5, 0.16, 0.5);        // faixa do gorro
-      this.part(body, hatRed, 0.04, 2.34, 0.02, 0.42, 0.34, 0.42); // copa
-      this.part(body, 0xffffff, 0.24, 2.5, 0.06, 0.17, 0.17, 0.17); // pompom
-    }
+
+    // Acessórios (chapéu/rosto/costas) num grupo próprio para trocar sem
+    // reconstruir o boneco. Sem chapéu equipado, vale o gorro de Natal.
+    a.accGroup = new THREE.Group();
+    body.add(a.accGroup);
+    this._buildAccessories(a, info.accessories);
 
     // Braço direito com arma (gira com a mira) + flash do disparo
     const arm = new THREE.Group();
@@ -194,6 +194,79 @@ export class RemotePlayers {
 
   // Efeito de partículas da skin do personagem (lava, neve, brasa...) em
   // volta do avatar. Sem tema (skin padrão), nenhum efeito.
+  // (Re)monta os acessórios do avatar a partir de {chapeu, rosto, costas}.
+  _buildAccessories(a, rawAcc) {
+    const group = a.accGroup;
+    if (!group) return;
+    while (group.children.length) {
+      const child = group.children[0];
+      group.remove(child);
+      if (child.geometry && child.userData.ownedGeo) child.geometry.dispose();
+    }
+    const get = (slot) => {
+      const id = rawAcc?.[slot];
+      const def = accessoryById(id);
+      return def && def.slot === slot ? def : null;
+    };
+    const hat = get('chapeu');
+    const face = get('rosto');
+    const back = get('costas');
+    a.accessories = { chapeu: hat?.id || null, rosto: face?.id || null, costas: back?.id || null };
+    const part = (color, x, y, z, sx, sy, sz) => this.part(group, color, x, y, z, sx, sy, sz);
+
+    // Chapéu (ou o gorro de Natal padrão, se nenhum equipado)
+    if (hat?.id === 'gorro') {
+      part(0xffffff, 0, 1.66, -0.19, 0.38, 0.36, 0.1); // barba
+      part(0x1e7a46, 0, 2.12, 0, 0.5, 0.16, 0.5);
+      part(0x1e7a46, 0.04, 2.34, 0, 0.42, 0.34, 0.42);
+      part(0xffffff, 0.24, 2.5, 0, 0.17, 0.17, 0.17);
+    } else if (hat?.id === 'capacete') {
+      part(0x8f98a3, 0, 2.18, 0, 0.56, 0.28, 0.56);
+      part(0x2b2f36, 0, 2.04, -0.28, 0.5, 0.08, 0.2);
+      part(0xffc94d, 0, 2.2, -0.29, 0.2, 0.08, 0.02);
+    } else if (hat?.id === 'chifres') {
+      const left = part(0xd9c9a8, -0.24, 2.34, 0, 0.09, 0.36, 0.09);
+      left.rotation.z = 0.55;
+      const right = part(0xd9c9a8, 0.24, 2.34, 0, 0.09, 0.36, 0.09);
+      right.rotation.z = -0.55;
+    } else if (hat?.id === 'aureola') {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.035, 8, 20), this.mat(0xffc94d));
+      halo.position.y = 2.48;
+      halo.rotation.x = Math.PI / 2;
+      halo.userData.ownedGeo = true;
+      group.add(halo);
+    } else if (loadSettings().natal !== 'nao') {
+      part(0xf5f5f5, 0, 1.66, -0.19, 0.38, 0.36, 0.1); // barba
+      part(0xc1272d, 0, 2.12, 0, 0.5, 0.16, 0.5);
+      part(0xc1272d, 0.04, 2.34, 0, 0.42, 0.34, 0.42);
+      part(0xffffff, 0.24, 2.5, 0, 0.17, 0.17, 0.17);
+    }
+
+    // Rosto
+    if (face?.id === 'oculos') {
+      part(0x111318, 0, 1.9, -0.235, 0.46, 0.13, 0.03);
+      part(0x37e0ff, -0.11, 1.9, -0.255, 0.16, 0.09, 0.02);
+      part(0x37e0ff, 0.11, 1.9, -0.255, 0.16, 0.09, 0.02);
+    } else if (face?.id === 'mascara') {
+      part(0x23232e, 0, 1.68, -0.19, 0.42, 0.24, 0.12);
+      part(0xc1272d, 0, 1.72, -0.26, 0.42, 0.05, 0.02);
+    } else if (face?.id === 'viseira') {
+      part(0x39ff88, 0, 1.92, -0.24, 0.5, 0.16, 0.03);
+    }
+
+    // Costas (mochila/asa atrás do tronco, z positivo)
+    if (back?.id === 'mochila' || back?.id === 'mochila-dourada') {
+      const gold = back.id === 'mochila-dourada';
+      part(gold ? 0xffc94d : 0x5a6b3a, 0, 1.25, 0.3, 0.44, 0.62, 0.22);
+      part(gold ? 0x8a6d1c : 0x3d4a2a, 0, 1.44, 0.42, 0.44, 0.18, 0.02);
+    } else if (back?.id === 'asinhas') {
+      const wl = part(0xf5f5f5, -0.3, 1.48, 0.26, 0.34, 0.5, 0.06);
+      wl.rotation.z = 0.5;
+      const wr = part(0xf5f5f5, 0.3, 1.48, 0.26, 0.34, 0.5, 0.06);
+      wr.rotation.z = -0.5;
+    }
+  }
+
   _setAvatarFx(a, skinDef) {
     if (a.fxPoints) {
       a.group.remove(a.fxPoints);
@@ -272,6 +345,12 @@ export class RemotePlayers {
     a.sliding = !!s.sliding;
     a.walking = !!s.walking;
     if (s.alive !== undefined) a.alive = !!s.alive;
+    // Acessórios: reconstrói chapéu/rosto/costas quando o jogador troca
+    if (s.accessories) {
+      const next = [s.accessories.chapeu || '', s.accessories.rosto || '', s.accessories.costas || ''].join('|');
+      const cur = [a.accessories?.chapeu || '', a.accessories?.rosto || '', a.accessories?.costas || ''].join('|');
+      if (next !== cur) this._buildAccessories(a, s.accessories);
+    }
     // Skin de personagem: recolore jaqueta/calça quando o jogador troca.
     if (s.skin && s.skin !== a.skinId) {
       const sk = skinById(s.skin);
@@ -390,6 +469,29 @@ export class RemotePlayers {
 
       a.group.position.set(a.x, a.y, a.z);
       a.group.rotation.y = a.yaw;
+
+      // Emote físico (acenar/dançar/pular) sobre a pose normal
+      if (a.emote) {
+        a.emoteT = (a.emoteT || 0) + dt;
+        const t = a.emoteT;
+        if (a.emote !== 'dance') a.body.rotation.z = 0;
+        if (a.emote === 'wave' && t < 1.6) {
+          a.arm.rotation.x = -2.3 + Math.sin(t * 11) * 0.55;
+        } else if (a.emote === 'dance' && t < 2.4) {
+          a.body.rotation.z = Math.sin(t * 7) * 0.16;
+          a.group.position.y += Math.abs(Math.sin(t * 7)) * 0.1;
+        } else if (a.emote === 'jump' && t < 0.7) {
+          a.group.position.y += Math.sin(Math.PI * Math.min(t / 0.7, 1)) * 0.65;
+        }
+        const done = (a.emote === 'wave' && t >= 1.6)
+          || (a.emote === 'dance' && t >= 2.4)
+          || (a.emote === 'jump' && t >= 0.7);
+        if (done) {
+          a.emote = null;
+          a.emoteT = 0;
+          a.body.rotation.z = 0;
+        }
+      }
 
       if (a.flashT > 0) {
         a.flashT -= dt;

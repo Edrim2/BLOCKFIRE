@@ -63,6 +63,23 @@ export const ATTACHMENTS = [
   { id: 'gatilho', name: 'Gatilho Leve', level: 9, desc: 'Recarga -20%', spreadMul: 1, recoilMul: 1, reloadMul: 0.8 }
 ];
 
+// Acessórios separáveis do personagem: um por slot (chapéu, rosto, costas),
+// combináveis com qualquer skin. slot vazio = nenhum acessório ali.
+export const ACCESSORIES = [
+  { id: 'gorro', slot: 'chapeu', name: 'Gorro Verde', level: 2 },
+  { id: 'capacete', slot: 'chapeu', name: 'Capacete', level: 4 },
+  { id: 'chifres', slot: 'chapeu', name: 'Chifres', level: 7 },
+  { id: 'aureola', slot: 'chapeu', name: 'AurÉola', level: 12 },
+  { id: 'oculos', slot: 'rosto', name: 'Óculos Escuros', level: 3 },
+  { id: 'mascara', slot: 'rosto', name: 'Máscara', level: 6 },
+  { id: 'viseira', slot: 'rosto', name: 'Viseira Neon', level: 9 },
+  { id: 'mochila', slot: 'costas', name: 'Mochila', level: 2 },
+  { id: 'mochila-dourada', slot: 'costas', name: 'Mochila Dourada', level: 8 },
+  { id: 'asinhas', slot: 'costas', name: 'Asinhas', level: 11 }
+];
+
+export const ACCESSORY_SLOTS = ['chapeu', 'rosto', 'costas'];
+
 // Títulos exibidos no perfil conforme o nível alcançado.
 const TITLES = [
   { level: 10, name: 'Lenda' },
@@ -88,6 +105,16 @@ function writeRaw(value) {
   }
 }
 
+function normalizeAccessories(raw) {
+  const out = { chapeu: null, rosto: null, costas: null };
+  if (!raw || typeof raw !== 'object') return out;
+  for (const slot of ACCESSORY_SLOTS) {
+    const def = ACCESSORIES.find((a) => a.id === raw[slot] && a.slot === slot);
+    if (def) out[slot] = def.id;
+  }
+  return out;
+}
+
 function loadData() {
   try {
     const parsed = JSON.parse(readRaw() || '{}');
@@ -99,6 +126,7 @@ function loadData() {
       attachments: (Array.isArray(parsed.attachments) ? parsed.attachments : [])
         .filter((id) => ATTACHMENTS.some((a) => a.id === id)),
       prestige: Math.max(0, Math.floor(Number(parsed.prestige) || 0)),
+      accessories: normalizeAccessories(parsed.accessories),
       // Maior nível já alcançado: desbloqueios NÃO voltam ao dar prestígio
       bestLevel: Math.max(
         Math.min(MAX_LEVEL, Math.floor(Number(parsed.bestLevel) || 0)),
@@ -106,7 +134,10 @@ function loadData() {
       )
     };
   } catch {
-    return { xp: 0, skin: 'padrao', weaponSkin: 'arma-padrao', attachments: [], prestige: 0, bestLevel: 1 };
+    return {
+      xp: 0, skin: 'padrao', weaponSkin: 'arma-padrao', attachments: [], prestige: 0, bestLevel: 1,
+      accessories: { chapeu: null, rosto: null, costas: null }
+    };
   }
 }
 
@@ -172,6 +203,7 @@ export function getProgress() {
     skin: data.skin,
     weaponSkin: data.weaponSkin,
     attachments: [...data.attachments],
+    accessories: { ...data.accessories },
     prestige: data.prestige,
     bestLevel: data.bestLevel,
     xpIntoLevel: intoLevel,
@@ -229,6 +261,40 @@ export function equipWeaponSkin(id) {
 
 export function equippedWeaponSkin() {
   return weaponSkinById(loadData().weaponSkin) || WEAPON_SKINS[0];
+}
+
+export function accessoryById(id) {
+  return ACCESSORIES.find((a) => a.id === id) || null;
+}
+
+export function equippedAccessories() {
+  return { ...loadData().accessories };
+}
+
+// Liga/desliga acessório no slot dele (exige nível). Devolve se ficou equipado.
+export function equipAccessory(id) {
+  const def = accessoryById(id);
+  if (!def) return false;
+  const data = loadData();
+  if (data.accessories[def.slot] === id) {
+    data.accessories[def.slot] = null;
+    persist(data);
+    return false;
+  }
+  if (data.bestLevel < def.level) return false;
+  data.accessories[def.slot] = id;
+  persist(data);
+  return true;
+}
+
+// Liga/desliga acessório ignorando o nível (painel DEV).
+export function debugEquipAccessory(id) {
+  const def = accessoryById(id);
+  if (!def) return false;
+  const data = loadData();
+  data.accessories[def.slot] = data.accessories[def.slot] === id ? null : id;
+  persist(data);
+  return data.accessories[def.slot] === id;
 }
 
 export function attachmentById(id) {

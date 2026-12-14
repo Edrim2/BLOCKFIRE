@@ -58,3 +58,26 @@ test('conquistas: evento desbloqueia na meta, nível sincroniza', () => {
   assert.ok(synced.some((a) => a.id === 'level10'));
   assert.ok(unlockedCount() >= 2);
 });
+
+test('acessórios: um por slot, exige nível, DEV força e prestígio mantém', async () => {
+  const {
+    ACCESSORIES, debugEquipAccessory, equipAccessory, equippedAccessories
+  } = await import('../src/progression.js');
+  resetProgressForTest();
+  assert.equal(ACCESSORIES.length, 10);
+  assert.equal(equipAccessory('capacete'), false); // nível 4
+  addXP(xpForLevel(4));
+  assert.equal(equipAccessory('capacete'), true);
+  assert.equal(equippedAccessories().chapeu, 'capacete');
+  assert.equal(equipAccessory('gorro'), true); // troca no mesmo slot
+  assert.equal(equippedAccessories().chapeu, 'gorro');
+  assert.equal(equipAccessory('gorro'), false); // tocou de novo: tirou
+  assert.equal(equippedAccessories().chapeu, null);
+
+  assert.equal(debugEquipAccessory('aureola'), true); // nível 12 forçado
+  assert.equal(equippedAccessories().chapeu, 'aureola');
+  addXP(xpForLevel(20));
+  assert.equal(prestigeUp(), true);
+  assert.equal(equippedAccessories().chapeu, 'aureola'); // prestígio mantém
+  resetProgressForTest();
+});

@@ -12,7 +12,7 @@
 // tiro e taxa de disparos/acerto para um cliente bugado não derrubar a sala.
 
 import { WebSocketServer } from 'ws';
-import { SKIN_IDS } from '../src/progression.js';
+import { ACCESSORIES, SKIN_IDS } from '../src/progression.js';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -96,6 +96,31 @@ function vec3(raw, fallback) {
   ];
 }
 
+// Valida os acessórios vindos no estado do jogador (só ids conhecidos/slot certo).
+export function sanitizeAccessories(raw) {
+  const out = { chapeu: null, rosto: null, costas: null };
+  if (!raw || typeof raw !== 'object') return out;
+  for (const slot of ['chapeu', 'rosto', 'costas']) {
+    const def = ACCESSORIES.find((a) => a.id === raw[slot] && a.slot === slot);
+    if (def) out[slot] = def.id;
+  }
+  return out;
+}
+
+// Valida as configurações de sala escolhidas pelo host ao criar.
+export function sanitizeRoomSettings(raw, fallback = {}) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const num = (v, min, max, def) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
+  };
+  return {
+    matchKills: num(src.matchKills, 5, 30, fallback.matchKills ?? 15),
+    matchMs: num(src.matchMs, 60000, 900000, fallback.matchMs ?? 5 * 60 * 1000),
+    botTarget: num(src.botTarget, 0, MAX_PLAYERS, fallback.botTarget ?? BOT_TARGET_PLAYERS)
+  };
+}
+
 // Liga o jogo online num servidor HTTP já existente (caminho /ws).
 // Retorna { wss, rooms, close } — close limpa timers e encerra tudo.
 export function startLanGame(server, opts = {}) {
@@ -131,7 +156,8 @@ export function startLanGame(server, opts = {}) {
     x: p.x, y: p.y, z: p.z,
     yaw: p.yaw, pitch: p.pitch,
     crouch: p.crouch, aim: p.aim, sliding: p.sliding,
-    weapon: p.weapon, alive: p.alive, skin: p.skin || undefined
+    weapon: p.weapon, alive: p.alive, skin: p.skin || undefined,
+    accessories: p.accessories || undefined
   });
 
   const scoreboard = (room) => [...room.players.values()]
@@ -158,7 +184,7 @@ export function startLanGame(server, opts = {}) {
       x: spawn.x, y: 0, z: spawn.z,
       yaw: spawn.yaw, pitch: 0,
       crouch: false, aim: false, sliding: false, weapon: 1,
-      hp: 100, alive: true, kills: 0, deaths: 0, skin: null,
+      hp: 100, alive: true, kills: 0, deaths: 0, skin: null, accessories: null,
       spawnIndex, hitTimes: [], lastStateAt: 0, lastShotAt: 0,
       respawnTimer: null
     };
@@ -206,7 +232,7 @@ export function startLanGame(server, opts = {}) {
   // gente, remove bots se entraram humanos demais.
   function syncBots(room, announce = true) {
     if (!botsEnabled) return;
-    const target = Math.min(botTarget, MAX_PLAYERS);
+    const target = Math.min(room.settings?.botTarget ?? botTarget, MAX_PLAYERS);
     while (room.players.size < target) {
       const bot = addBot(room);
       if (announce) {
@@ -229,7 +255,7 @@ export function startLanGame(server, opts = {}) {
     const now = Date.now();
     for (const room of rooms.values()) {
       // Tempo esgotado: termina com o líder de abates (empate se dois dividem o topo)
-      if (room.started && !room.ended && now - room.startedAt >= matchMs) {
+      if (room.started && !room.ended && now - room.startedAt >= (room.settings?.matchMs ?? matchMs)) {
         let winnerId = null;
         let best = 0;
         for (const p of room.players.values()) {
@@ -341,7 +367,7 @@ export function startLanGame(server, opts = {}) {
     broadcast(room, { type: 'scoreboard', players: scoreboard(room) });
 
     // Objetivo da partida: chegou ao limite de abates, a partida acaba
-    if (attacker.kills >= matchKills) {
+    if (attacker.kills >= (room.settings?.matchKills ?? matchKills)) {
       endMatch(room, attacker.id);
       return;
     }
@@ -364,14 +390,17 @@ export function startLanGame(server, opts = {}) {
       if (msg.type === 'create') {
         if (ws._bfRoom) return send(ws, { type: 'error', message: 'Você já está em uma sala.' });
         const code = makeCode();
-        const room = { code, players: new Map(), hostId: null, started: false, ended: false, startedAt: 0 };
+        const room = {
+          code, players: new Map(), hostId: null, started: false, ended: false, startedAt: 0,
+          settings: sanitizeRoomSettings(msg.settings, { matchKills, matchMs, botTarget })
+        };
         rooms.set(code, room);
         const { player, spawn } = addPlayer(ws, room, sanitizeName(msg.name));
         room.hostId = player.id;
         syncBots(room, false); // sala nasce com bots; o host já os vê no placar
         send(ws, {
           type: 'created', code, id: player.id, spawn,
-          isHost: true, started: false,
+          isHost: true, started: false, settings: room.settings,
           players: [...room.players.values()].map(publicPlayer),
           scoreboard: scoreboard(room)
         });
@@ -390,7 +419,7 @@ export function startLanGame(server, opts = {}) {
         syncBots(room); // humano entrou: bot excedente sai antes da resposta
         send(ws, {
           type: 'joined', code, id: player.id, spawn,
-          isHost: player.id === room.hostId, started: room.started,
+          isHost: player.id === room.hostId, started: room.started, settings: room.settings,
           players: [...room.players.values()].map(publicPlayer),
           scoreboard: scoreboard(room)
         });
@@ -464,6 +493,7 @@ export function startLanGame(server, opts = {}) {
         player.sliding = !!msg.sliding;
         player.weapon = Math.max(0, Math.min(8, Math.floor(Number(msg.weapon) || 0)));
         if (SKIN_IDS.includes(msg.skin)) player.skin = msg.skin;
+        if (msg.accessories) player.accessories = sanitizeAccessories(msg.accessories);
         broadcast(room, { type: 'state', ...publicPlayer(player) }, player.id);
         return;
       }
@@ -475,6 +505,12 @@ export function startLanGame(server, opts = {}) {
         const from = vec3(msg.from, [player.x, player.y + 1.6, player.z]);
         const end = vec3(msg.end, from);
         broadcast(room, { type: 'shot', id: player.id, from, end, weapon: player.weapon }, player.id);
+        return;
+      }
+
+      if (msg.type === 'emote') {
+        const emote = ['wave', 'dance', 'jump'].includes(msg.emote) ? msg.emote : null;
+        if (emote) broadcast(room, { type: 'emote', id: player.id, emote });
         return;
       }
 

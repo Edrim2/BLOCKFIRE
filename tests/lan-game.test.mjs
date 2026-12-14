@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import WebSocket from 'ws';
-import { startLanGame, sanitizeName, clampDamage, pickSpawn } from '../server/lan-game.mjs';
+import { startLanGame, sanitizeName, clampDamage, pickSpawn, sanitizeAccessories, sanitizeRoomSettings } from '../server/lan-game.mjs';
 
 function open(url) {
   return new Promise((resolve, reject) => {
@@ -46,6 +46,20 @@ test('helpers do LAN: nome, dano e nascimento', () => {
   assert.equal(clampDamage('abc'), 0);
   const i = pickSpawn([{ x: -120, z: -120 }, { x: 120, z: 120 }]);
   assert.ok(i >= 0 && i < 8);
+
+  // Configurações da sala validadas (limites e padrões)
+  assert.deepEqual(sanitizeRoomSettings({ matchKills: 10, matchMs: 180000, botTarget: 2 }),
+    { matchKills: 10, matchMs: 180000, botTarget: 2 });
+  assert.deepEqual(sanitizeRoomSettings({ matchKills: 999, matchMs: 1, botTarget: 99 }),
+    { matchKills: 30, matchMs: 60000, botTarget: 8 });
+  assert.deepEqual(sanitizeRoomSettings(null), { matchKills: 15, matchMs: 300000, botTarget: 4 });
+
+  // Acessórios: só ids conhecidos no slot certo
+  assert.deepEqual(
+    sanitizeAccessories({ chapeu: 'capacete', rosto: 'oculos', costas: 'asa' }),
+    { chapeu: 'capacete', rosto: 'oculos', costas: null }
+  );
+  assert.deepEqual(sanitizeAccessories(null), { chapeu: null, rosto: null, costas: null });
 });
 
 test('online LAN: sala, posição, dano, morte, placar e renascimento', async () => {

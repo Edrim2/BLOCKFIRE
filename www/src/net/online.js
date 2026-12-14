@@ -119,8 +119,15 @@ export class OnlineClient {
     });
   }
 
-  createRoom(name) {
-    return this.request({ type: 'create', name }, 'created');
+  createRoom(name, settings) {
+    return this.request({ type: 'create', name, settings }, 'created');
+  }
+
+  // Emote físico (acenar/dançar/pular): o servidor repassa para a sala.
+  sendEmote(emote) {
+    if (['wave', 'dance', 'jump'].includes(emote)) {
+      this.send({ type: 'emote', emote });
+    }
   }
 
   joinRoom(code, name) {

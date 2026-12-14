@@ -103,8 +103,9 @@ export class WanClient {
     this._matchStarted = false;
     this._matchEnded = false;
     this._startedAt = 0;
-    this.matchKills = opts.matchKills ?? 15;
-    this.matchMs = opts.matchMs ?? 5 * 60 * 1000;
+    this.matchKills = opts.settings?.matchKills ?? opts.matchKills ?? 15;
+    this.matchMs = opts.settings?.matchMs ?? opts.matchMs ?? 5 * 60 * 1000;
+    this.botTarget = opts.settings?.botTarget ?? opts.botTarget ?? BOT_TARGET_PLAYERS;
     this._botTimer = null;
     this._botSeq = 0;
     this._selfX = 0;
@@ -206,6 +207,7 @@ export class WanClient {
       spawn,
       isHost: true,
       started: false,
+      settings: this._roomSettings(),
       players: [...this.players.values()]
         .filter((p) => p.id !== this.id)
         .map((p) => ({ id: p.id, name: p.name, alive: p.alive, skin: p.skin })),
@@ -258,6 +260,7 @@ export class WanClient {
         code: this.code,
         spawn: player.spawn,
         started: this._matchStarted,
+        settings: this._roomSettings(),
         players: joinedPlayers,
         scoreboard: this._scoreboard()
       });
@@ -366,6 +369,7 @@ export class WanClient {
         spawn: msg.spawn || WAN_SPAWNS[0],
         isHost: false,
         started: !!msg.started,
+        settings: msg.settings || null,
         players: msg.players || [],
         scoreboard: msg.scoreboard || this._scoreboard()
       };
@@ -406,6 +410,8 @@ export class WanClient {
       this.emit('scoreboard', { players: msg.players || [] });
     } else if (msg.kind === 'chat') {
       this.emit('chat', { id: from, text: msg.text });
+    } else if (msg.kind === 'emote') {
+      this.emit('emote', { id: from, emote: msg.emote });
     } else if (msg.kind === 'shot') {
       this.emit('shot', { id: from, from: msg.shotFrom, end: msg.end });
     } else if (msg.kind === 'hit') {
@@ -548,11 +554,15 @@ export class WanClient {
     this._hostBroadcast({ kind: 'player-left', id: bot.id }, exceptPeer);
   }
 
-  // Mantém BOT_TARGET_PLAYERS no total: adiciona bot se faltar gente,
+  _roomSettings() {
+    return { matchKills: this.matchKills, matchMs: this.matchMs, botTarget: this.botTarget };
+  }
+
+  // Mantém botTarget no total: adiciona bot se faltar gente,
   // remove bot se entrou humano demais. Só roda no host.
   _syncBots(exceptPeer = null) {
     if (!this.isHost) return;
-    while (this.players.size < BOT_TARGET_PLAYERS) {
+    while (this.players.size < this.botTarget) {
       const bot = this._makeBot();
       this.emit('player-joined', {
         player: { id: bot.id, name: bot.name },
@@ -560,7 +570,7 @@ export class WanClient {
       });
       this._hostBroadcast({ kind: 'player-joined', player: { id: bot.id, name: bot.name } }, exceptPeer);
     }
-    while (this.players.size > BOT_TARGET_PLAYERS) {
+    while (this.players.size > this.botTarget) {
       const bot = [...this.players.values()].find((p) => p.bot);
       if (!bot) break;
       this._removeBot(bot, exceptPeer);
@@ -691,8 +701,17 @@ export class WanClient {
     return this._joined;
   }
 
-  async createRoom(name) {
+  async createRoom(name, settings) {
     if (name) this.name = sanitizeName(name);
+    if (settings && !this._joined) {
+      const clamp = (v, min, max, def) => {
+        const n = Math.round(Number(v));
+        return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
+      };
+      this.matchKills = clamp(settings.matchKills, 5, 30, this.matchKills);
+      this.matchMs = clamp(settings.matchMs, 60000, 900000, this.matchMs);
+      this.botTarget = clamp(settings.botTarget, 0, MAX_WAN_PLAYERS, this.botTarget);
+    }
     if (!this._joined) await this._startHost();
     return this._joined;
   }
@@ -745,6 +764,13 @@ export class WanClient {
     this._broadcast({ kind: 'scoreboard', from: this.id, players: board });
     this.emit('match-reset', { spawns });
     this._broadcast({ kind: 'match-reset', from: this.id, spawns });
+  }
+
+  // Emote físico (acenar/dançar/pular): os outros animam o avatar local deles.
+  sendEmote(emote) {
+    if (!['wave', 'dance', 'jump'].includes(emote)) return;
+    this.emit('emote', { id: this.id, emote });
+    this._broadcast({ kind: 'emote', from: this.id, emote });
   }
 
   // Chat rápido: frase curta pré-pronta (eco local + repasse pela rede).

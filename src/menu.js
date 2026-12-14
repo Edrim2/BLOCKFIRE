@@ -3,7 +3,8 @@
 // Mata-mata online (Wi-Fi/LAN) abre a tela de sala quando o servidor está no ar.
 
 import {
-  SKINS, WEAPON_SKINS, ATTACHMENTS, addXP, canPrestige, equipSkin, equipWeaponSkin, equippedAttachments,
+  SKINS, WEAPON_SKINS, ATTACHMENTS, ACCESSORIES, addXP, canPrestige, equipAccessory, equipSkin,
+  equipWeaponSkin, equippedAccessories, equippedAttachments,
   equippedSkin, equippedWeaponSkin, getProgress, prestigeUp, toggleAttachment
 } from './progression.js';
 import { claimMission, claimableCount, getMissions } from './missions.js';
@@ -274,6 +275,26 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
             </button>
           </div>
 
+          <div class="bf-net-label">CONFIG DA SALA (só quem cria)</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <select id="bf-room-mins" class="bf-net-input" style="flex:1;text-transform:none;min-width:100px;">
+              <option value="180000">3 min</option>
+              <option value="300000" selected>5 min</option>
+              <option value="600000">10 min</option>
+            </select>
+            <select id="bf-room-kills" class="bf-net-input" style="flex:1;text-transform:none;min-width:100px;">
+              <option value="10">10 abates</option>
+              <option value="15" selected>15 abates</option>
+              <option value="25">25 abates</option>
+            </select>
+            <select id="bf-room-bots" class="bf-net-input" style="flex:1;text-transform:none;min-width:100px;">
+              <option value="0">Sem bots</option>
+              <option value="2">2 no total</option>
+              <option value="4" selected>4 no total</option>
+              <option value="8">Sala cheia (8)</option>
+            </select>
+          </div>
+
           <div class="bf-net-sub" id="bf-lan-panel">
             <p>Todo mundo precisa estar no <b>mesmo Wi-Fi</b>. O servidor roda com
             <b>npm run lan</b> em algum aparelho da rede; no APK, preencha o IP do host abaixo.</p>
@@ -332,6 +353,10 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
           <p>Equipe vários ao mesmo tempo: eles deixam o tiro mais preciso, o recuo menor
           e a recarga mais rápida. Desbloqueie subindo de nível.</p>
           <div class="bf-skins-grid" id="bf-att-grid"></div>
+          <h3>ACESSÓRIOS DO PERSONAGEM</h3>
+          <p>Chapéu, rosto e costas combináveis com qualquer skin — os amigos veem no online.
+          Toque num acessório bloqueado para prová-lo no boneco.</p>
+          <div class="bf-skins-grid" id="bf-acc-grid"></div>
           <button class="bf-back" id="bf-skins-back">VOLTAR</button>
         </div>
       </div>
@@ -492,7 +517,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
     attGrid.replaceChildren();
     const equippedAtt = new Set(equippedAttachments().map((a) => a.id));
     for (const att of ATTACHMENTS) {
-      const unlocked = p.level >= att.level;
+      const unlocked = p.bestLevel >= att.level;
       const equipped = equippedAtt.has(att.id);
       const card = document.createElement('button');
       card.type = 'button';
@@ -520,6 +545,45 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
         });
       }
       attGrid.appendChild(card);
+    }
+
+    // Acessórios do personagem: um por slot, combináveis com qualquer skin
+    const accGrid = root.querySelector('#bf-acc-grid');
+    accGrid.replaceChildren();
+    const equippedAcc = equippedAccessories();
+    const SLOT_LABEL = { chapeu: 'Chapéu', rosto: 'Rosto', costas: 'Costas' };
+    for (const att of ACCESSORIES) {
+      const unlocked = p.bestLevel >= att.level;
+      const equipped = equippedAcc[att.slot] === att.id;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'bf-skin-card' + (equipped ? ' on' : '') + (unlocked ? '' : ' locked');
+      const name = document.createElement('span');
+      name.className = 'bf-skin-name';
+      name.textContent = att.name;
+      const desc = document.createElement('span');
+      desc.className = 'bf-skin-req';
+      desc.style.color = '#fff';
+      desc.textContent = SLOT_LABEL[att.slot] || att.slot;
+      const req = document.createElement('span');
+      req.className = 'bf-skin-req';
+      req.textContent = equipped
+        ? 'EQUIPADO ✓ (toque p/ tirar)'
+        : unlocked
+          ? 'TOQUE PARA EQUIPAR'
+          : `🔒 NÍVEL ${att.level}`;
+      card.append(name, desc, req);
+      card.addEventListener('click', () => {
+        // Prova no boneco primeiro (bloqueado: só prova, não equipa)
+        const tryAcc = { ...equippedAccessories(), [att.slot]: att.id };
+        onSkinPreview?.(true, equippedSkin().id, tryAcc);
+        if (unlocked) {
+          equipAccessory(att.id);
+          buildSkinCards();
+          onSkinPreview?.(true, equippedSkin().id, equippedAccessories());
+        }
+      });
+      accGrid.appendChild(card);
     }
   };
 
@@ -754,13 +818,20 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
     return true;
   };
 
+  const readRoomSettings = () => ({
+    matchMs: Number(root.querySelector('#bf-room-mins')?.value) || 300000,
+    matchKills: Number(root.querySelector('#bf-room-kills')?.value) || 15,
+    botTarget: Number(root.querySelector('#bf-room-bots')?.value) || 4
+  });
+
   root.querySelector('#bf-host-btn').addEventListener('click', () => {
     if (faltaHost()) return;
     setOnlineStatus('Criando a sala…');
     onOnline?.({
       action: 'create',
       name: nameInput.value.trim() || 'JOGADOR',
-      host: hostAddrInput.value.trim()
+      host: hostAddrInput.value.trim(),
+      settings: readRoomSettings()
     });
   });
   root.querySelector('#bf-join-btn').addEventListener('click', () => {
@@ -801,7 +872,8 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
     setOnlineStatus('Criando a sala pela internet…');
     onOnline?.({
       action: 'create-wan',
-      name: nameInput.value.trim() || 'JOGADOR'
+      name: nameInput.value.trim() || 'JOGADOR',
+      settings: readRoomSettings()
     });
   });
   root.querySelector('#bf-wan-join-btn').addEventListener('click', () => {

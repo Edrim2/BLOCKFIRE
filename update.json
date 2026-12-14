@@ -1,5 +1,5 @@
 {
-  "version": "1.6.2",
-  "changelog": "Correção: botão Personagem/Skins da tela inicial agora abre mesmo se a prévia 3D falhar (a tela abria depois da prévia e travava)",
-  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v1.6.2/BLOCKFIRE-v1.6.2.apk"
+  "version": "1.7.0",
+  "changelog": "Acessórios separáveis do personagem (chapéu/rosto/costas combináveis), prévia 3D interativa (arrastar e zoom), emotes físicos no online e sala customizável pelo host (tempo/abates/bots)",
+  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v1.7.0/BLOCKFIRE-v1.7.0.apk"
 }

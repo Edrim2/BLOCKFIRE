@@ -6,7 +6,7 @@ import { Weapon, setVolume, jingleSound, remoteShotSound } from './weapons.js';
 import { createSnowfall, startDomSnow } from './christmas.js';
 import { OnlineClient } from './net/online.js';
 import { WanClient } from './net/wan.js';
-import { addXP, attachmentMultipliers, equippedSkin, equippedWeaponSkin } from './progression.js';
+import { addXP, attachmentMultipliers, equippedAccessories, equippedSkin, equippedWeaponSkin } from './progression.js';
 import { RemotePlayers } from './net/remote-players.js';
 import { Zombies } from './zombies.js';
 import { Enemies } from './enemies.js';
@@ -417,6 +417,9 @@ createDevPanel({
   onSkinChange: (skin) => { weapon.setSkinAccent?.(skin.trim); weapon.setCharacterFx?.(skin.fx); },
   onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color, skin.id),
   onAttachmentsChange: () => applyAttachments(),
+  onAccessoriesChange: () => {
+    if (skinPreviewRaf) setSkinPreview(true, equippedSkin().id, equippedAccessories());
+  },
   onHeal: () => { state.hp = 100; },
   onGodMode: (on) => { devGodMode = on; if (on) state.hp = 100; },
   onAmmo: (on) => { devAmmo = on; if (on) refillAmmoDev(); },
@@ -579,6 +582,7 @@ let lobbyWaitEl = null;
 let lobbyCode = '';
 let lobbyIsHost = false;
 let lobbyHostAddr = '';
+let lobbySettings = null;
 let onlinePlayerName = 'JOGADOR';
 let reconnecting = false;
 let reconnectEl = null;
@@ -668,9 +672,11 @@ function showLobby(code, isHost, isWan) {
   lobbyCode = code || '';
   lobbyIsHost = !!isHost;
   lobbyEl.querySelector('#lobby-code').textContent = lobbyCode;
-  lobbyEl.querySelector('#lobby-mode').textContent = isWan
-    ? 'INTERNET · CADA UM NO SEU WI-FI'
-    : 'MESMO WI-FI (LAN)';
+  lobbyEl.querySelector('#lobby-mode').textContent =
+    (isWan ? 'INTERNET · CADA UM NO SEU WI-FI' : 'MESMO WI-FI (LAN)') +
+    (lobbySettings
+      ? ` · ${Math.round(lobbySettings.matchMs / 60000)} min · ${lobbySettings.matchKills} abates`
+      : '');
   lobbyStartBtn.style.display = lobbyIsHost ? 'block' : 'none';
   lobbyWaitEl.textContent = lobbyIsHost
     ? 'Você é o host: passe o código aos amigos e toque em COMEÇAR quando estiverem prontos.'
@@ -837,6 +843,22 @@ function ensureChatUI() {
   });
   chatForm.append(chatInput, chatSend);
   chatMenuEl.appendChild(chatForm);
+
+  const emoteRow = document.createElement('div');
+  emoteRow.style.cssText = 'display:flex;gap:6px;';
+  for (const [label, emote] of [['👋 Acenar', 'wave'], ['💃 Dançar', 'dance'], ['⬆️ Pular', 'jump']]) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.style.cssText =
+      'flex:1;border:0;border-radius:8px;padding:9px 6px;background:#5b2ee5;color:#fff;' +
+      'font:800 12px system-ui,Arial,sans-serif;cursor:pointer;';
+    b.addEventListener('click', () => {
+      onlineClient?.sendEmote?.(emote);
+      chatMenuEl.style.display = 'none';
+    });
+    emoteRow.appendChild(b);
+  }
+  chatMenuEl.appendChild(emoteRow);
 
   for (const phrase of CHAT_PHRASES) {
     const btn = document.createElement('button');
@@ -1120,7 +1142,7 @@ let skinPreviewRaf = 0;
 let skinPreviewLast = 0;
 let skinPreviewYaw = 0;
 
-function setSkinPreview(open, skinId) {
+function setSkinPreview(open, skinId, accessories) {
   if (!open) {
     if (skinPreviewRaf) cancelAnimationFrame(skinPreviewRaf);
     skinPreviewRaf = 0;
@@ -1140,14 +1162,48 @@ function setSkinPreview(open, skinId) {
     dir.position.set(2, 4, 3);
     scene.add(dir);
     const stub = new RemotePlayers(THREE, scene);
-    skinPreview = { renderer, scene, camera, stub, canvas, w: 0, h: 0 };
+    skinPreview = { renderer, scene, camera, stub, canvas, w: 0, h: 0, dist: 4.4, yawOff: 0 };
+    // Arrastar gira o boneco; rolagem/pinça aproxima e afasta a câmera
+    const pointers = new Map();
+    let pinchD = 0;
+    canvas.style.touchAction = 'none';
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture?.(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId) || !skinPreview) return;
+      const prev = pointers.get(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) {
+        skinPreview.yawOff += (e.clientX - prev.x) * 0.012;
+      } else if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinchD) skinPreview.dist = Math.max(2.6, Math.min(7, skinPreview.dist + (pinchD - d) * 0.01));
+        pinchD = d;
+      }
+    });
+    const endPointer = (e) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinchD = 0;
+    };
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (skinPreview) {
+        skinPreview.dist = Math.max(2.6, Math.min(7, skinPreview.dist + Math.sign(e.deltaY) * 0.3));
+      }
+    }, { passive: false });
   }
   const { stub } = skinPreview;
+  const accNow = accessories || equippedAccessories();
   if (!stub.map.get(777)) {
-    stub.add({ id: 777, name: 'VOCÊ', x: 0, y: 0, z: 0, yaw: 0, skin: equippedSkin().id });
+    stub.add({ id: 777, name: 'VOCÊ', x: 0, y: 0, z: 0, yaw: 0, skin: equippedSkin().id, accessories: accNow });
   }
-  if (skinId) {
-    stub.applyState({ id: 777, skin: skinId, x: 0, y: 0, z: 0, yaw: 0, alive: true });
+  if (skinId || accessories) {
+    stub.applyState({ id: 777, skin: skinId || equippedSkin().id, accessories: accNow, x: 0, y: 0, z: 0, yaw: 0, alive: true });
   }
   if (skinPreviewRaf) return;
   skinPreviewLast = performance.now();
@@ -1171,14 +1227,16 @@ function setSkinPreview(open, skinId) {
     const avatar = pv.stub.map.get(777);
     if (avatar) {
       skinPreviewYaw += dt * 0.7;
-      avatar.group.rotation.y = skinPreviewYaw;
+      avatar.group.rotation.y = skinPreviewYaw + (pv.yawOff || 0);
     }
+    pv.camera.position.set(0, 1.7, pv.dist || 4.4);
+    pv.camera.lookAt(0, 1.05, 0);
     pv.renderer.render(pv.scene, pv.camera);
   };
   skinPreviewRaf = requestAnimationFrame(tick);
 }
 
-async function startOnline({ action, code, host, name }) {
+async function startOnline({ action, code, host, name, settings: roomSettings }) {
   mode = 'online';
   stopMenuSnow();
   csMode.exit();
@@ -1204,7 +1262,7 @@ async function startOnline({ action, code, host, name }) {
       ? 'Conectando pela internet (o host coordena a sala)…'
       : 'Conectando ao servidor Wi-Fi…');
     onlineClient = isWan
-      ? new WanClient({ action, code, name })
+      ? new WanClient({ action, code, name, settings: roomSettings })
       : new OnlineClient({ host });
     onlineClient.on('state', (m) => {
       if (m.id !== onlineId) remotePlayers.applyState(m);
@@ -1268,6 +1326,12 @@ async function startOnline({ action, code, host, name }) {
       showResults(m.winnerId);
     });
     onlineClient.on('match-reset', (m) => resetOnlineAfterMatch(m.spawns));
+    onlineClient.on('emote', (m) => {
+      const a = remotePlayers.map.get(m.id);
+      if (a) { a.emote = m.emote; a.emoteT = 0; }
+      const emoji = { wave: '👋', dance: '💃', jump: '⬆️' }[m.emote];
+      if (emoji && m.id !== onlineId) showChatBubble(m.id, emoji);
+    });
     onlineClient.on('chat', (m) => {
       const name = m.id === onlineId
         ? 'Você'
@@ -1290,11 +1354,12 @@ async function startOnline({ action, code, host, name }) {
 
     await onlineClient.connect();
     const joined = (action === 'create' || action === 'create-wan')
-      ? await onlineClient.createRoom(name)
+      ? await onlineClient.createRoom(name, roomSettings)
       : await onlineClient.joinRoom(code, name);
 
     onlineId = joined.id;
     lobbyCode = joined.code;
+    lobbySettings = joined.settings || null;
     onlineScores = joined.scoreboard || [];
     for (const p of joined.players || []) {
       if (p.id !== onlineId) remotePlayers.add(p);
@@ -1474,7 +1539,8 @@ function updateHud() {
 
   const elapsed = started && matchStart ? Math.floor((performance.now() - matchStart) / 1000) : 0;
   // No online o relógio conta para baixo até o fim da partida (5:00)
-  const secs = mode === 'online' ? Math.max(0, 300 - elapsed) : elapsed;
+  const onlineTotal = Math.round((lobbySettings?.matchMs || 300000) / 1000);
+  const secs = mode === 'online' ? Math.max(0, onlineTotal - elapsed) : elapsed;
   const mm = String(Math.floor(secs / 60)).padStart(2, '0');
   const ss = String(secs % 60).padStart(2, '0');
   timerEl.textContent = `${mm}:${ss}`;
@@ -1629,7 +1695,8 @@ function loop(now) {
             sliding: player.isSliding,
             walking: sp > 0.8,
             weapon: weapon.index,
-            skin: equippedSkin().id
+            skin: equippedSkin().id,
+            accessories: equippedAccessories()
           });
         }
       }
