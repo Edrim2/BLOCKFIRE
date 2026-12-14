@@ -159,7 +159,7 @@ const showView = (view, root) => {
   if (achView) achView.classList.toggle('on', view === 'ach');
 };
 
-export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeaponSkinChange, onAttachmentsChange, onSkinPreview }) {
+export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeaponSkinChange, onAttachmentsChange, onSkinPreview, onWeaponEditor }) {
   if (!document.querySelector('#bf-menu-style')) {
     const style = document.createElement('style');
     style.id = 'bf-menu-style';
@@ -838,18 +838,8 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
   root.querySelector('#bf-back').addEventListener('click', () => showView('home', root));
   root.querySelector('#bf-cfg').addEventListener('click', () => onSettings?.());
 
-  // MODIFICAR ARMA: abre a personalização (pintura/acessórios) já rolada
-  // até a parte da arma, na tela PERSONAGEM / SKINS.
-  root.querySelector('#bf-mod-arma').addEventListener('click', () => {
-    showView('skins', root);
-    try {
-      buildSkinCards();
-      onSkinPreview?.(true, equippedSkin().id);
-    } catch (err) {
-      console.warn('Tela de skins:', err);
-    }
-    root.querySelector('#bf-ws-grid')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
-  });
+  // MODIFICAR ARMA: editor ao vivo (posição do modelo, tiro, pente...)
+  root.querySelector('#bf-mod-arma').addEventListener('click', () => onWeaponEditor?.());
   root.querySelector('#bf-mapa-btn').addEventListener('click', () => {
     alert('MAPA DA CIDADE\\n400 × 400 com ruas em grade, prédios com interior (porta, móveis), favela e posto de gasolina.\\nNos modos online e por equipes o minimapa mostra pontos coloridos e a zona.');
   });

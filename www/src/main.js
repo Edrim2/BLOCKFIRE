@@ -23,6 +23,7 @@ import { applyHudLayout, createHudEditor } from './hud-editor.js';
 import { createNexoraAssistant } from './nexora/assistant.js';
 import { assertDevAccess } from './devgate.js';
 import { createDevPanel } from './devpanel.js';
+import { createWeaponEditor } from './weapon-editor.js';
 import { setMusicEnabled, setMusicVolume, startMusicOnFirstGesture } from './music.js';
 import { recordMetric } from './missions.js';
 import { recordAchievementMetric, syncAchievements as syncAchievementState } from './achievements.js';
@@ -426,8 +427,13 @@ const mainMenu = createMenu({
   onAttachmentsChange: () => applyAttachments(),
   onSkinPreview: (open, skinId) => {
     try { setSkinPreview(open, skinId); } catch (err) { console.warn('Prévia de skin:', err); }
-  }
+  },
+  onWeaponEditor: () => weaponEditor.open()
 });
+
+// Editor de arma (MODIFICAR ARMA): carrega os ajustes salvos e abre o painel
+const weaponEditor = createWeaponEditor(weapon);
+weapon.loadWeaponTuning();
 
 // Missões: dano/cabeça/utilitários direto da arma (vale em todo modo)
 weapon.onPlayerHitEnemy = (head, damage, killed) => {

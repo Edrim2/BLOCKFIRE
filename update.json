@@ -1,5 +1,5 @@
 {
-  "version": "2.5.2",
-  "changelog": "Botão MODIFICAR ARMA de volta na tela inicial (embaixo do CONFIG), abrindo direto a personalização de pintura e acessórios; o bloco MAPA agora mostra as informações do mapa",
-  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.5.2/BLOCKFIRE-v2.5.2.apk"
+  "version": "2.5.3",
+  "changelog": "MODIFICAR ARMA agora é um editor ao vivo: posição/tamanho do modelo na tela, dano, cadência, dispersão, alcance, pente, recarga, recuo e projéteis por tiro, por arma, salvos no aparelho com restaurar padrão",
+  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.5.3/BLOCKFIRE-v2.5.3.apk"
 }

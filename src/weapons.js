@@ -342,6 +342,30 @@ const PRESETS = [
   }
 ];
 
+// ---------- Editor de arma (MODIFICAR ARMA) ----------
+// Campos ajustáveis ao vivo e salvos no aparelho, por arma.
+export const TUNING_SHOT_FIELDS = [
+  { key: 'damage', label: 'Dano', min: 5, max: 150, step: 5 },
+  { key: 'fireRate', label: 'Cadência (s entre tiros)', min: 0.04, max: 1.2, step: 0.01 },
+  { key: 'spread', label: 'Dispersão', min: 0, max: 0.15, step: 0.005 },
+  { key: 'range', label: 'Alcance (m)', min: 10, max: 180, step: 5 },
+  { key: 'mag', label: 'Pente (balas)', min: 1, max: 100, step: 1 },
+  { key: 'reload', label: 'Recarga (s)', min: 0.2, max: 5, step: 0.1 },
+  { key: 'recoil', label: 'Recuo', min: 0, max: 0.3, step: 0.01 },
+  { key: 'pellets', label: 'Projéteis por tiro', min: 1, max: 12, step: 1 }
+];
+
+export const TUNING_VM_FIELDS = [
+  { key: 'x', label: 'Modelo: posição X', min: -0.6, max: 0.6, step: 0.01 },
+  { key: 'y', label: 'Modelo: posição Y', min: -0.5, max: 0.5, step: 0.01 },
+  { key: 'z', label: 'Modelo: posição Z', min: -1.2, max: 0.2, step: 0.01 },
+  { key: 's', label: 'Modelo: tamanho', min: 0.5, max: 1.8, step: 0.05 }
+];
+
+const TUNING_KEY = 'blockfire-weapon-tuning';
+// Valores originais de cada arma (para RESTAURAR)
+const presetBackup = new Map();
+
 const BEAM_CORE = 0xfff6c8;
 
 export class Weapon {
@@ -427,6 +451,8 @@ this.shotgunReloading = false;
     // Armas liberadas: null = todas (outros modos); no CS só as compradas
     this.allowed = null;
     this.potatoMode = false;
+    // Ajuste do modelo da arma na tela (painel MODIFICAR ARMA)
+    this.viewmodel = { x: 0, y: 0, z: 0, s: 1 };
 
     // Efeito de partícula da skin (lava, neve, brasas...): tema da pintura
     // da arma tem prioridade; sem pintura, vale o tema da skin do personagem
@@ -817,6 +843,93 @@ setAttachments({ spread = 1, recoil = 1, reload = 1 } = {}) {
   this.attachRecoilMul = recoil;
   this.attachReloadMul = reload;
 }
+
+  // ---------- Editor de arma: ajustes ao vivo salvos no aparelho ----------
+
+  tunableWeapons() {
+    return PRESETS.map((p, index) => ({ index, name: p.name }))
+      .filter(({ index }) => !PRESETS[index].utilityType);
+  }
+
+  getWeaponTuning(index) {
+    const p = PRESETS[index];
+    if (!p) return null;
+    const out = { vm: { ...this.viewmodel } };
+    for (const field of TUNING_SHOT_FIELDS) out[field.key] = p[field.key];
+    return out;
+  }
+
+  setWeaponTuning(index, key, value, save = true) {
+    const p = PRESETS[index];
+    if (!p) return false;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return false;
+    const vmField = TUNING_VM_FIELDS.find((field) => field.key === key);
+    if (vmField) {
+      this.viewmodel[key] = Math.max(vmField.min, Math.min(vmField.max, n));
+    } else {
+      const field = TUNING_SHOT_FIELDS.find((f) => f.key === key);
+      if (!field) return false;
+      if (!presetBackup.has(index)) presetBackup.set(index, { ...p });
+      p[key] = Math.max(field.min, Math.min(field.max, n));
+      // Pente menor que a munição atual: corta o excesso
+      if (key === 'mag' && this.index === index) {
+        this.ammo = Math.min(this.ammo, Math.max(1, Math.round(p.mag)));
+      }
+    }
+    if (save) this.saveWeaponTuning();
+    return true;
+  }
+
+  resetWeaponTuning(index) {
+    const backup = presetBackup.get(index);
+    if (backup) Object.assign(PRESETS[index], backup);
+    this.viewmodel = { x: 0, y: 0, z: 0, s: 1 };
+    if (this.index === index) this.buildModel(this.preset);
+    this.saveWeaponTuning();
+  }
+
+  saveWeaponTuning() {
+    const data = { presets: {}, viewmodel: { ...this.viewmodel } };
+    for (const [index, backup] of presetBackup) {
+      const patch = {};
+      for (const field of TUNING_SHOT_FIELDS) {
+        if (PRESETS[index][field.key] !== backup[field.key]) {
+          patch[field.key] = PRESETS[index][field.key];
+        }
+      }
+      if (Object.keys(patch).length) data.presets[index] = patch;
+    }
+    try {
+      localStorage.setItem(TUNING_KEY, JSON.stringify(data));
+    } catch {
+      // sem armazenamento: o ajuste vale só nesta sessão
+    }
+  }
+
+  loadWeaponTuning() {
+    try {
+      const data = JSON.parse(localStorage.getItem(TUNING_KEY) || '{}');
+      for (const [rawIndex, patch] of Object.entries(data.presets || {})) {
+        const index = Number(rawIndex);
+        if (!PRESETS[index]) continue;
+        if (!presetBackup.has(index)) presetBackup.set(index, { ...PRESETS[index] });
+        for (const field of TUNING_SHOT_FIELDS) {
+          if (Number.isFinite(Number(patch[field.key]))) {
+            PRESETS[index][field.key] = Number(patch[field.key]);
+          }
+        }
+      }
+      for (const field of TUNING_VM_FIELDS) {
+        if (Number.isFinite(Number(data.viewmodel?.[field.key]))) {
+          this.viewmodel[field.key] = Number(data.viewmodel[field.key]);
+        }
+      }
+      if (this.preset) this.buildModel(this.preset);
+    } catch {
+      // ajuste salvo inválido: ignora
+    }
+  }
 
 // Pintura da arma (skin desbloqueável): troca a cor do corpo das armas de
 // fogo, redesenha o modelo atual e liga o efeito de partícula da pintura.
@@ -2517,6 +2630,11 @@ updateModel() {
       this.pull + this.shotKick
   );
 
+  // Ajuste do jogador (MODIFICAR ARMA): desloca o modelo na tela
+  base.x += this.viewmodel?.x || 0;
+  base.y += this.viewmodel?.y || 0;
+  base.z += this.viewmodel?.z || 0;
+
   base.applyMatrix4(this.camera.matrixWorld);
   this.model.position.copy(base);
 
@@ -2548,7 +2666,8 @@ updateModel() {
     -removeMag * 0.025 + insertMag * 0.015
   );
 
-  this.weaponGroup.quaternion.copy(kickQ);
+ this.weaponGroup.quaternion.copy(kickQ);
+  if (this.viewmodel?.s) this.weaponGroup.scale.setScalar(this.viewmodel.s);
 
   this.weaponGroup.rotation.x +=
     removeMag * 0.75 +
