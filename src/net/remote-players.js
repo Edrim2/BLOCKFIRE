@@ -314,6 +314,12 @@ export class RemotePlayers {
   }
 
   _animateAvatarFx(a, dt, time) {
+    // Modo Leve: sem efeitos de partícula nos avatares (economia de CPU)
+    if (this.lowFx) {
+      if (a.fxPoints) a.fxPoints.visible = false;
+      return;
+    }
+    if (a.fxPoints) a.fxPoints.visible = true;
     if (!a.fxPoints || !a.fxTheme) return;
     const theme = a.fxTheme;
     const attr = a.fxPoints.geometry.attributes.position;

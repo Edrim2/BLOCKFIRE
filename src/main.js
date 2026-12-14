@@ -76,7 +76,8 @@ const QUALITY = {
   medio: { cap: 1.25 },
   alto: { cap: 1.5 },
   auto: { cap: 1.5 },
-  batata: { cap: 0.6 }
+  batata: { cap: 0.6 },
+  leve: { cap: 0.5 }
 };
 
 // Automático: sobe/descendo a resolução conforme o FPS medido
@@ -86,18 +87,24 @@ let autoTier = 0;
 const settings = loadSettings();
 
 function applySettings(s) {
-  const isBatata = s.quality === 'batata';
+  // Modos de baixo custo: Batata (FPS) e Leve (aparelhos de 1 GB/Android 8)
+  const isLeve = s.quality === 'leve';
+  const isBatata = s.quality === 'batata' || isLeve;
   const q = s.quality === 'auto'
     ? { cap: AUTO_CAPS[autoTier] }
     : (QUALITY[s.quality] || QUALITY.alto);
-  // Modo Batata: visão curta de propósito (menos geometria na tela)
-  const view = isBatata ? Math.min(s.view || 200, 120) : (s.view || 200);
+  // Visão curta de propósito (menos geometria na tela); Leve é ainda menor
+  const maxView = isLeve ? 80 : 120;
+  const view = isBatata ? Math.min(s.view || 200, maxView) : (s.view || 200);
 
   controls.sensitivity = s.sens;
   setVolume(s.volume / 100);
-  setMusicEnabled(s.music !== 'nao');
+  // No Modo Leve a música fica desligada (economiza memória/CPU)
+  setMusicEnabled(!isLeve && s.music !== 'nao');
   setMusicVolume(s.volume / 100);
   weapon.setPotatoMode?.(isBatata);
+  // Leve: sem partículas/efeitos dos avatares remotos também
+  remotePlayers.lowFx = isLeve;
 
   camera.far = view;
   camera.updateProjectionMatrix();
@@ -107,8 +114,14 @@ function applySettings(s) {
   // O céu acompanha a distância de visão para não ficar cortado
   world.sky.scale.setScalar((view * 0.95) / 190);
 
-  // Batata ignora a escala escolhida: resolução mínima fixa
-  renderer.setPixelRatio(isBatata ? 0.6 : Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
+  // Batata/Leve ignoram a escala escolhida: resolução mínima fixa
+  renderer.setPixelRatio(isLeve ? 0.5 : isBatata ? 0.6 : Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
+
+  // Aviso único em aparelho com pouca memória (≤ 2 GB): sugere o Modo Leve
+  if (!isBatata && (navigator.deviceMemory || 99) <= 2 && !window._bfLowMemWarned) {
+    window._bfLowMemWarned = true;
+    setTimeout(() => showMsg('Aparelho com pouca memória: ligue Gráficos → 🍃 Modo Leve nas configurações.', 6000), 4000);
+  }
 
   // Acessibilidade: canhoto troca os lados; giroscópio opcional para mirar
   document.body.classList.toggle('bf-lefty', s.mao === 'canhoto');
@@ -1916,7 +1929,7 @@ function loop(now) {
   // Online: morto não anda nem atira, só espera o servidor renascer
   const onlineDown = mode === 'online' && !onlineAlive;
 
-  if (natalOn && settings.quality !== 'batata') snowfall.update(dt, camera);
+  if (natalOn && settings.quality !== 'batata' && settings.quality !== 'leve') snowfall.update(dt, camera);
 
   if (minimapEl) minimapEl.style.display = started ? 'block' : 'none';
 
@@ -2059,7 +2072,7 @@ function loop(now) {
     updateChatBubbles();
     // Minimapa: redesenha umas 10 vezes por segundo
     minimapT += dt;
-    if (minimapT >= (settings.quality === 'batata' ? 0.3 : 0.1)) {
+    if (minimapT >= (settings.quality === 'leve' ? 0.5 : settings.quality === 'batata' ? 0.3 : 0.1)) {
       minimapT = 0;
       drawMinimap();
     }

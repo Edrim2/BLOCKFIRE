@@ -123,7 +123,7 @@ export function createSettings({
   };
 
   // Botão de verificar atualização (mostra status na própria linha).
-  const GAME_VERSION = '2.3.0';
+  const GAME_VERSION = '2.4.0';
   let updateDownloadUrl = null;
   const updateStatus = el('div', 'margin-top:6px;font-size:12px;opacity:.85;min-height:16px;', `Versão atual: ${GAME_VERSION}`);
   const updateBtn = el(
@@ -268,7 +268,8 @@ export function createSettings({
     ['medio', 'Médio'],
     ['alto', 'Alto'],
     ['auto', 'Automático (por FPS)'],
-    ['batata', '🥔 Modo Batata']
+    ['batata', '🥔 Modo Batata'],
+    ['leve', '🍃 Modo Leve (1 GB de RAM / Android 8)']
   ]);
 
   select('scale', 'Resolução', [
@@ -294,7 +295,8 @@ export function createSettings({
   box.appendChild(el(
     'div',
     'font-size:12px;opacity:.75;margin:-6px 0 12px;',
-    'Desligar troca o mapa para o dia comum (céu, chão e árvores). O jogo recarrega sozinho para aplicar.'
+    'Desligar troca o mapa para o dia comum (céu, chão e árvores). O jogo recarrega sozinho para aplicar. ' +
+    'O Modo Leve (Gráficos) é para aparelhos antigos de 1 GB de RAM: resolução mínima, sem música/neve/efeitos.'
   ));
 
   select('music', 'Música', [

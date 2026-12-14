@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
-  "changelog": "Sistema de amizade online: painel JOGADORES nas configurações, pedido de amizade com notificação ACEITAR/RECUSAR no canto da tela, código pessoal de amigo e lista de amigos salva",
-  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.3.0/BLOCKFIRE-v2.3.0.apk"
+  "version": "2.4.0",
+  "changelog": "Extensão de compatibilidade: Modo Leve para aparelhos antigos (1 GB de RAM / Android 8) e build Legacy do Windows para o Windows 7",
+  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.4.0/BLOCKFIRE-v2.4.0.apk"
 }

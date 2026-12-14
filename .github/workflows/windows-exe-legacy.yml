@@ -1,0 +1,44 @@
+name: Build BLOCKFIRE Windows EXE (Legacy, Windows 7)
+
+# Extensão de compatibilidade: o Electron atual (45) exige Windows 10.
+# Para o Windows 7/8 a última linha que roda é o Electron 22, então este
+# workflow gera um EXE separado com ele. É um build legado: sem as
+# atualizações de segurança do Chromium novo.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+      - name: Install Electron 22 (last version for Windows 7)
+        run: npm install electron@22.3.27 --no-save
+
+      - name: Prepare game
+        run: npm run build
+
+      - name: Build Legacy EXE
+        run: npx electron-builder --win portable --publish never -c.electronVersion=22.3.27
+
+      - name: Upload Legacy EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: BLOCKFIRE-Windows-Legacy-Win7
+          path: dist/*.exe

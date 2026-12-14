@@ -1,6 +1,6 @@
 # BLOCKFIRE · Edição de Natal 🎄
 
-**Versão atual: 2.1.1**
+**Versão atual: 2.4.0**
 
 FPS 3D low-poly (estilo blocos) feito em JavaScript + [Three.js](https://threejs.org/),
 para **navegador, Android (APK) e Windows (EXE)**.
@@ -72,7 +72,8 @@ a cada push na branch `main`:
 |---|---|---|
 | `Build BLOCKFIRE APK` | `BLOCKFIRE-APK` | versão normal do jogador |
 | `Build BLOCKFIRE APK (DEV)` | `BLOCKFIRE-APK-DEV` | exige a senha de desenvolvedor |
-| `Build BLOCKFIRE Windows EXE` | `BLOCKFIRE-Windows` | build para Windows |
+| `Build BLOCKFIRE Windows EXE` | `BLOCKFIRE-Windows` | build para Windows 10+ |
+| `Build BLOCKFIRE Windows EXE (Legacy, Windows 7)` | `BLOCKFIRE-Windows-Legacy-Win7` | build legado com Electron 22 (Windows 7/8) |
 
 As páginas de **Releases** do GitHub publicam os APKs das versões estáveis nas duas
 variantes: normal e DEV.
@@ -295,6 +296,10 @@ O jogo salva perfil e progresso **localmente** (veja “Perfil e salvamento”):
 - **Passe de Temporada:** trilha mensal por “nível de carreira” (nível atual + 20 por
   prestígio), com faixas de XP e três pinturas de arma exclusivas do passe
   (**Céu, Floresta e Rosa Choque**). Resgates reiniciam a cada mês.
+- **Amizade online:** painel **JOGADORES** (Configurações, durante o online) lista quem
+  está na sala, mostra seu código pessoal de amigo e seus amigos salvos. O pedido de
+  amizade aparece no canto da tela do outro jogador com **ACEITAR/RECUSAR** e a lista
+  fica salva neste aparelho (`src/friends.js`).
 
 ## Personagem, skins e acessórios
 
@@ -364,10 +369,15 @@ O botão **▶ JOGAR RÁPIDO** no menu volta ao último modo usado.
 Em **CONFIG** (na tela inicial ou durante a partida):
 
 - sensibilidade, volume, resolução e distância de visão;
-- qualidade gráfica: **Baixo, Médio, Alto, Automático (por FPS)** e **🥔 Modo Batata**;
+- qualidade gráfica: **Baixo, Médio, Alto, Automático (por FPS)**, **🥔 Modo Batata** e
+  **🍃 Modo Leve (1 GB de RAM / Android 8)**;
   - **Automático**: mede o FPS e sobe/desperce a resolução em faixas;
   - **Batata**: resolução mínima, visão encurtada, sem neve/partículas/efeitos de skin
     e minimapa mais lento — feito para espremer FPS em aparelhos fracos;
+  - **Leve** (extensão de compatibilidade): tudo do Batata e mais — resolução 0,5,
+    visão de 80 m, música desligada, sem neve nem efeitos de partícula dos avatares
+    remotos e minimapa a cada 0,5 s. Para aparelhos antigos de pouca memória; em
+    aparelho com ≤ 2 GB o jogo sugere ligá-lo sozinho;
 - **Mostrar FPS**: contador opcional no HUD;
 - **Tema de Natal**: liga/desliga neve, decoração, céu/chão de inverno e gorros.
   Ao trocar, o jogo recarrega sozinho para remontar o mundo;
@@ -521,6 +531,27 @@ URL do cliente online, WAN/portão DEV, progresso/prestígio, missões, conquist
 efeitos de skin, música (constantes), zona do Squad, BR, Dominação/Equipes, Zumbis 2.0,
 Guerra e consistência de versão.
 
+## Requisitos e tamanhos
+
+Medidos no build da v2.3.0:
+
+| Build | Tamanho |
+|---|---|
+| APK (normal e DEV) | **~4,0 MB** (instala ocupando ~10 MB) |
+| EXE do Windows (artefato do Actions) | **~106 MB** (Electron portable) |
+| Navegador | 0 instalação (Three.js/PeerJS por CDN) |
+
+| | Mínimo | Médio | Recomendado |
+|---|---|---|---|
+| Android | Android 8+ com WebView atualizada, 1 GB RAM (Modo Leve), OpenGL ES 2.0, ~50 MB livres | Android 9–11, 3–4 GB RAM | Android 12+, 6–8 GB RAM |
+| Windows | Windows 7 (build **Legacy**), 1 GB RAM, 64-bit | Windows 10, 4–8 GB RAM | Windows 11, 8 GB+ RAM, GPU com WebGL |
+| Online | Wi-Fi na mesma rede (LAN) | Wi-Fi estável | Internet estável para “Wi-Fis diferentes” |
+
+O mínimo técnico do Android é `minSdk 22` (Android 5.1), mas na prática o jogo precisa de
+WebView moderna (WebGL, módulos ES e WebRTC no online) — Android 8+ é o alvo real.
+O Windows 7 só roda na build **Legacy** (Electron 22, Chromium antigo, sem as atualizações
+de segurança do Chromium novo).
+
 ## Limitações conhecidas
 
 - **Online pela internet:** não há servidor central nem matchmaking público; salas são
@@ -541,6 +572,10 @@ Guerra e consistência de versão.
   de_dust2 ainda não foi iniciada).
 - **Tema de Natal:** desligar o tema troca o mundo para o dia comum, mas é um tema visual
   do mapa/cidade e personagens; mapas de CS mantêm seus materiais próprios.
+- **Aparelhos antigos (extensão de compatibilidade):** o Modo Leve e a build Legacy
+  buscam rodar em Android 8 / Windows 7 com 1 GB de RAM, mas isso é *melhor esforço*:
+  a WebView/Chromium antigos podem travar em partidas online ou em mapas pesados.
+  Não há garantia de FPS estável em 1 GB.
 
 ## Licença
 
