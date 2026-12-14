@@ -186,6 +186,16 @@ export function jingleSound() {
   });
 }
 
+// Explosão (modo Guerra: bombas, veículos e ataque aéreo)
+export function boomSound() {
+  const ctx = ac();
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.02;
+  burst(t, 0.7, 'lowpass', 220, 0.6, 1.4, 0.005);
+  burst(t + 0.03, 0.4, 'lowpass', 900, 0.5, 0.7, 0.003);
+  sweep(t, 0.5, 90, 38, 0.9, 'sine');
+}
+
 // Tiro de outro jogador no modo online: estampido abafado conforme a distância
 export function remoteShotSound(distance) {
   const ctx = ac();
@@ -455,6 +465,7 @@ this.shotgunReloading = false;
     this.onUtility = null;
     this.onPlayerHitEnemy = null; // (head, damage, killed) — missões/vibração
     this.onPlayerUtility = null;  // (tipo) ao lançar utilitário
+    this.onHitVehicle = null;     // (vehicle, damage) — modo Guerra
 
     this.particles = [];
     this.particleGeo = new THREE.BoxGeometry(0.1, 0.1, 0.02);
@@ -2273,6 +2284,13 @@ updateIce(dt) {
       this.showDamageIndicator(hit.point, actualDamage, killed);
       hitSound();
       if (this.onPlayerHitEnemy) this.onPlayerHitEnemy(head, actualDamage, killed);
+      return false;
+    }
+
+    if (hit.object.userData.vehicle) {
+      this.spawnParticles(hit.point, 0xffc94d, 6, 3, 0.35);
+      hitSound();
+      if (this.onHitVehicle) this.onHitVehicle(hit.object.userData.vehicle, p.damage);
       return false;
     }
 

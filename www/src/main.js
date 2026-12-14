@@ -11,6 +11,7 @@ import { RemotePlayers } from './net/remote-players.js';
 import { Zombies } from './zombies.js';
 import { createBattleRoyale } from './battle-royale.js';
 import { createTeamModes } from './teammodes.js';
+import { createGuerra } from './guerra.js';
 import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
@@ -131,6 +132,10 @@ const battleRoyale = createBattleRoyale(THREE, scene, state);
 
 // Dominação / Mata-Mata por Equipes (extensão v2.0, contra bots)
 const teamModes = createTeamModes(THREE, scene, world, state, camera);
+
+// GUERRA (extensão v2.0): times, veículos, caças e bombas — modo separado
+const guerra = createGuerra(THREE, scene, world, state, camera);
+weapon.onHitVehicle = (veh, damage) => guerra.damageVehicle(veh, damage);
 zombies.onWave = (wave) => {
   if (mode === 'zombies') showMsg(`🧟 Onda ${wave}! Eles estão vindo…`, 2500);
 };
@@ -559,7 +564,7 @@ function startGame(chosen, diff) {
   enemies.noRevive = mode === 'squad' || mode === 'br';
   if (mode !== 'squad') {
     // No CS a dificuldade escolhida no menu também vale para os CT (e no BR)
-    enemies.tuning = (mode === 'cs' || mode === 'br')
+    enemies.tuning = (mode === 'cs' || mode === 'br' || mode === 'guerra')
       ? (DIFFICULTY.enemy[diff?.enemy] || DIFFICULTY.enemy.normal)
       : { hp: 1, aim: 1, cd: 1 };
   }
@@ -592,6 +597,18 @@ function startGame(chosen, diff) {
     setBoardLabel(mode === 'domination' ? 'DOMINAÇÃO' : 'EQUIPE × EQUIPE');
   } else {
     teamModes.exit();
+  }
+  if (mode === 'guerra') {
+    guerra.enter(enemies, weapon, DIFFICULTY.team[diff?.team] || DIFFICULTY.team.normal);
+    setBoardLabel('GUERRA');
+    camera.position.set(0, player.height, 175);
+    player.feetY = 0;
+    player.velocity.set(0, 0, 0);
+    controls.yaw = 0;
+    controls.pitch = 0;
+    controls.apply?.();
+  } else {
+    guerra.exit();
   }
   if (mode === 'sobrevivencia' && !enemiesSpawned) {
     enemies.spawnAll(arenaPoints ? arenaPointsList(arenaPoints) : world.spawns);
@@ -1071,6 +1088,11 @@ function drawMinimap() {
     }
     for (const a of enemies.allies || []) if (!a.dead) dot(a.x, a.z, '#69f0ae');
   }
+  if (mode === 'guerra') {
+    for (const v of guerra.getVehicles()) {
+      dot(v.x, v.z, v.team === 'us' ? '#37b6ff' : '#ff5252', 4);
+    }
+  }
   // Jogador: bolinha branca com risquinho para onde está olhando
   const [px, py] = toMap(camera.position.x, camera.position.z);
   const fx = -Math.sin(controls.yaw);
@@ -1472,7 +1494,7 @@ function updateTargets(dt) {
 }
 
 enemies.onPlayerDeath = () => {
-  if (mode === 'squad' || mode === 'cs' || mode === 'online' || mode === 'domination' || mode === 'teamdm') return;
+  if (mode === 'squad' || mode === 'cs' || mode === 'online' || mode === 'domination' || mode === 'teamdm' || mode === 'guerra') return;
   if (mode === 'br') {
     started = false;
     const place = enemies.list.filter((e) => e.alive).length + 1;
@@ -1612,6 +1634,10 @@ function updateHud() {
     scoreDisplay.textContent = sc.T;
     redScore.textContent = sc.CT;
     moneyEl.textContent = `$${csMode.getMoney()}`;
+  } else if (mode === 'guerra') {
+    const sc = guerra.getScore();
+    scoreDisplay.textContent = sc.us;
+    redScore.textContent = sc.them;
   } else if (mode === 'domination' || mode === 'teamdm') {
     const sc = teamModes.getScore();
     scoreDisplay.textContent = sc.us;
@@ -1740,10 +1766,30 @@ function loop(now) {
         return;
       }
     }
+    if (mode === 'guerra') {
+      const gwEvent = guerra.update(dt, player, camera, controls);
+      if (gwEvent === 'respawn') showMsg('Você renasceu no QG! De volta à guerra 💪', 2000);
+      if (gwEvent === 'won' || gwEvent === 'lost') {
+        started = false;
+        controls.deactivate();
+        recordGame(state.kills);
+        awardXP(gwEvent === 'won' ? 75 : 25);
+        if (gwEvent === 'won') recordMission('roundWins', 1);
+        saveProgress();
+        const sc = guerra.getScore();
+        message.textContent = gwEvent === 'won'
+          ? `🏆 VITÓRIA NA GUERRA! ${sc.us} x ${sc.them} · Toque para jogar de novo`
+          : `DERROTA NA GUERRA ${sc.us} x ${sc.them} · Toque para jogar de novo`;
+        message.style.pointerEvents = 'auto';
+        message.style.cursor = 'pointer';
+        message.onclick = () => location.reload();
+        return;
+      }
+    }
     if (mode === 'cs') {
       // Bots só se movem/atirar com a rodada ao vivo (congelados na compra)
       if (csMode.getPhase().phase === 'live' && !devFreezeEnemies) enemies.update(dt, camera.position);
-    } else if ((mode === 'sobrevivencia' || mode === 'squad' || mode === 'br' || mode === 'domination' || mode === 'teamdm') && !devFreezeEnemies) {
+    } else if ((mode === 'sobrevivencia' || mode === 'squad' || mode === 'br' || mode === 'domination' || mode === 'teamdm' || mode === 'guerra') && !devFreezeEnemies) {
       enemies.update(dt, camera.position);
     }
     if (mode === 'cs') {

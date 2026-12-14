@@ -279,6 +279,10 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
             <strong>EQUIPES 4×5 ⚔️</strong>
             <small>Você + 3 aliados contra 5 inimigos. Primeiro time a 20 abates vence.</small>
           </button>
+          <button class="bf-tile bf-mode bf-guns" data-mode="guerra">
+            <strong>GUERRA 🪖</strong>
+            <small>Times com carros metralhados, caças, bombas e ataque aéreo. Primeiro a 30 vence.</small>
+          </button>
           <button class="bf-back" id="bf-back">VOLTAR</button>
         </div>
       </div>
