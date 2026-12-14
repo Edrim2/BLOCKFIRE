@@ -13,6 +13,7 @@
 
 import { WebSocketServer } from 'ws';
 import { ACCESSORIES, SKIN_IDS } from '../src/progression.js';
+import { TEAM_SPAWN_SIDES, assignTeam, canDamage, sanitizeTeamMode, teamScores } from '../src/team-rules.js';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -157,7 +158,7 @@ export function startLanGame(server, opts = {}) {
     yaw: p.yaw, pitch: p.pitch,
     crouch: p.crouch, aim: p.aim, sliding: p.sliding,
     weapon: p.weapon, alive: p.alive, skin: p.skin || undefined,
-    accessories: p.accessories || undefined
+    accessories: p.accessories || undefined, team: p.team || undefined
   });
 
   const scoreboard = (room) => [...room.players.values()]
@@ -175,11 +176,25 @@ export function startLanGame(server, opts = {}) {
 
   function addPlayer(ws, room, name) {
     const others = [...room.players.values()];
-    const spawnIndex = pickSpawn(others);
+    // Em equipes, o time do jogador é o lado com menos gente e ele nasce
+    // no ponto mais perto do lado do próprio time; no ffa continua o sorteio.
+    const team = assignTeam(room.mode, others);
+    let spawnIndex;
+    if (team) {
+      const side = TEAM_SPAWN_SIDES[team];
+      spawnIndex = SPAWNS.reduce((best, s, i) => {
+        const d = (s.x - side.x) ** 2 + (s.z - side.z) ** 2;
+        const bs = SPAWNS[best];
+        return d < (bs.x - side.x) ** 2 + (bs.z - side.z) ** 2 ? i : best;
+      }, 0);
+    } else {
+      spawnIndex = pickSpawn(others);
+    }
     const spawn = SPAWNS[spawnIndex];
     const player = {
       id: nextId++,
       name,
+      team,
       ws,
       x: spawn.x, y: 0, z: spawn.z,
       yaw: spawn.yaw, pitch: 0,
@@ -212,6 +227,7 @@ export function startLanGame(server, opts = {}) {
     const bot = {
       id,
       name,
+      team: assignTeam(room.mode, others),
       ws: null,
       bot: true,
       x: spawn.x, y: 0, z: spawn.z,
@@ -314,7 +330,16 @@ export function startLanGame(server, opts = {}) {
   function endMatch(room, winnerId) {
     if (room.ended) return;
     room.ended = true;
-    broadcast(room, { type: 'match-end', winnerId: winnerId ?? null, players: scoreboard(room) });
+    // Em equipes o vencedor é o time com mais abates no placar final.
+    let winnerTeam = null;
+    if (room.mode !== 'ffa') {
+      const teams = teamScores(scoreboard(room));
+      winnerTeam = teams.A.kills === teams.B.kills ? null : teams.A.kills > teams.B.kills ? 'A' : 'B';
+    }
+    broadcast(room, {
+      type: 'match-end', winnerId: winnerId ?? null, winnerTeam,
+      players: scoreboard(room)
+    });
   }
 
   function respawn(room, player) {
@@ -333,6 +358,8 @@ export function startLanGame(server, opts = {}) {
   function handleHit(room, attacker, msg) {
     const target = room.players.get(Number(msg.target));
     if (!target || target.id === attacker.id) return;
+    // Em equipes não há fogo amigo: o tiro no companheiro é ignorado.
+    if (!canDamage(attacker.team, target.team, room.mode)) return;
     if (!attacker.alive || !target.alive) return;
 
     const damage = clampDamage(msg.damage);
@@ -392,6 +419,7 @@ export function startLanGame(server, opts = {}) {
         const code = makeCode();
         const room = {
           code, players: new Map(), hostId: null, started: false, ended: false, startedAt: 0,
+          mode: sanitizeTeamMode(msg.mode),
           settings: sanitizeRoomSettings(msg.settings, { matchKills, matchMs, botTarget })
         };
         rooms.set(code, room);
@@ -399,8 +427,8 @@ export function startLanGame(server, opts = {}) {
         room.hostId = player.id;
         syncBots(room, false); // sala nasce com bots; o host já os vê no placar
         send(ws, {
-          type: 'created', code, id: player.id, spawn,
-          isHost: true, started: false, settings: room.settings,
+          type: 'created', code, id: player.id, spawn, team: player.team || null,
+          isHost: true, started: false, mode: room.mode, settings: room.settings,
           players: [...room.players.values()].map(publicPlayer),
           scoreboard: scoreboard(room)
         });
@@ -418,8 +446,9 @@ export function startLanGame(server, opts = {}) {
         const { player, spawn } = addPlayer(ws, room, sanitizeName(msg.name));
         syncBots(room); // humano entrou: bot excedente sai antes da resposta
         send(ws, {
-          type: 'joined', code, id: player.id, spawn,
-          isHost: player.id === room.hostId, started: room.started, settings: room.settings,
+          type: 'joined', code, id: player.id, spawn, team: player.team || null,
+          isHost: player.id === room.hostId, started: room.started, mode: room.mode,
+          settings: room.settings,
           players: [...room.players.values()].map(publicPlayer),
           scoreboard: scoreboard(room)
         });

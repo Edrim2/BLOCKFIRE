@@ -1,5 +1,5 @@
 {
-  "version": "2.1.1",
-  "changelog": "Modo Guerra: botões de veículo e ataque aéreo editáveis no Editor de HUD (saíram do meio da tela), soldados dos dois times com patrulha independente e caças com IA de voo própria",
-  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.1.1/BLOCKFIRE-v2.1.1.apk"
+  "version": "2.2.0",
+  "changelog": "Online por equipes (modo da sala: mata-mata, equipes A×B ou dominação), giroscópio opcional para mirar e acessibilidade (mão canhoto)",
+  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.2.0/BLOCKFIRE-v2.2.0.apk"
 }

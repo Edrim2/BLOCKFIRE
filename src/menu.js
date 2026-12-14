@@ -301,6 +301,13 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
           </div>
 
           <div class="bf-net-label">CONFIG DA SALA (só quem cria)</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+            <select id="bf-room-mode" class="bf-net-input" style="flex:1 1 100%;text-transform:none;">
+              <option value="ffa" selected>Mata-mata (todos contra todos)</option>
+              <option value="tdm">Equipes (A × B, sem fogo amigo)</option>
+              <option value="dom">Equipes com pontos (CS)</option>
+            </select>
+          </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <select id="bf-room-mins" class="bf-net-input" style="flex:1;text-transform:none;min-width:100px;">
               <option value="180000">3 min</option>
@@ -893,6 +900,8 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
     botTarget: Number(root.querySelector('#bf-room-bots')?.value) || 4
   });
 
+  const readRoomMode = () => root.querySelector('#bf-room-mode')?.value || 'ffa';
+
   root.querySelector('#bf-host-btn').addEventListener('click', () => {
     if (faltaHost()) return;
     setOnlineStatus('Criando a sala…');
@@ -900,7 +909,8 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
       action: 'create',
       name: nameInput.value.trim() || 'JOGADOR',
       host: hostAddrInput.value.trim(),
-      settings: readRoomSettings()
+      settings: readRoomSettings(),
+      mode: readRoomMode()
     });
   });
   root.querySelector('#bf-join-btn').addEventListener('click', () => {
@@ -942,7 +952,8 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
     onOnline?.({
       action: 'create-wan',
       name: nameInput.value.trim() || 'JOGADOR',
-      settings: readRoomSettings()
+      settings: readRoomSettings(),
+      mode: readRoomMode()
     });
   });
   root.querySelector('#bf-wan-join-btn').addEventListener('click', () => {

@@ -107,6 +107,11 @@ function applySettings(s) {
   // Batata ignora a escala escolhida: resolução mínima fixa
   renderer.setPixelRatio(isBatata ? 0.6 : Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
 
+  // Acessibilidade: canhoto troca os lados; giroscópio opcional para mirar
+  document.body.classList.toggle('bf-lefty', s.mao === 'canhoto');
+  controls.enableGyro?.(s.gyro === 'sim');
+  controls.setGyroSensitivity?.(s.gyroSens || 1);
+
   // Mira customizável (cor/tamanho nas configurações)
   const crossEl = document.querySelector('#crosshair');
   if (crossEl) {
@@ -669,6 +674,8 @@ let lobbyCode = '';
 let lobbyIsHost = false;
 let lobbyHostAddr = '';
 let lobbySettings = null;
+let onlineTeam = null;
+let onlineRoomMode = 'ffa';
 let onlinePlayerName = 'JOGADOR';
 let reconnecting = false;
 let reconnectEl = null;
@@ -738,7 +745,8 @@ function refreshLobby() {
     row.style.cssText =
       'display:flex;justify-content:space-between;padding:8px 2px;border-bottom:1px solid #ffffff1f;font-size:14px;';
     const name = document.createElement('span');
-    name.textContent = p.name + (p.id === onlineId ? ' (você)' : '') + (p.alive === false ? ' · morto' : '');
+    const teamBadge = p.team === 'A' ? '🟦 ' : p.team === 'B' ? '🟥 ' : '';
+    name.textContent = teamBadge + p.name + (p.id === onlineId ? ' (você)' : '') + (p.alive === false ? ' · morto' : '');
     const score = document.createElement('b');
     score.style.color = '#b7ff8a';
     score.textContent = `${p.kills ?? 0} × ${p.deaths ?? 0}`;
@@ -834,15 +842,20 @@ function hideResults() {
   if (resultsEl) resultsEl.style.display = 'none';
 }
 
-function showResults(winnerId) {
+function showResults(winnerId, winnerTeam = null) {
   ensureResults();
   const board = [...onlineScores].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
   const winner = board.find((p) => p.id === winnerId);
-  resultsTitleEl.textContent = !winnerId
-    ? 'EMPATE!'
-    : winnerId === onlineId
-      ? '🏆 VOCÊ VENCEU!'
-      : `🏆 ${winner?.name || 'Alguém'} venceu!`;
+  const teamName = winnerTeam === 'A' ? '🟦 Time Azul' : winnerTeam === 'B' ? '🟥 Time Vermelho' : null;
+  resultsTitleEl.textContent = teamName
+    ? (onlineTeam === winnerTeam
+      ? `🏆 SEU TIME VENCEU! (${teamName})`
+      : `🏆 ${teamName} venceu!`)
+    : !winnerId
+      ? 'EMPATE!'
+      : winnerId === onlineId
+        ? '🏆 VOCÊ VENCEU!'
+        : `🏆 ${winner?.name || 'Alguém'} venceu!`;
   resultsListEl.replaceChildren();
   const medals = ['🥇', '🥈', '🥉'];
   board.forEach((p, i) => {
@@ -1328,7 +1341,7 @@ function setSkinPreview(open, skinId, accessories) {
   skinPreviewRaf = requestAnimationFrame(tick);
 }
 
-async function startOnline({ action, code, host, name, settings: roomSettings }) {
+async function startOnline({ action, code, host, name, settings: roomSettings, mode: roomMode }) {
   mode = 'online';
   stopMenuSnow();
   csMode.exit();
@@ -1354,7 +1367,7 @@ async function startOnline({ action, code, host, name, settings: roomSettings })
       ? 'Conectando pela internet (o host coordena a sala)…'
       : 'Conectando ao servidor Wi-Fi…');
     onlineClient = isWan
-      ? new WanClient({ action, code, name, settings: roomSettings })
+      ? new WanClient({ action, code, name, settings: roomSettings, mode: roomMode })
       : new OnlineClient({ host });
     onlineClient.on('state', (m) => {
       if (m.id !== onlineId) remotePlayers.applyState(m);
@@ -1415,7 +1428,7 @@ async function startOnline({ action, code, host, name, settings: roomSettings })
       started = false;
       controls.deactivate();
       hideLobby();
-      showResults(m.winnerId);
+      showResults(m.winnerId, m.winnerTeam);
     });
     onlineClient.on('match-reset', (m) => resetOnlineAfterMatch(m.spawns));
     onlineClient.on('emote', (m) => {
@@ -1446,12 +1459,14 @@ async function startOnline({ action, code, host, name, settings: roomSettings })
 
     await onlineClient.connect();
     const joined = (action === 'create' || action === 'create-wan')
-      ? await onlineClient.createRoom(name, roomSettings)
+      ? await onlineClient.createRoom(name, roomSettings, roomMode)
       : await onlineClient.joinRoom(code, name);
 
     onlineId = joined.id;
     lobbyCode = joined.code;
     lobbySettings = joined.settings || null;
+    onlineTeam = joined.team || null;
+    onlineRoomMode = joined.mode || roomMode || 'ffa';
     onlineScores = joined.scoreboard || [];
     for (const p of joined.players || []) {
       if (p.id !== onlineId) remotePlayers.add(p);

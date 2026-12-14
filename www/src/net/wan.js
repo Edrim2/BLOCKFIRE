@@ -11,6 +11,8 @@
 // sendState/sendShot/sendHit/close) e os eventos emitidos são os mesmos que
 // o servidor LAN manda, para o main.js tratar os dois modos igual.
 
+import { assignTeam, canDamage, sanitizeTeamMode, teamScores } from '../team-rules.js';
+
 export const WAN_SPAWNS = [
   { x: -120, z: -120, yaw: 0.8 },
   { x: 120, z: -120, yaw: -0.8 },
@@ -91,6 +93,8 @@ export class WanClient {
     this.code = String(opts.code || '').trim().toUpperCase();
     this.name = sanitizeName(opts.name);
     this.isHost = this.action !== 'join-wan';
+    this.roomMode = sanitizeTeamMode(opts.mode);
+    this.team = null;
     this.id = randomId('p');
     this.handlers = new Map();
     this.players = new Map(); // id -> {id,name,kills,deaths,alive,x,z,conn}
@@ -244,7 +248,8 @@ export class WanClient {
     const name = sanitizeName(msg.name);
     const others = [...this.players.values()];
     const player = {
-      id, name, kills: 0, deaths: 0, alive: true, conn, spawn: pickSpawnFor(others)
+      id, name, kills: 0, deaths: 0, alive: true, conn, spawn: pickSpawnFor(others),
+      team: assignTeam(this.roomMode, others)
     };
     this.players.set(id, player);
     // Ajusta os bots ANTES do welcome: o convidado já recebe a lista certa
@@ -252,13 +257,15 @@ export class WanClient {
     this._syncBots(conn.peer);
     const joinedPlayers = [...this.players.values()]
       .filter((p) => p.id !== id)
-      .map((p) => ({ id: p.id, name: p.name, alive: p.alive, skin: p.skin }));
+      .map((p) => ({ id: p.id, name: p.name, alive: p.alive, skin: p.skin, team: p.team || undefined }));
     try {
       conn.send({
         kind: 'welcome',
         yourId: id,
         code: this.code,
         spawn: player.spawn,
+        team: player.team || null,
+        mode: this.roomMode,
         started: this._matchStarted,
         settings: this._roomSettings(),
         players: joinedPlayers,
@@ -266,10 +273,10 @@ export class WanClient {
       });
     } catch { /* conexão caiu */ }
     this.emit('player-joined', {
-      player: { id, name },
+      player: { id, name, team: player.team || undefined },
       scoreboard: this._scoreboard()
     });
-    this._hostBroadcast({ kind: 'player-joined', player: { id, name } }, conn.peer);
+    this._hostBroadcast({ kind: 'player-joined', player: { id, name, team: player.team || undefined } }, conn.peer);
     return id;
   }
 
@@ -296,6 +303,10 @@ export class WanClient {
   // encaminha — tiros/posições para todos, dano só para o alvo.
   _onHostRelay(conn, senderId, msg) {
     if (msg.kind === 'hit') {
+      const sender = this.players.get(senderId);
+      const targetPlayer = this.players.get(msg.targetId);
+      // Sem fogo amigo quando a sala é por equipes.
+      if (!canDamage(sender?.team, targetPlayer?.team, this.roomMode)) return;
       if (msg.targetId === this.id) {
         this._receiveRemote({ ...msg, from: senderId });
       } else if (this.players.get(msg.targetId)?.bot) {
@@ -355,6 +366,8 @@ export class WanClient {
     if (!msg || typeof msg !== 'object') return;
     if (msg.kind === 'welcome') {
       this.id = msg.yourId || this.id;
+      if (msg.team) this.team = msg.team;
+      if (msg.mode) this.roomMode = sanitizeTeamMode(msg.mode);
       for (const p of msg.players || []) {
         this.players.set(p.id, {
           id: p.id, name: p.name || 'JOGADOR', kills: 0, deaths: 0, alive: p.alive !== false
@@ -400,7 +413,11 @@ export class WanClient {
     } else if (msg.kind === 'match-end') {
       if (!this._matchEnded) {
         this._matchEnded = true;
-        this.emit('match-end', { winnerId: msg.winnerId ?? null, players: this._scoreboard() });
+        this.emit('match-end', {
+          winnerId: msg.winnerId ?? null,
+          winnerTeam: msg.winnerTeam ?? null,
+          players: this._scoreboard()
+        });
       }
     } else if (msg.kind === 'match-reset') {
       this._matchStarted = false;
@@ -508,9 +525,15 @@ export class WanClient {
   _endMatch(winnerId) {
     if (this._matchEnded) return;
     this._matchEnded = true;
-    this.emit('match-end', { winnerId: winnerId ?? null, players: this._scoreboard() });
+    // Em equipes o vencedor é o time com mais abates no placar final.
+    let winnerTeam = null;
+    if (this.roomMode !== 'ffa') {
+      const teams = teamScores(this._scoreboard());
+      winnerTeam = teams.A.kills === teams.B.kills ? null : teams.A.kills > teams.B.kills ? 'A' : 'B';
+    }
+    this.emit('match-end', { winnerId: winnerId ?? null, winnerTeam, players: this._scoreboard() });
     if (this.isHost) {
-      this._broadcast({ kind: 'match-end', from: this.id, winnerId: winnerId ?? null });
+      this._broadcast({ kind: 'match-end', from: this.id, winnerId: winnerId ?? null, winnerTeam });
     }
   }
 
@@ -539,6 +562,7 @@ export class WanClient {
       hp: 100,
       x: spawn.x, z: spawn.z, yaw: spawn.yaw || 0,
       skin: BOT_SKINS[this._botSeq++ % BOT_SKINS.length],
+      team: assignTeam(this.roomMode, [...this.players.values()]),
       waypoint: this._randomWaypoint(),
       nextShotAt: Date.now() + 2500 + Math.random() * 2500,
       timer: null
@@ -568,7 +592,7 @@ export class WanClient {
         player: { id: bot.id, name: bot.name },
         scoreboard: this._scoreboard()
       });
-      this._hostBroadcast({ kind: 'player-joined', player: { id: bot.id, name: bot.name } }, exceptPeer);
+      this._hostBroadcast({ kind: 'player-joined', player: { id: bot.id, name: bot.name, team: bot.team || undefined } }, exceptPeer);
     }
     while (this.players.size > this.botTarget) {
       const bot = [...this.players.values()].find((p) => p.bot);
@@ -617,6 +641,8 @@ export class WanClient {
           const d = Math.hypot(ox - bot.x, oz - bot.z);
           if (d < best) { best = d; target = { player: o, x: ox, z: oz }; }
         }
+        // Em equipes o bot só atira em quem é do time adversário.
+        if (target && !canDamage(bot.team, target.player.team, this.roomMode)) target = null;
         if (target && best <= 55 && now >= bot.nextShotAt) {
           bot.nextShotAt = now + 900 + Math.random() * 1400;
           bot.yaw = Math.atan2(-(target.x - bot.x), -(target.z - bot.z));
@@ -793,6 +819,8 @@ export class WanClient {
 
   sendHit(targetId, damage, head) {
     const msg = { kind: 'hit', from: this.id, targetId, damage, head: !!head };
+    // Sem fogo amigo nas salas por equipes (vale para o host também)
+    if (!canDamage(this.team, this.players.get(targetId)?.team, this.roomMode)) return;
     if (this.isHost) {
       if (targetId === this.id) { this._applyHit(this.id, damage); return; }
       if (this.players.get(targetId)?.bot) { this._applyBotHit(targetId, damage, this.id); return; }

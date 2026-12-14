@@ -31,9 +31,56 @@ this.recoilCurrentYaw = 0;
     this.stick = document.querySelector('#stick');
     this.stickPointer = null;
 
+    this.gyroEnabled = false;
+    this.gyroSensitivity = 1;
+    this.gyroLast = null;
+
     this.bindKeyboard();
     this.bindCamera();
     this.bindJoystick();
+    this.bindGyro();
+  }
+
+  // Giroscópio: inclinar o celular ajusta a mira (incremental, opcional).
+  // No iOS é preciso pedir permissão dentro de um toque do usuário.
+  bindGyro() {
+    const handler = (e) => {
+      if (!this.active || !this.gyroEnabled) return;
+      if (e.beta == null && e.gamma == null) return;
+      const beta = e.beta || 0;
+      const gamma = e.gamma || 0;
+      if (!this.gyroLast) {
+        this.gyroLast = { beta, gamma };
+        return;
+      }
+      const dBeta = beta - this.gyroLast.beta;
+      const dGamma = gamma - this.gyroLast.gamma;
+      this.gyroLast = { beta, gamma };
+      this.yaw -= dGamma * 0.01 * this.gyroSensitivity;
+      this.pitch -= dBeta * 0.01 * this.gyroSensitivity;
+      this.pitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, this.pitch));
+      this.apply();
+    };
+    this._gyroHandler = handler;
+    window.addEventListener('deviceorientation', handler);
+  }
+
+  async enableGyro(on) {
+    this.gyroEnabled = !!on;
+    this.gyroLast = null;
+    if (!on) return;
+    try {
+      const DOE = window.DeviceOrientationEvent;
+      if (DOE && typeof DOE.requestPermission === 'function') {
+        await DOE.requestPermission();
+      }
+    } catch (err) {
+      this.gyroEnabled = false;
+    }
+  }
+
+  setGyroSensitivity(value) {
+    this.gyroSensitivity = Math.max(0.1, Number(value) || 1);
   }
 
   bindKeyboard() {

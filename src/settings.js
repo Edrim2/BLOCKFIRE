@@ -14,7 +14,10 @@ const DEFAULTS = {
   music: 'sim',
   fps: 'nao',
   cross: 'branco',
-  crossSize: 'normal'
+  crossSize: 'normal',
+  mao: 'destro',
+  gyro: 'nao',
+  gyroSens: 1
 };
 
 // Trocar o tema de Natal exige recarregar (o mundo é montado na abertura).
@@ -119,7 +122,7 @@ export function createSettings({
   };
 
   // Botão de verificar atualização (mostra status na própria linha).
-  const GAME_VERSION = '2.1.1';
+  const GAME_VERSION = '2.2.0';
   let updateDownloadUrl = null;
   const updateStatus = el('div', 'margin-top:6px;font-size:12px;opacity:.85;min-height:16px;', `Versão atual: ${GAME_VERSION}`);
   const updateBtn = el(
@@ -316,6 +319,25 @@ export function createSettings({
     ['normal', 'Normal'],
     ['grande', 'Grande']
   ]);
+
+  select('mao', 'Mão dos controles', [
+    ['destro', 'Destro (analógico à esquerda)'],
+    ['canhoto', 'Canhoto (analógico à direita)']
+  ]);
+
+  select('gyro', 'Giroscópio (mirar inclinando o celular)', [
+    ['nao', 'Desligado'],
+    ['sim', 'Ligado']
+  ]);
+
+  slider(
+    'gyroSens',
+    'Sensibilidade do giroscópio',
+    0.2,
+    2.5,
+    0.1,
+    v => `${v.toFixed(1)}x`
+  );
 
   // Editar HUD.
   const hudBtn = el(

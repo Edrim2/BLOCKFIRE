@@ -119,8 +119,8 @@ export class OnlineClient {
     });
   }
 
-  createRoom(name, settings) {
-    return this.request({ type: 'create', name, settings }, 'created');
+  createRoom(name, settings, mode) {
+    return this.request({ type: 'create', name, settings, mode }, 'created');
   }
 
   // Emote físico (acenar/dançar/pular): o servidor repassa para a sala.
