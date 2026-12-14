@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
-  "changelog": "Modo GUERRA novo: times com carros dirigíveis e metralhadoras, caças soltando bombas, ataque aéreo chamado e vitória por abates; explosões destroem veículos",
-  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.1.0/BLOCKFIRE-v2.1.0.apk"
+  "version": "2.1.1",
+  "changelog": "Modo Guerra: botões de veículo e ataque aéreo editáveis no Editor de HUD (saíram do meio da tela), soldados dos dois times com patrulha independente e caças com IA de voo própria",
+  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.1.1/BLOCKFIRE-v2.1.1.apk"
 }

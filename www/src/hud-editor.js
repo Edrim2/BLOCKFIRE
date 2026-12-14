@@ -7,7 +7,9 @@ const ITEMS = [
   { id: 'reload', label: 'RECARREGAR' },
   { id: 'stick-zone', label: 'ANALÓGICO' },
   { id: 'bottom', label: 'MUNIÇÃO E SLOTS' },
-  { id: 'vitals', label: 'VIDA' }
+  { id: 'vitals', label: 'VIDA' },
+  { id: 'guerra-air-btn', label: 'ATAQUE AÉREO (GUERRA)' },
+  { id: 'guerra-vehicle-btn', label: 'VEÍCULO (GUERRA)' }
 ];
 
 function loadLayout() {

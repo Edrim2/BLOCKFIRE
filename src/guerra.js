@@ -14,6 +14,15 @@ const ENEMY_SPAWNS = [
   [0, -170], [-120, -140], [120, -140], [0, -120]
 ];
 const ALLY_SPAWN = { x: 0, z: 170 };
+// Patrulhas independentes: cada soldado avança pra um ponto e troca ao chegar
+const ALLY_PATROL = [
+  { x: -60, z: 60 }, { x: 60, z: 60 }, { x: 0, z: 10 },
+  { x: -90, z: -10 }, { x: 90, z: -10 }, { x: 0, z: -60 }
+];
+const ENEMY_PATROL = [
+  { x: -60, z: -60 }, { x: 60, z: -60 }, { x: 0, z: -10 },
+  { x: -90, z: 10 }, { x: 90, z: 10 }, { x: 0, z: 60 }
+];
 const VEHICLE_SPOTS = [
   { team: 'us', x: 10, z: 166, yaw: 0 },
   { team: 'us', x: -10, z: 166, yaw: 0 },
@@ -50,21 +59,23 @@ export function createGuerra(THREE, scene, world, state, camera) {
   let nearVehicle = null;
 
   // --- Botões na tela (entrar no veículo / apoio aéreo) ---
-  const mkBtn = (id, top) => {
+  const mkBtn = (id, posCss) => {
     let el = document.getElementById(id);
     if (!el) {
       el = document.createElement('button');
       el.id = id;
+      // Padrão no canto direito dos controles (editável no Editor de HUD);
+      // nada de botão no meio da tela.
       el.style.cssText =
-        'position:fixed;left:50%;transform:translateX(-50%);z-index:16;display:none;' +
-        `top:${top}px;border:2px solid #ffc94d;border-radius:10px;padding:10px 18px;` +
+        'position:fixed;z-index:16;display:none;' + posCss +
+        'border:2px solid #ffc94d;border-radius:10px;padding:10px 18px;' +
         'background:rgba(11,18,24,.88);color:#fff;font:900 13px system-ui,Arial,sans-serif;cursor:pointer;';
       document.body.appendChild(el);
     }
     return el;
   };
-  const vehicleBtn = () => mkBtn('guerra-vehicle-btn', 128);
-  const airBtn = () => mkBtn('guerra-air-btn', 176);
+  const vehicleBtn = () => mkBtn('guerra-vehicle-btn', 'right:14px;bottom:352px;');
+  const airBtn = () => mkBtn('guerra-air-btn', 'right:14px;bottom:296px;');
   vehicleBtn().addEventListener('click', () => toggleVehicle());
   airBtn().addEventListener('click', () => triggerStrike());
   window.addEventListener('keydown', (e) => {
@@ -201,9 +212,12 @@ export function createGuerra(THREE, scene, world, state, camera) {
     }
   }
 
-  function makeJet(dir, z) {
+  // Caça autônomo: nasce num ponto qualquer da borda, voa para um rumo
+  // próprio com curvas, mergulha para bombardear um alvo e vai embora —
+  // nada de ir-e-vir fixo na mesma linha.
+  function makeJet(team) {
     const group = new THREE.Group();
-    const mat = new THREE.MeshLambertMaterial({ color: 0x8f98a3 });
+    const mat = new THREE.MeshLambertMaterial({ color: team === 'us' ? 0x9fb4c8 : 0xb09a8a });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 7, 8), mat);
     body.rotation.x = Math.PI / 2;
     group.add(body);
@@ -213,10 +227,25 @@ export function createGuerra(THREE, scene, world, state, camera) {
     const tail = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 0.8), mat);
     tail.position.set(0, 0.5, 3.2);
     group.add(tail);
-    group.position.set(dir > 0 ? -230 : 230, 55, z);
-    group.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+    const ang = Math.random() * Math.PI * 2;
+    const x = Math.cos(ang) * 230;
+    const z = Math.sin(ang) * 230;
+    const baseY = 48 + Math.random() * 22;
+    group.position.set(x, baseY, z);
+    const yaw = Math.atan2(x, z);
+    group.rotation.y = yaw;
     scene.add(group);
-    return { group, dir, x: group.position.x, z, bombTimer: 4 + Math.random() * 8 };
+    return {
+      group, team, x, z, yaw,
+      speed: 48 + Math.random() * 16,
+      baseY,
+      seed: Math.random() * 10,
+      bombTimer: 5 + Math.random() * 8,
+      phase: 'cruise',
+      tx: (Math.random() - 0.5) * 260,
+      tz: (Math.random() - 0.5) * 260,
+      atk: null
+    };
   }
 
   const enter = (enemies, weapon, teamCfg = null) => {
@@ -234,7 +263,17 @@ export function createGuerra(THREE, scene, world, state, camera) {
     allies.reset(ALLY_SPAWN, teamCfg?.allyHp || 100, teamCfg?.allyDmg || 1, 4);
     enemies.allies.length = 0;
     enemies.allies.push(...allies.list);
-    allies.objectiveFor = null;
+    // Independentes: aliados patrulham o campo (não só seguem o jogador) e
+    // inimigos avançam por conta própria, caçando quem aparecer na frente.
+    const patrolGoal = (unit, pts) => {
+      if (!unit._wp || Math.hypot(unit._wp.x - unit.x, unit._wp.z - unit.z) < 5) {
+        unit._wp = pts[Math.floor(Math.random() * pts.length)];
+      }
+      return { x: unit._wp.x, z: unit._wp.z };
+    };
+    allies.objectiveFor = (a) => patrolGoal(a, ALLY_PATROL);
+    enemies.objectiveFor = (e) => patrolGoal(e, ENEMY_PATROL);
+    enemies.arena = { cx: 0, cz: 0, half: 195 };
 
     for (const v of vehicles) {
       removeVehicleTargets(v);
@@ -247,7 +286,7 @@ export function createGuerra(THREE, scene, world, state, camera) {
     }
     for (const j of jets) if (j.group.parent) scene.remove(j.group);
     jets.length = 0;
-    jets.push(makeJet(1, -40), makeJet(-1, 50));
+    jets.push(makeJet('us'), makeJet('them'));
     for (const b of bombs) if (b.mesh.parent) scene.remove(b.mesh);
     bombs.length = 0;
     for (const fx of effects) if (fx.mesh.parent) scene.remove(fx.mesh);
@@ -284,7 +323,12 @@ export function createGuerra(THREE, scene, world, state, camera) {
       if (a.group?.parent) scene.remove(a.group);
     }
     allies.list.length = 0;
-    if (enemiesRef) enemiesRef.allies.length = 0;
+    allies.objectiveFor = null;
+    if (enemiesRef) {
+      enemiesRef.allies.length = 0;
+      enemiesRef.objectiveFor = null;
+      enemiesRef.arena = null;
+    }
     driving = null;
     strike = null;
     vehicleBtn().style.display = 'none';
@@ -410,35 +454,59 @@ export function createGuerra(THREE, scene, world, state, camera) {
       }
     }
 
-    // --- Caças e bombas ---
+    // --- Caças autônomos: cruzeiro com curvas + mergulho de ataque ---
     for (const jet of jets) {
-      jet.x += jet.dir * 55 * dt;
       jet.bombTimer -= dt;
-      jet.group.position.x = jet.x;
-      if (Math.abs(jet.x) > 230) {
-        jet.dir = jet.dir > 0 ? -1 : 1;
-        jet.x = jet.dir > 0 ? -230 : 230;
-        jet.z = -120 + Math.random() * 240;
-        jet.group.position.z = jet.z;
-        jet.group.rotation.y = jet.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
-        jet.bombTimer = 5 + Math.random() * 8;
-      }
-      if (jet.bombTimer <= 0 && Math.abs(jet.x) < 170) {
-        jet.bombTimer = 13 + Math.random() * 10;
-        if (jet.dir > 0) {
+      if (jet.phase === 'cruise' && jet.bombTimer <= 0) {
+        let targetPos = null;
+        if (jet.team === 'us') {
           const foes = enemiesRef.list.filter((e) => e.alive);
-          if (foes.length) {
-            const e = foes[Math.floor(Math.random() * foes.length)];
-            dropBomb(e.x, e.z, 'us');
-          }
+          if (foes.length) targetPos = foes[Math.floor(Math.random() * foes.length)];
         } else {
-          const targets = [...allies.list.filter(allyStanding).map((a) => ({ x: a.x, z: a.z }))];
+          const targets = allies.list.filter(allyStanding).map((a) => ({ x: a.x, z: a.z }));
           if (state.hp > 0) targets.push({ x: pos.x, z: pos.z });
-          if (targets.length) {
-            const t = targets[Math.floor(Math.random() * targets.length)];
-            dropBomb(t.x, t.z, 'them');
-          }
+          if (targets.length) targetPos = targets[Math.floor(Math.random() * targets.length)];
         }
+        if (targetPos) {
+          jet.phase = 'attack';
+          jet.atk = { x: targetPos.x, z: targetPos.z };
+        } else {
+          jet.bombTimer = 5;
+        }
+      }
+
+      const goal = jet.phase === 'attack' && jet.atk ? jet.atk : { x: jet.tx, z: jet.tz };
+      const dx = goal.x - jet.x;
+      const dz = goal.z - jet.z;
+      const dist = Math.hypot(dx, dz);
+      const desiredYaw = Math.atan2(-dx, -dz);
+      let dyaw = desiredYaw - jet.yaw;
+      while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+      while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+      jet.yaw += Math.max(-0.9 * dt, Math.min(0.9 * dt, dyaw));
+
+      const fx = -Math.sin(jet.yaw);
+      const fz = -Math.cos(jet.yaw);
+      jet.x = clampMap(jet.x + fx * jet.speed * dt);
+      jet.z = clampMap(jet.z + fz * jet.speed * dt);
+      jet.group.position.set(jet.x, jet.baseY + Math.sin(t * 1.3 + jet.seed) * 1.5, jet.z);
+      jet.group.rotation.y = jet.yaw;
+      jet.group.rotation.z = Math.max(-0.5, Math.min(0.5, -dyaw * 0.7));
+
+      if (jet.phase === 'attack') {
+        if (dist < 18) {
+          dropBomb(jet.atk.x, jet.atk.z, jet.team);
+          jet.phase = 'cruise';
+          jet.atk = null;
+          jet.tx = clampMap(jet.x + fx * 180);
+          jet.tz = clampMap(jet.z + fz * 180);
+          jet.baseY = 48 + Math.random() * 22;
+          jet.bombTimer = 13 + Math.random() * 9;
+        }
+      } else if (dist < 16) {
+        jet.tx = (Math.random() - 0.5) * 300;
+        jet.tz = (Math.random() - 0.5) * 300;
+        jet.baseY = 45 + Math.random() * 25;
       }
     }
     for (let i = bombs.length - 1; i >= 0; i--) {
