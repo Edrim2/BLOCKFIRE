@@ -4,10 +4,11 @@
 
 import {
   SKINS, WEAPON_SKINS, ATTACHMENTS, ACCESSORIES, addXP, canPrestige, equipAccessory, equipSkin,
-  equipWeaponSkin, equippedAccessories, equippedAttachments,
+  equipWeaponSkin, equippedAccessories, equippedAttachments, grantWeaponSkinBonus,
   equippedSkin, equippedWeaponSkin, getProgress, prestigeUp, toggleAttachment
 } from './progression.js';
 import { claimMission, claimableCount, getMissions } from './missions.js';
+import { claimTier, getSeasonPass, seasonClaimableCount } from './seasonpass.js';
 import {
   ACHIEVEMENTS, getAchievements as getAchievementsList, syncAchievements, unlockedCount
 } from './achievements.js';
@@ -229,6 +230,14 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
               <button class="bf-dif" data-k="csMap" data-v="neve">NEVE ❄</button>
               <button class="bf-dif" data-k="csMap" data-v="porto">PORTO</button>
             </div>
+            <div class="bf-dif-row" style="flex-wrap:wrap;"><span>ARENA (outros modos)</span>
+              <button class="bf-dif" data-k="arena" data-v="cidade">CIDADE</button>
+              <button class="bf-dif" data-k="arena" data-v="poeira">POEIRA</button>
+              <button class="bf-dif" data-k="arena" data-v="estacao">ESTAÇÃO</button>
+              <button class="bf-dif" data-k="arena" data-v="usina">USINA</button>
+              <button class="bf-dif" data-k="arena" data-v="neve">NEVE ❄</button>
+              <button class="bf-dif" data-k="arena" data-v="porto">PORTO</button>
+            </div>
           </div>
           <button class="bf-tile bf-mode bf-cfg" data-mode="sobrevivencia">
             <strong>SOBREVIVÊNCIA</strong>
@@ -257,6 +266,18 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
           <button class="bf-tile bf-mode bf-cfg" data-mode="sniper">
             <strong>SNIPER 🎯</strong>
             <small>Só a sniper, um tiro por vez. Longa distância, poucos abates.</small>
+          </button>
+          <button class="bf-tile bf-mode bf-guns" data-mode="br">
+            <strong>BATTLE ROYALE 🏆</strong>
+            <small>20 vivos, loot pela cidade e zona fechando. Último de pé vence.</small>
+          </button>
+          <button class="bf-tile bf-mode bf-map" data-mode="domination">
+            <strong>DOMINAÇÃO 🚩</strong>
+            <small>Capture e segure os pontos A, B e C com seu time. Primeiro a 100 vence.</small>
+          </button>
+          <button class="bf-tile bf-mode bf-cfg" data-mode="teamdm">
+            <strong>EQUIPES 4×5 ⚔️</strong>
+            <small>Você + 3 aliados contra 5 inimigos. Primeiro time a 20 abates vence.</small>
           </button>
           <button class="bf-back" id="bf-back">VOLTAR</button>
         </div>
@@ -421,7 +442,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
       `🏆 CONQUISTAS (${unlockedCount()}/${ACHIEVEMENTS.length})`;
     root.querySelector('#bf-prestige-btn').style.display = canPrestige() ? 'block' : 'none';
     root.querySelector('#bf-xpfill').style.width = `${Math.round(p.xpPct * 100)}%`;
-    const pendentes = claimableCount();
+    const pendentes = claimableCount() + seasonClaimableCount();
     root.querySelector('#bf-missions-btn').textContent =
       pendentes > 0 ? `🎯 MISSÕES (${pendentes} pra pegar!)` : '🎯 MISSÕES';
     const skin = equippedSkin();
@@ -459,7 +480,9 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
         ? 'EQUIPADA ✓'
         : unlocked
           ? 'TOQUE PARA EQUIPAR'
-          : `🔒 NÍVEL ${skin.level}`;
+          : skin.seasonOnly
+            ? '🎟️ PASSE DA TEMPORADA'
+            : `🔒 NÍVEL ${skin.level}`;
       card.append(preview, name, req);
       card.addEventListener('click', () => {
         // Tocar no cartão mostra o boneco vestindo (bloqueada: só provar)
@@ -480,7 +503,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
     const wsGrid = root.querySelector('#bf-ws-grid');
     wsGrid.replaceChildren();
     for (const skin of WEAPON_SKINS) {
-      const unlocked = p.bestLevel >= skin.level;
+      const unlocked = p.bestLevel >= skin.level || (p.weaponSkinBonus || []).includes(skin.id);
       const equipped = p.weaponSkin === skin.id;
       const card = document.createElement('button');
       card.type = 'button';
@@ -499,7 +522,9 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
         ? 'EQUIPADA ✓'
         : unlocked
           ? 'TOQUE PARA EQUIPAR'
-          : `🔒 NÍVEL ${skin.level}`;
+          : skin.seasonOnly
+            ? '🎟️ PASSE DA TEMPORADA'
+            : `🔒 NÍVEL ${skin.level}`;
       card.append(preview, name, req);
       if (unlocked) {
         card.addEventListener('click', () => {
@@ -645,6 +670,46 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
     render(daily);
     sectionTitle('SEMANAIS (segunda a domingo)');
     render(weekly);
+
+    // Passe de temporada: recompensas por nível de carreira (reseta todo mês)
+    const pass = getSeasonPass();
+    sectionTitle(`🎟️ PASSE DE TEMPORADA (${pass.month}) · carreira Nv${pass.career}`);
+    for (const tier of pass.tiers) {
+      const skinName = tier.weaponSkin
+        ? (WEAPON_SKINS.find((s) => s.id === tier.weaponSkin)?.name || tier.weaponSkin)
+        : null;
+      const row = document.createElement('div');
+      row.style.cssText =
+        'background:#0b1218cc;border:1px solid ' + (tier.canClaim ? '#ffc94d' : '#ffffff26') +
+        ';border-radius:10px;padding:10px 12px;margin-bottom:8px;';
+      const top = document.createElement('div');
+      top.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:center;';
+      const name = document.createElement('span');
+      name.style.font = '800 14px system-ui,Arial,sans-serif';
+      name.textContent = `Carreira Nv${tier.level}: ${skinName ? 'Pintura ' + skinName : `+${tier.xp} XP`}`;
+      const meta = document.createElement('span');
+      meta.style.cssText = 'font:700 12px system-ui;opacity:.8;white-space:nowrap;';
+      meta.textContent = tier.claimed ? 'RESGATADO ✓' : `${pass.career}/${tier.level}`;
+      top.append(name, meta);
+      row.appendChild(top);
+      if (tier.canClaim) {
+        const btn = document.createElement('button');
+        btn.className = 'bf-skins-open';
+        btn.style.background = '#8a6d1c';
+        btn.textContent = 'PEGAR RECOMPENSA';
+        btn.addEventListener('click', () => {
+          const reward = claimTier(tier.level);
+          if (!reward) return;
+          if (reward.weaponSkin) grantWeaponSkinBonus(reward.weaponSkin);
+          if (reward.xp > 0) addXP(reward.xp);
+          refreshStats();
+          buildMissions();
+          onProgressChange?.();
+        });
+        row.appendChild(btn);
+      }
+      list.appendChild(row);
+    }
   };
 
   root.querySelector('#bf-missions-btn').addEventListener('click', () => {
@@ -724,7 +789,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
 
   // Dificuldade escolhida (inimigos e seu time), salva no navegador
   const DIF_KEY = 'blockfire-dif';
-  let diff = { enemy: 'normal', team: 'normal', csMap: 'auto' };
+  let diff = { enemy: 'normal', team: 'normal', csMap: 'auto', arena: 'cidade' };
   try {
     diff = { ...diff, ...JSON.parse(localStorage.getItem(DIF_KEY) || '{}') };
   } catch (err) {

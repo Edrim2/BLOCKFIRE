@@ -1,4 +1,24 @@
 
+// Tipos de zumbi (Zumbis 2.0): normais nascem da horda; corredores são
+// rápidos e frágeis; tanques aguentam muito; o CHEFÃO vem a cada 5 ondas.
+export const ZOMBIE_TYPES = {
+  normal: { hp: 55, speed: 2.4, dmg: 8, scale: 1 },
+  runner: { hp: 30, speed: 4.3, dmg: 6, scale: 0.9 },
+  tank: { hp: 220, speed: 1.7, dmg: 18, scale: 1.5 },
+  boss: { hp: 800, speed: 2.5, dmg: 28, scale: 2.1 }
+};
+
+// Composição de uma onda: cresce com o número, com teto; chefão a cada 5.
+export function waveComposition(wave) {
+  const w = Math.max(1, Math.floor(Number(wave) || 1));
+  const total = Math.min(6 + w * 3, 42);
+  const runners = Math.floor(total * (w >= 2 ? 0.35 : 0.15));
+  const tanks = w >= 3 ? Math.floor(w / 3) : 0;
+  const boss = w % 5 === 0 ? 1 : 0;
+  const normals = Math.max(0, total - runners - tanks - boss);
+  return { total, normals, runners, tanks, boss };
+}
+
 export class Zombies {
   constructor(THREE, scene, state, colliders = []) {
     this.THREE = THREE;
@@ -14,6 +34,11 @@ export class Zombies {
     this.maxZombies = 18;
     this.attackCooldown = 0;
     this.onPlayerDeath = null;
+    this.onWave = null;
+    this.onBossDeath = null;
+    this.wave = 1;
+    this._waveQueue = [];
+    this._waveRunning = false;
 
     this.geometry = {
       body: new THREE.BoxGeometry(0.65, 0.9, 0.4),
@@ -25,15 +50,24 @@ export class Zombies {
     this.materials = {
       body: new THREE.MeshLambertMaterial({ color: 0x526b48 }),
       head: new THREE.MeshLambertMaterial({ color: 0x8c9b68 }),
-      dark: new THREE.MeshLambertMaterial({ color: 0x303a32 })
+      dark: new THREE.MeshLambertMaterial({ color: 0x303a32 }),
+      runner: new THREE.MeshLambertMaterial({ color: 0x7fae56 }),
+      tank: new THREE.MeshLambertMaterial({ color: 0x3f4a3a }),
+      boss: new THREE.MeshLambertMaterial({ color: 0x6e2b2b })
     };
   }
 
-  createZombie(x, z) {
+  createZombie(x, z, type = 'normal') {
     const T = this.THREE;
+    const def = ZOMBIE_TYPES[type] || ZOMBIE_TYPES.normal;
+    const bodyMat = type === 'boss' ? this.materials.boss
+      : type === 'tank' ? this.materials.tank
+      : type === 'runner' ? this.materials.runner
+      : this.materials.body;
     const group = new T.Group();
+    group.scale.setScalar(def.scale);
 
-    const body = new T.Mesh(this.geometry.body, this.materials.body);
+    const body = new T.Mesh(this.geometry.body, bodyMat);
     body.position.y = 1.15;
     group.add(body);
 
@@ -41,11 +75,11 @@ export class Zombies {
     head.position.y = 1.85;
     group.add(head);
 
-    const leftArm = new T.Mesh(this.geometry.arm, this.materials.body);
+    const leftArm = new T.Mesh(this.geometry.arm, bodyMat);
     leftArm.position.set(-0.42, 1.15, 0);
     group.add(leftArm);
 
-    const rightArm = new T.Mesh(this.geometry.arm, this.materials.body);
+    const rightArm = new T.Mesh(this.geometry.arm, bodyMat);
     rightArm.position.set(0.42, 1.15, 0);
     group.add(rightArm);
 
@@ -62,9 +96,11 @@ export class Zombies {
 
     const zombie = {
       group,
-      hp: 100,
+      hp: def.hp,
       alive: true,
-      speed: 1.8 + Math.random() * 0.6,
+      type,
+      dmg: def.dmg,
+      speed: def.speed * (1 + Math.min(0.4, (this.wave - 1) * 0.03)) * (0.9 + Math.random() * 0.2),
       phase: Math.random() * Math.PI * 2,
       attackTimer: 0,
       legs: [leftLeg, rightLeg],
@@ -103,9 +139,30 @@ export class Zombies {
     }
 
     this.spawnTimer = 8;
+    this._waveRunning = true;
   }
 
-  spawnNearPlayer(position) {
+  // Começa a onda atual: fila com chefão/tanques na frente e o resto misturado
+  _startWave() {
+    const comp = waveComposition(this.wave);
+    const rest = [
+      ...Array(comp.runners).fill('runner'),
+      ...Array(comp.normals).fill('normal')
+    ];
+    for (let i = rest.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [rest[i], rest[j]] = [rest[j], rest[i]];
+    }
+    this._waveQueue = [
+      ...Array(comp.boss).fill('boss'),
+      ...Array(comp.tanks).fill('tank'),
+      ...rest
+    ];
+    this.spawnTimer = 0.5;
+    this.onWave?.(this.wave);
+  }
+
+  spawnNearPlayer(position, type = 'normal') {
     const aliveCount = this.list.filter(z => z.alive).length;
     if (aliveCount >= this.maxZombies) return;
 
@@ -119,7 +176,7 @@ export class Zombies {
       if (Math.abs(x) > 185 || Math.abs(z) > 185) continue;
       if (this.collides(x, z, 0.55)) continue;
 
-      this.createZombie(x, z);
+      this.createZombie(x, z, type);
       return;
     }
   }
@@ -143,6 +200,7 @@ export class Zombies {
     if (!zombie || !zombie.alive) return;
 
     zombie.alive = false;
+    if (zombie.type === 'boss') this.onBossDeath?.(zombie);
     this.scene.remove(zombie.group);
 
     this.hitboxes = this.hitboxes.filter(
@@ -328,14 +386,21 @@ export class Zombies {
       this.attackCooldown - dt
     );
 
+    // Ondas: acabou a fila e a horda atual -> próxima onda (com aviso)
+    const aliveNow = this.list.filter(z => z.alive).length;
+    if (this._waveRunning && this._waveQueue.length === 0 && aliveNow === 0) {
+      this.wave += 1;
+      this._startWave();
+    }
     this.spawnTimer -= dt;
-
-    if (this.spawnTimer <= 0) {
-      this.spawnNearPlayer(playerPosition);
-      this.spawnTimer = 10 + Math.random() * 5;
+    if (this._waveQueue.length && this.spawnTimer <= 0 && aliveNow < this.maxZombies) {
+      const type = this._waveQueue.shift();
+      this.spawnNearPlayer(playerPosition, type);
+      this.spawnTimer = 0.7;
     }
 
     let playerAttacked = false;
+    let attacker = null;
 
     for (const zombie of this.list) {
       if (!zombie.alive) continue;
@@ -348,11 +413,12 @@ export class Zombies {
 
       if (distance <= 1.5) {
         playerAttacked = true;
+        if (!attacker) attacker = zombie;
       }
     }
 
     if (playerAttacked && this.attackCooldown <= 0) {
-      this.state.hp = Math.max(0, this.state.hp - 8);
+      this.state.hp = Math.max(0, this.state.hp - (attacker?.dmg || 8));
       this.attackCooldown = 0.9;
 
       if (this.state.hp <= 0) {
@@ -374,5 +440,8 @@ export class Zombies {
 
     this.spawnTimer = 8;
     this.attackCooldown = 0;
+    this.wave = 1;
+    this._waveQueue = [];
+    this._waveRunning = false;
   }
 }

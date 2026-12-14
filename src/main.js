@@ -9,6 +9,8 @@ import { WanClient } from './net/wan.js';
 import { addXP, attachmentMultipliers, equippedAccessories, equippedSkin, equippedWeaponSkin } from './progression.js';
 import { RemotePlayers } from './net/remote-players.js';
 import { Zombies } from './zombies.js';
+import { createBattleRoyale } from './battle-royale.js';
+import { createTeamModes } from './teammodes.js';
 import { Enemies } from './enemies.js';
 import { loadSettings, createSettings } from './settings.js';
 import { createMenu, recordGame } from './menu.js';
@@ -123,13 +125,27 @@ const weapon = new Weapon(THREE, camera, scene, world.targets, world.windows, en
 // Modo Zumbis: hordas que nascem perto e vêm pra cima (módulo zombies.js)
 const zombies = new Zombies(THREE, scene, state, world.colliders);
 weapon.zombies = zombies;
+
+// Battle Royale (extensão v2.0): modo separado, não altera os modos originais
+const battleRoyale = createBattleRoyale(THREE, scene, state);
+
+// Dominação / Mata-Mata por Equipes (extensão v2.0, contra bots)
+const teamModes = createTeamModes(THREE, scene, world, state, camera);
+zombies.onWave = (wave) => {
+  if (mode === 'zombies') showMsg(`🧟 Onda ${wave}! Eles estão vindo…`, 2500);
+};
+zombies.onBossDeath = () => {
+  if (mode !== 'zombies') return;
+  awardXP(50);
+  showMsg('👹 CHEFÃO ELIMINADO! +50 XP', 3500);
+};
 zombies.onPlayerDeath = () => {
   if (mode !== 'zombies' || !started) return;
   started = false;
   recordGame(state.kills);
   awardXP(15);
   recordMission('survivalGames', 1);
-  message.textContent = 'Os zumbis te pegaram! Toque para jogar de novo';
+  message.textContent = `Os zumbis te pegaram na onda ${zombies.wave}! Toque para jogar de novo`;
   message.style.pointerEvents = 'auto';
   message.style.cursor = 'pointer';
   message.onclick = () => location.reload();
@@ -495,6 +511,19 @@ function maybeShowTutorial() {
   tutorialEl.style.display = 'block';
 }
 
+// Pontos de nascimento dos inimigos numa arena de CS (sites + centro, com jitter)
+function arenaPointsList(arenaPoints) {
+  if (!arenaPoints) return null;
+  const { sites, tSpawn, ctSpawn } = arenaPoints;
+  const center = { x: (tSpawn.x + ctSpawn.x) / 2, z: (tSpawn.z + ctSpawn.z) / 2 };
+  const jitter = [[0, 0], [7, 3], [-7, -3], [10, 0], [-10, 0], [0, 9], [0, -9], [5, -6]];
+  const pts = [];
+  for (const base of [sites.A, sites.B, center]) {
+    for (const [dx, dz] of jitter) pts.push([base.x + dx, base.z + dz]);
+  }
+  return pts;
+}
+
 function startGame(chosen, diff) {
   mode = chosen || 'sobrevivencia';
   try {
@@ -507,10 +536,30 @@ function startGame(chosen, diff) {
   matchStart = performance.now();
   lastKillCount = state.kills;
   lastZonePhase = 0;
-  enemies.noRevive = mode === 'squad';
+  lastBrPhase = 0;
+  // Arena opcional (mapas de CS nos outros modos); padrão é a cidade
+  const ARENA_MODES = ['sobrevivencia', 'zombies', 'sniper', 'domination', 'teamdm'];
+  let arenaPoints = null;
+  if (ARENA_MODES.includes(mode) && diff?.arena && diff.arena !== 'cidade') {
+    csMode.buildArena(diff.arena);
+    arenaPoints = csMode.getArenaPoints();
+    if (arenaPoints) {
+      const t = arenaPoints.tSpawn;
+      onlineTeleport({ x: t.x, z: t.z, yaw: Math.atan2(t.x, t.z) });
+      if (enemiesSpawned) {
+        for (const e of enemies.list) scene.remove(e.group);
+        enemies.list.length = 0;
+        enemies.hitboxes.length = 0;
+        enemiesSpawned = false;
+      }
+    }
+  } else if (mode !== 'cs') {
+    csMode.clearArena();
+  }
+  enemies.noRevive = mode === 'squad' || mode === 'br';
   if (mode !== 'squad') {
-    // No CS a dificuldade escolhida no menu também vale para os CT
-    enemies.tuning = mode === 'cs'
+    // No CS a dificuldade escolhida no menu também vale para os CT (e no BR)
+    enemies.tuning = (mode === 'cs' || mode === 'br')
       ? (DIFFICULTY.enemy[diff?.enemy] || DIFFICULTY.enemy.normal)
       : { hp: 1, aim: 1, cd: 1 };
   }
@@ -529,20 +578,40 @@ function startGame(chosen, diff) {
     player.allowParkour = true;
     if (dashBtn) dashBtn.textContent = 'DASH';
   }
+  if (mode === 'domination' || mode === 'teamdm') {
+    const domPoints = arenaPoints ? [
+      { id: 'A', ...arenaPoints.sites.A },
+      {
+        id: 'B',
+        x: (arenaPoints.tSpawn.x + arenaPoints.ctSpawn.x) / 2,
+        z: (arenaPoints.tSpawn.z + arenaPoints.ctSpawn.z) / 2
+      },
+      { id: 'C', ...arenaPoints.sites.B }
+    ] : null;
+    teamModes.enter(mode, enemies, DIFFICULTY.team[diff?.team] || DIFFICULTY.team.normal, domPoints);
+    setBoardLabel(mode === 'domination' ? 'DOMINAÇÃO' : 'EQUIPE × EQUIPE');
+  } else {
+    teamModes.exit();
+  }
   if (mode === 'sobrevivencia' && !enemiesSpawned) {
-    enemies.spawnAll(world.spawns);
+    enemies.spawnAll(arenaPoints ? arenaPointsList(arenaPoints) : world.spawns);
     enemiesSpawned = true;
   }
   if (mode === 'zombies') {
-    zombies.spawnAll(world.spawns);
+    zombies.spawnAll(arenaPoints ? arenaPointsList(arenaPoints) : world.spawns);
   } else {
     zombies.clear();
+  }
+  if (mode === 'br') {
+    battleRoyale.enter(enemies, weapon);
+  } else {
+    battleRoyale.exit();
   }
   if (mode === 'sniper') {
     weapon.allowed = new Set([5]);
     weapon.select(5);
     if (!enemiesSpawned) {
-      enemies.spawnAll(world.spawns);
+      enemies.spawnAll(arenaPoints ? arenaPointsList(arenaPoints) : world.spawns);
       enemiesSpawned = true;
     }
   } else if (mode !== 'cs') {
@@ -972,11 +1041,11 @@ function drawMinimap() {
     ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
   }
-  // Zona atual do Squad como círculo no minimapa
-  if (mode === 'squad') {
-    const zone = squad.getZone?.();
+  // Zona atual (Squad/BR) como círculo no minimapa, no centro dela
+  if (mode === 'squad' || mode === 'br') {
+    const zone = mode === 'squad' ? squad.getZone?.() : battleRoyale.getZoneInfo();
     if (zone) {
-      const [zx, zy] = toMap(600, 600);
+      const [zx, zy] = toMap(zone.cx ?? 0, zone.cz ?? 0);
       ctx.strokeStyle = 'rgba(80,200,255,.9)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1018,6 +1087,7 @@ function drawMinimap() {
 // Progressão: XP por abates/vitórias; subir de nível desbloqueia skins.
 let lastKillCount = 0;
 let lastZonePhase = 0;
+let lastBrPhase = 0;
 let lastInfHp = 100;
 // Feedback mobile: vibração curtinha (hit, dano, level up). Sem suporte, ignora.
 const buzz = (pattern) => { try { navigator.vibrate?.(pattern); } catch { /* sem vibração */ } };
@@ -1402,7 +1472,23 @@ function updateTargets(dt) {
 }
 
 enemies.onPlayerDeath = () => {
-  if (mode === 'squad' || mode === 'cs' || mode === 'online') return;
+  if (mode === 'squad' || mode === 'cs' || mode === 'online' || mode === 'domination' || mode === 'teamdm') return;
+  if (mode === 'br') {
+    started = false;
+    const place = enemies.list.filter((e) => e.alive).length + 1;
+    recordGame(state.kills);
+    awardXP(15);
+    saveProgress();
+    try {
+      const best = Number(localStorage.getItem('blockfire-br-best') || 99);
+      if (place < best) localStorage.setItem('blockfire-br-best', String(place));
+    } catch { /* sem armazenamento */ }
+    message.textContent = `💀 Você ficou em ${place}º de 20 no Battle Royale! Toque para jogar de novo`;
+    message.style.pointerEvents = 'auto';
+    message.style.cursor = 'pointer';
+    message.onclick = () => location.reload();
+    return;
+  }
   started = false;
   recordGame(state.kills);
   awardXP(15); // participação na sobrevivência
@@ -1526,6 +1612,10 @@ function updateHud() {
     scoreDisplay.textContent = sc.T;
     redScore.textContent = sc.CT;
     moneyEl.textContent = `$${csMode.getMoney()}`;
+  } else if (mode === 'domination' || mode === 'teamdm') {
+    const sc = teamModes.getScore();
+    scoreDisplay.textContent = sc.us;
+    redScore.textContent = sc.them;
   } else if (mode === 'squad') {
     const sc = squad.getScore();
     scoreDisplay.textContent = sc.ours;
@@ -1607,10 +1697,53 @@ function loop(now) {
     if (mode === 'zombies') {
       zombies.update(dt, camera.position);
     }
+    if (mode === 'br') {
+      const brEvent = battleRoyale.update(dt, camera.position);
+      const zone = battleRoyale.getZoneInfo();
+      if (brEvent === 'phase' && zone.phase !== lastBrPhase) {
+        lastBrPhase = zone.phase;
+        showMsg(`ZONA FECHOU! Raio ${Math.round(zone.radius * 2)}m · dano ${zone.dps}/s`);
+      }
+      if (brEvent === 'won') {
+        started = false;
+        controls.deactivate();
+        recordGame(state.kills);
+        awardXP(75);
+        recordMission('roundWins', 1);
+        saveProgress();
+        try { localStorage.setItem('blockfire-br-best', '1'); } catch { /* ignora */ }
+        message.textContent = '🏆 VOCÊ VENCEU O BATTLE ROYALE! Toque para jogar de novo';
+        message.style.pointerEvents = 'auto';
+        message.style.cursor = 'pointer';
+        message.onclick = () => location.reload();
+        return;
+      }
+    }
+    if (mode === 'domination' || mode === 'teamdm') {
+      weapon.locked = state.hp <= 0;
+      const tmEvent = teamModes.update(dt, camera.position, enemies, player);
+      if (tmEvent === 'respawn') showMsg('Você renasceu! De volta à luta 💪', 2000);
+      if (tmEvent === 'won' || tmEvent === 'lost') {
+        started = false;
+        controls.deactivate();
+        recordGame(state.kills);
+        awardXP(tmEvent === 'won' ? 75 : 25);
+        if (tmEvent === 'won') recordMission('roundWins', 1);
+        saveProgress();
+        const sc = teamModes.getScore();
+        message.textContent = tmEvent === 'won'
+          ? `🏆 VITÓRIA! ${sc.us} x ${sc.them} · Toque para jogar de novo`
+          : `DERROTA ${sc.us} x ${sc.them} · Toque para jogar de novo`;
+        message.style.pointerEvents = 'auto';
+        message.style.cursor = 'pointer';
+        message.onclick = () => location.reload();
+        return;
+      }
+    }
     if (mode === 'cs') {
       // Bots só se movem/atirar com a rodada ao vivo (congelados na compra)
       if (csMode.getPhase().phase === 'live' && !devFreezeEnemies) enemies.update(dt, camera.position);
-    } else if ((mode === 'sobrevivencia' || mode === 'squad') && !devFreezeEnemies) {
+    } else if ((mode === 'sobrevivencia' || mode === 'squad' || mode === 'br' || mode === 'domination' || mode === 'teamdm') && !devFreezeEnemies) {
       enemies.update(dt, camera.position);
     }
     if (mode === 'cs') {

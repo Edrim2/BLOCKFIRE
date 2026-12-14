@@ -916,6 +916,8 @@ export function createSquad(THREE, scene, world, state, camera) {
     phase,
     radius: PHASES[phase].radius,
     dps: PHASES[phase].dps,
+    cx: OX,
+    cz: OZ,
     nextIn: phase < PHASES.length - 1 ? Math.max(0, PHASES[phase + 1].at - t) : 0,
     limitIn: Math.max(0, ROUND_LIMIT_S - t)
   });

@@ -49,7 +49,11 @@ export const WEAPON_SKINS = [
   { id: 'arma-neon', name: 'Neon', level: 7, color: 0x39ff88, fx: 'neon' },
   { id: 'arma-sombra', name: 'Sombra', level: 8, color: 0x23232e, fx: 'sombra' },
   { id: 'arma-lenda', name: 'Lenda', level: 11, color: 0x8c1d2b, fx: 'lenda' },
-  { id: 'arma-galaxia', name: 'Galáxia', level: 13, color: 0x5b2ee5, fx: 'galaxia' }
+  { id: 'arma-galaxia', name: 'Galáxia', level: 13, color: 0x5b2ee5, fx: 'galaxia' },
+  // Exclusivas do Passe de Temporada (nível 999 = nunca por nível; libera pelo passe)
+  { id: 'arma-ceu', name: 'Céu', level: 999, seasonOnly: true, color: 0x7fd8ff, fx: 'gelo' },
+  { id: 'arma-floresta', name: 'Floresta', level: 999, seasonOnly: true, color: 0x2ed573, fx: 'neon' },
+  { id: 'arma-rosa', name: 'Rosa Choque', level: 999, seasonOnly: true, color: 0xff5fd2, fx: 'galaxia' }
 ];
 
 // Acessórios de arma: vários podem ficar equipados ao mesmo tempo e os
@@ -123,6 +127,8 @@ function loadData() {
       xp,
       skin: SKINS.some((s) => s.id === parsed.skin) ? parsed.skin : 'padrao',
       weaponSkin: WEAPON_SKINS.some((s) => s.id === parsed.weaponSkin) ? parsed.weaponSkin : 'arma-padrao',
+      weaponSkinBonus: (Array.isArray(parsed.weaponSkinBonus) ? parsed.weaponSkinBonus : [])
+        .filter((id) => WEAPON_SKINS.some((s) => s.id === id)),
       attachments: (Array.isArray(parsed.attachments) ? parsed.attachments : [])
         .filter((id) => ATTACHMENTS.some((a) => a.id === id)),
       prestige: Math.max(0, Math.floor(Number(parsed.prestige) || 0)),
@@ -135,7 +141,8 @@ function loadData() {
     };
   } catch {
     return {
-      xp: 0, skin: 'padrao', weaponSkin: 'arma-padrao', attachments: [], prestige: 0, bestLevel: 1,
+      xp: 0, skin: 'padrao', weaponSkin: 'arma-padrao', weaponSkinBonus: [], attachments: [],
+      prestige: 0, bestLevel: 1,
       accessories: { chapeu: null, rosto: null, costas: null }
     };
   }
@@ -202,6 +209,7 @@ export function getProgress() {
     title: titleForLevel(level),
     skin: data.skin,
     weaponSkin: data.weaponSkin,
+    weaponSkinBonus: [...data.weaponSkinBonus],
     attachments: [...data.attachments],
     accessories: { ...data.accessories },
     prestige: data.prestige,
@@ -248,12 +256,23 @@ export function equippedSkin() {
   return skinById(loadData().skin) || SKINS[0];
 }
 
-// Equipa a pintura da arma se estiver desbloqueada pelo nível atual.
+// Libera uma pintura fora da curva de nível (Passe de Temporada).
+export function grantWeaponSkinBonus(id) {
+  if (!weaponSkinById(id)) return false;
+  const data = loadData();
+  if (!data.weaponSkinBonus.includes(id)) {
+    data.weaponSkinBonus.push(id);
+    persist(data);
+  }
+  return true;
+}
+
+// Equipa a pintura da arma se estiver desbloqueada (nível ou bônus do passe).
 export function equipWeaponSkin(id) {
   const skin = weaponSkinById(id);
   if (!skin) return false;
   const data = loadData();
-  if (data.bestLevel < skin.level) return false;
+  if (data.bestLevel < skin.level && !data.weaponSkinBonus.includes(id)) return false;
   data.weaponSkin = skin.id;
   persist(data);
   return true;

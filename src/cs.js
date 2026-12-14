@@ -7,7 +7,7 @@
 // a parte visual/jogo, para as regras poderem ser testadas no Node.
 
 import { Allies } from './allies.js';
-import { MAPS, MATERIALS } from './cs-maps.js';
+import { MAPS, MATERIALS, getMap } from './cs-maps.js';
 import {
   TIMES,
   ROUND_REWARD,
@@ -1681,6 +1681,21 @@ export function createCS(THREE, scene, world, state, camera, sun, renderer) {
     buy,
     shop: [],
     util: [],
-    allyPack
+    allyPack,
+    // Arena dos mapas de CS para outros modos (Sobrevivência, Zumbis,
+    // Sniper, Dominação, Equipes): monta o mapa sem entrar no modo CS.
+    buildArena: (id) => buildMap(getMap(id)),
+    clearArena: () => {
+      clearMap();
+      currentMap = null;
+    },
+    getArenaPoints: () => (currentMap ? {
+      tSpawn: { x: OX + currentMap.tSpawn.x, z: OZ + currentMap.tSpawn.z },
+      ctSpawn: { x: OX + currentMap.ctSpawn.x, z: OZ + currentMap.ctSpawn.z },
+      sites: {
+        A: { x: OX + currentMap.sites.A.x, z: OZ + currentMap.sites.A.z },
+        B: { x: OX + currentMap.sites.B.x, z: OZ + currentMap.sites.B.z }
+      }
+    } : null)
   };
 }
