@@ -124,7 +124,7 @@ export function createSettings({
   };
 
   // Botão de verificar atualização (mostra status na própria linha).
-  const GAME_VERSION = '2.5.3';
+  const GAME_VERSION = '2.5.4';
   let updateDownloadUrl = null;
   const updateStatus = el('div', 'margin-top:6px;font-size:12px;opacity:.85;min-height:16px;', `Versão atual: ${GAME_VERSION}`);
   const updateBtn = el(

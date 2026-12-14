@@ -732,6 +732,8 @@ function ensureLobby() {
     'background:#1e7a46;color:#fff;font:800 13px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;">📤 CONVIDAR AMIGOS</button>' +
     '<button id="lobby-start" style="width:100%;padding:14px;margin-top:8px;border:0;border-radius:10px;' +
     'background:#c1272d;color:#fff;font:900 15px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;">COMEÇAR PARTIDA</button>' +
+    '<button id="lobby-enter" style="width:100%;padding:11px;margin-top:8px;border:0;border-radius:10px;' +
+    'background:#1e7a46;color:#fff;font:800 13px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;display:none;">JÁ ENTREI? ENTRAR NA PARTIDA</button>' +
     '<button id="lobby-leave" style="width:100%;padding:11px;margin-top:8px;border:0;border-radius:10px;' +
     'background:#ffffff1a;color:#fff;font:800 13px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;">SAIR DA SALA</button>';
   lobbyEl.appendChild(panel);
@@ -740,6 +742,8 @@ function ensureLobby() {
   lobbyStartBtn = panel.querySelector('#lobby-start');
   lobbyWaitEl = panel.querySelector('#lobby-wait');
   lobbyStartBtn.addEventListener('click', () => onlineClient?.startMatch?.());
+  // Convidado: se o aviso de início se perder, entra na mão na partida
+  panel.querySelector('#lobby-enter').addEventListener('click', () => beginOnlineMatch());
   panel.querySelector('#lobby-share').addEventListener('click', async (e) => {
     const modeTxt = lastWasWan ? 'INTERNET (cada um no seu Wi-Fi)' : 'MESMO WI-FI';
     const extra = lastWasWan ? '' : `\nServidor: ${lobbyHostAddr || '(IP do host)'}`;
@@ -803,6 +807,8 @@ function showLobby(code, isHost, isWan) {
       ? ` · ${Math.round(lobbySettings.matchMs / 60000)} min · ${lobbySettings.matchKills} abates`
       : '');
   lobbyStartBtn.style.display = lobbyIsHost ? 'block' : 'none';
+  const enterBtn = lobbyEl.querySelector('#lobby-enter');
+  if (enterBtn) enterBtn.style.display = lobbyIsHost ? 'none' : 'block';
   lobbyWaitEl.textContent = lobbyIsHost
     ? 'Você é o host: passe o código aos amigos e toque em COMEÇAR quando estiverem prontos.'
     : 'Aguardando o host começar a partida…';
@@ -1580,6 +1586,11 @@ async function startOnline({ action, code, host, name, settings: roomSettings, m
       : new OnlineClient({ host });
     onlineClient.on('state', (m) => {
       if (m.id !== onlineId) remotePlayers.applyState(m);
+      // Convidado preso no lobby: se um humano já está jogando, entra junto
+      // (o aviso de início às vezes se perde entre versões/aparelhos).
+      if (!started && !m.bot && m.id !== onlineId && lobbyEl && lobbyEl.style.display !== 'none' && !lobbyIsHost) {
+        beginOnlineMatch();
+      }
     });
     onlineClient.on('player-joined', (m) => {
       if (m.player && m.player.id !== onlineId) {

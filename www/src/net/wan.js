@@ -260,9 +260,19 @@ export class WanClient {
     // Ajusta os bots ANTES do welcome: o convidado já recebe a lista certa
     // (quem já estava na sala recebe os avisos de entra/sai dos bots).
     this._syncBots(conn.peer);
+    // Inclui a posição atual: sem ela os avatares começavam todos no meio do mapa
+    const posOf = (p) => (p.id === this.id
+      ? { x: this._selfX, z: this._selfZ }
+      : { x: Number(p.x), z: Number(p.z) });
     const joinedPlayers = [...this.players.values()]
       .filter((p) => p.id !== id)
-      .map((p) => ({ id: p.id, name: p.name, alive: p.alive, skin: p.skin, team: p.team || undefined }));
+      .map((p) => {
+        const pos = posOf(p);
+        return {
+          id: p.id, name: p.name, alive: p.alive, skin: p.skin, team: p.team || undefined,
+          ...(Number.isFinite(pos.x) && Number.isFinite(pos.z) ? { x: pos.x, z: pos.z } : {})
+        };
+      });
     try {
       conn.send({
         kind: 'welcome',
@@ -521,7 +531,11 @@ export class WanClient {
     } else if (msg.kind === 'player-joined') {
       const pl = msg.player;
       if (pl?.id && pl.id !== this.id) {
-        this._ensurePlayer(pl.id, pl.name);
+        const known = this._ensurePlayer(pl.id, pl.name);
+        if (known && Number.isFinite(Number(pl.x)) && Number.isFinite(Number(pl.z))) {
+          known.x = Number(pl.x);
+          known.z = Number(pl.z);
+        }
         this.emit('player-joined', { player: pl, scoreboard: this._scoreboard() });
       }
     } else if (msg.kind === 'player-left') {
@@ -677,7 +691,10 @@ export class WanClient {
         player: { id: bot.id, name: bot.name },
         scoreboard: this._scoreboard()
       });
-      this._hostBroadcast({ kind: 'player-joined', player: { id: bot.id, name: bot.name, team: bot.team || undefined } }, exceptPeer);
+      this._hostBroadcast({
+        kind: 'player-joined',
+        player: { id: bot.id, name: bot.name, team: bot.team || undefined, x: bot.x, z: bot.z }
+      }, exceptPeer);
     }
     while (this.players.size > this.botTarget) {
       const bot = [...this.players.values()].find((p) => p.bot);

@@ -1,5 +1,5 @@
 {
-  "version": "2.5.3",
-  "changelog": "MODIFICAR ARMA agora é um editor ao vivo: posição/tamanho do modelo na tela, dano, cadência, dispersão, alcance, pente, recarga, recuo e projéteis por tiro, por arma, salvos no aparelho com restaurar padrão",
-  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.5.3/BLOCKFIRE-v2.5.3.apk"
+  "version": "2.5.4",
+  "changelog": "Online mais robusto: convidado entra na partida mesmo se o aviso de início se perder (botão manual no lobby + auto-entrada quando o host começa), avatares já aparecem na posição certa ao entrar e teste automatizado do fluxo de conexão pela internet",
+  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.5.4/BLOCKFIRE-v2.5.4.apk"
 }
