@@ -35,7 +35,7 @@ jobs:
         run: npm run build
 
       - name: Build Legacy EXE
-        run: npx electron-builder --win portable --publish never -c.electronVersion=22.3.27
+        run: npx electron-builder --win portable --publish never --config.electronVersion=22.3.27
 
       - name: Upload Legacy EXE
         uses: actions/upload-artifact@v4
