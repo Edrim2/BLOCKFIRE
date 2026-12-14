@@ -61,7 +61,8 @@ export function createSettings({
   onOpen,
   onClose,
   onHudEdit = () => {},
-  onExit = () => {}
+  onExit = () => {},
+  onPlayers = null
 }) {
   const button = el(
     'button',
@@ -122,7 +123,7 @@ export function createSettings({
   };
 
   // Botão de verificar atualização (mostra status na própria linha).
-  const GAME_VERSION = '2.2.0';
+  const GAME_VERSION = '2.3.0';
   let updateDownloadUrl = null;
   const updateStatus = el('div', 'margin-top:6px;font-size:12px;opacity:.85;min-height:16px;', `Versão atual: ${GAME_VERSION}`);
   const updateBtn = el(
@@ -338,6 +339,21 @@ export function createSettings({
     0.1,
     v => `${v.toFixed(1)}x`
   );
+
+  // Jogadores da sala online (amizade) — só aparece durante o online.
+  if (onPlayers) {
+    const playersBtn = el(
+      'button',
+      'width:100%;margin-top:8px;padding:12px;border:0;border-radius:8px;' +
+      'background:#5b2ee5;color:#fff;font-weight:800;letter-spacing:1px;cursor:pointer;',
+      '👥 JOGADORES (amizade online)'
+    );
+    playersBtn.addEventListener('click', () => {
+      overlay.style.display = 'none';
+      onPlayers();
+    });
+    row('Online', playersBtn, null);
+  }
 
   // Editar HUD.
   const hudBtn = el(

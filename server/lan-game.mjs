@@ -158,11 +158,15 @@ export function startLanGame(server, opts = {}) {
     yaw: p.yaw, pitch: p.pitch,
     crouch: p.crouch, aim: p.aim, sliding: p.sliding,
     weapon: p.weapon, alive: p.alive, skin: p.skin || undefined,
-    accessories: p.accessories || undefined, team: p.team || undefined
+    accessories: p.accessories || undefined, team: p.team || undefined,
+    bot: p.bot || undefined
   });
 
   const scoreboard = (room) => [...room.players.values()]
-    .map((p) => ({ id: p.id, name: p.name, kills: p.kills, deaths: p.deaths, alive: p.alive }))
+    .map((p) => ({
+      id: p.id, name: p.name, kills: p.kills, deaths: p.deaths, alive: p.alive,
+      team: p.team || undefined, bot: p.bot || undefined
+    }))
     .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
 
   const broadcast = (room, obj, exceptId = null) => {
@@ -503,6 +507,19 @@ export function startLanGame(server, opts = {}) {
       if (msg.type === 'chat') {
         const text = String(msg.text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
         if (text && !room.ended) broadcast(room, { type: 'chat', id: player.id, text });
+        return;
+      }
+
+      // Amizade: pedido/resposta vão para um jogador específico da sala
+      if (msg.type === 'friend-request' || msg.type === 'friend-accept' || msg.type === 'friend-reject') {
+        const target = room.players.get(Number(msg.target));
+        if (!target || target.id === player.id) return;
+        const code = String(msg.code || '').toUpperCase().slice(0, 12);
+        const name = String(msg.name || player.name).replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14);
+        send(target.ws, {
+          type: msg.type,
+          from: { id: player.id, name: name || player.name, code }
+        });
         return;
       }
 

@@ -302,6 +302,23 @@ export class WanClient {
   // Host repassa a mensagem de um convidado: aplica na tela dele e
   // encaminha — tiros/posições para todos, dano só para o alvo.
   _onHostRelay(conn, senderId, msg) {
+    // Amizade: vai só para o alvo (nunca em broadcast para a sala toda).
+    if (msg.kind === 'friend-request' || msg.kind === 'friend-accept' || msg.kind === 'friend-reject') {
+      const sender = this.players.get(senderId);
+      const forward = {
+        ...msg,
+        from: senderId,
+        fromName: sender?.name || 'Jogador',
+        fromCode: String(msg.code || '').toUpperCase().slice(0, 12)
+      };
+      if (msg.targetId === this.id) {
+        this._receiveRemote(forward);
+      } else {
+        const target = this._connForPlayer(msg.targetId);
+        try { target?.send(forward); } catch { /* caiu */ }
+      }
+      return;
+    }
     if (msg.kind === 'hit') {
       const sender = this.players.get(senderId);
       const targetPlayer = this.players.get(msg.targetId);
@@ -425,6 +442,10 @@ export class WanClient {
       this.emit('match-reset', { spawns: msg.spawns || {} });
     } else if (msg.kind === 'scoreboard') {
       this.emit('scoreboard', { players: msg.players || [] });
+    } else if (msg.kind === 'friend-request' || msg.kind === 'friend-accept' || msg.kind === 'friend-reject') {
+      this.emit(msg.kind, {
+        from: { id: from, name: msg.fromName || 'Jogador', code: msg.fromCode || '' }
+      });
     } else if (msg.kind === 'chat') {
       this.emit('chat', { id: from, text: msg.text });
     } else if (msg.kind === 'emote') {
@@ -466,7 +487,10 @@ export class WanClient {
 
   _scoreboard() {
     return [...this.players.values()]
-      .map((p) => ({ id: p.id, name: p.name, kills: p.kills, deaths: p.deaths, alive: p.alive }))
+      .map((p) => ({
+        id: p.id, name: p.name, kills: p.kills, deaths: p.deaths, alive: p.alive,
+        team: p.team || undefined, bot: p.bot || undefined
+      }))
       .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
   }
 
@@ -790,6 +814,21 @@ export class WanClient {
     this._broadcast({ kind: 'scoreboard', from: this.id, players: board });
     this.emit('match-reset', { spawns });
     this._broadcast({ kind: 'match-reset', from: this.id, spawns });
+  }
+
+  // Amizade: pedido para um jogador ou resposta (aceitar/recusar).
+  sendFriendRequest(targetId, name, code) {
+    this._broadcast({ kind: 'friend-request', from: this.id, targetId, name, code });
+  }
+
+  sendFriendResponse(targetId, accepted, name, code) {
+    this._broadcast({
+      kind: accepted ? 'friend-accept' : 'friend-reject',
+      from: this.id,
+      targetId,
+      name,
+      code
+    });
   }
 
   // Emote físico (acenar/dançar/pular): os outros animam o avatar local deles.

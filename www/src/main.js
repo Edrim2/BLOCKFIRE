@@ -26,6 +26,9 @@ import { createDevPanel } from './devpanel.js';
 import { setMusicEnabled, setMusicVolume, startMusicOnFirstGesture } from './music.js';
 import { recordMetric } from './missions.js';
 import { recordAchievementMetric, syncAchievements as syncAchievementState } from './achievements.js';
+import {
+  addFriend, friendRequestText, getMyFriendCode, isFriend, loadFriends, removeFriend
+} from './friends.js';
 
 // Build DEV: pede a senha do desenvolvedor antes de tudo (na versão
 // normal retorna na hora; senha errada fecha o app — ver devgate.js).
@@ -380,6 +383,7 @@ const settingsMenu = createSettings({
   settings,
   onChange: applySettings,
   onHudEdit: () => hudEditor.open(),
+  onPlayers: () => openPlayersPanel(),
   // "SAIR DA PARTIDA": salva e recarrega para voltar limpo ao menu
   onExit: () => {
     saveProgress();
@@ -891,6 +895,178 @@ function resetOnlineAfterMatch(spawns) {
   chatBubbles.clear();
   hideResults();
   if (!started) showLobby(lobbyCode, lobbyIsHost, lastWasWan);
+}
+
+// ---------- Amizade online: painel de jogadores + notificações ----------
+// O pedido viaja pela sala (LAN/internet) e a resposta chega ao remetente.
+// A lista de amigos fica salva neste aparelho pelo código pessoal (friends.js).
+let playersPanelEl = null;
+let playersListEl = null;
+let friendsListEl = null;
+let playersCodeEl = null;
+let notifWrapEl = null;
+const pendingFriendIds = new Set();
+const friendNotifs = new Map(); // id do remetente -> elemento da notificação
+
+function ensurePlayersPanel() {
+  if (playersPanelEl) return playersPanelEl;
+  playersPanelEl = document.createElement('div');
+  playersPanelEl.id = 'online-players';
+  playersPanelEl.style.cssText =
+    'position:fixed;inset:0;z-index:52;display:none;align-items:center;justify-content:center;' +
+    'background:rgba(8,14,20,.6);font-family:system-ui,Arial,sans-serif;color:#fff;';
+  const panel = document.createElement('div');
+  panel.style.cssText =
+    'width:min(440px,94vw);max-height:88vh;overflow:auto;background:#160b12f5;' +
+    'border:2px solid #7a4fb5;border-radius:14px;padding:18px;';
+  panel.innerHTML =
+    '<h2 style="margin:0 0 4px;font-size:19px;letter-spacing:2px;">👥 JOGADORES DA SALA</h2>' +
+    '<div style="font-size:12px;opacity:.8;margin-bottom:10px;">Seu código de amigo: ' +
+    '<b id="my-friend-code" style="color:#ffc94d;"></b> ' +
+    '<button id="copy-friend-code" style="border:0;border-radius:6px;padding:3px 8px;background:#ffffff22;color:#fff;cursor:pointer;">COPIAR</button></div>' +
+    '<div class="bf-net-label" style="margin-bottom:6px;">NA SALA</div>' +
+    '<div id="players-list"></div>' +
+    '<div class="bf-net-label" style="margin:12px 0 6px;">MEUS AMIGOS</div>' +
+    '<div id="friends-list"></div>' +
+    '<button id="players-close" style="width:100%;padding:11px;margin-top:12px;border:0;border-radius:10px;' +
+    'background:#ffffff1a;color:#fff;font:800 13px system-ui,Arial,sans-serif;letter-spacing:1px;cursor:pointer;">FECHAR</button>';
+  playersPanelEl.appendChild(panel);
+  document.body.appendChild(playersPanelEl);
+  playersListEl = panel.querySelector('#players-list');
+  friendsListEl = panel.querySelector('#friends-list');
+  playersCodeEl = panel.querySelector('#my-friend-code');
+  panel.querySelector('#players-close').addEventListener('click', () => {
+    playersPanelEl.style.display = 'none';
+  });
+  panel.querySelector('#copy-friend-code').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(getMyFriendCode());
+      showMsg('Código de amigo copiado! 📋', 2000);
+    } catch {
+      showMsg(`Seu código: ${getMyFriendCode()}`, 3000);
+    }
+  });
+  // Botão rápido no chat: mesma caixa, fora das configurações.
+  return playersPanelEl;
+}
+
+function rowButton(text, css, onClick) {
+  const b = document.createElement('button');
+  b.textContent = text;
+  b.style.cssText = 'border:0;border-radius:8px;padding:8px 10px;cursor:pointer;font:800 12px system-ui;' + css;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function buildPlayersPanel() {
+  ensurePlayersPanel();
+  playersCodeEl.textContent = getMyFriendCode();
+  playersListEl.replaceChildren();
+  const others = onlineScores.filter((p) => p.id !== onlineId && !p.bot);
+  if (!others.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'font-size:13px;opacity:.75;padding:4px 2px;';
+    empty.textContent = 'Ninguém mais na sala agora.';
+    playersListEl.appendChild(empty);
+  }
+  for (const p of others) {
+    const row = document.createElement('div');
+    row.style.cssText =
+      'display:flex;justify-content:space-between;align-items:center;gap:8px;' +
+      'background:#0b1218cc;border:1px solid #ffffff26;border-radius:10px;padding:8px 10px;margin-bottom:6px;';
+    const label = document.createElement('span');
+    label.style.cssText = 'font:800 13px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    label.textContent = `${p.team === 'A' ? '🟦' : p.team === 'B' ? '🟥' : '👤'} ${p.name}`;
+    row.appendChild(label);
+    if (pendingFriendIds.has(p.id)) {
+      const wait = document.createElement('span');
+      wait.style.cssText = 'font:700 11px system-ui;color:#ffd98a;white-space:nowrap;';
+      wait.textContent = 'PEDIDO ENVIADO…';
+      row.appendChild(wait);
+    } else {
+      row.appendChild(rowButton('➕ PEDIDO', 'background:#5b2ee5;color:#fff;', () => {
+        onlineClient?.sendFriendRequest?.(p.id, onlinePlayerName, getMyFriendCode());
+        pendingFriendIds.add(p.id);
+        buildPlayersPanel();
+      }));
+    }
+    playersListEl.appendChild(row);
+  }
+
+  friendsListEl.replaceChildren();
+  const friends = loadFriends();
+  if (!friends.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'font-size:13px;opacity:.75;padding:4px 2px;';
+    empty.textContent = 'Nenhum amigo ainda. Envie um pedido para alguém da sala.';
+    friendsListEl.appendChild(empty);
+  }
+  for (const f of friends) {
+    const row = document.createElement('div');
+    row.style.cssText =
+      'display:flex;justify-content:space-between;align-items:center;gap:8px;' +
+      'background:#0b1218cc;border:1px solid #ffc94d55;border-radius:10px;padding:8px 10px;margin-bottom:6px;';
+    const label = document.createElement('span');
+    label.style.cssText = 'font:800 13px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    label.textContent = `⭐ ${f.name} · ${f.code}`;
+    row.appendChild(label);
+    row.appendChild(rowButton('REMOVER', 'background:#762b32;color:#fff;', () => {
+      removeFriend(f.code);
+      buildPlayersPanel();
+    }));
+    friendsListEl.appendChild(row);
+  }
+}
+
+function openPlayersPanel() {
+  if (mode !== 'online') {
+    showMsg('O painel de jogadores vale durante uma partida online.', 3000);
+    return;
+  }
+  buildPlayersPanel();
+  playersPanelEl.style.display = 'flex';
+}
+
+// Notificação no canto da tela com ACEITAR/RECUSAR (empilha até 3).
+function pushFriendNotification(from) {
+  if (!from?.id || friendNotifs.has(from.id)) return;
+  if (!notifWrapEl) {
+    notifWrapEl = document.createElement('div');
+    notifWrapEl.style.cssText =
+      'position:fixed;right:12px;top:140px;z-index:54;display:flex;flex-direction:column;gap:8px;' +
+      'width:min(270px,72vw);font-family:system-ui,Arial,sans-serif;';
+    document.body.appendChild(notifWrapEl);
+  }
+  while (notifWrapEl.children.length >= 3) notifWrapEl.firstChild.remove();
+  const card = document.createElement('div');
+  card.style.cssText =
+    'background:#160b12f2;border:1px solid #7a4fb5;border-radius:12px;padding:10px 12px;color:#fff;' +
+    'font-size:13px;box-shadow:0 6px 18px #0008;';
+  const text = document.createElement('div');
+  text.style.cssText = 'font-weight:700;margin-bottom:8px;line-height:1.35;';
+  text.textContent = friendRequestText(from.name);
+  const actions = document.createElement('div');
+  actions.style.cssText = 'display:flex;gap:6px;';
+  const close = () => {
+    card.remove();
+    friendNotifs.delete(from.id);
+  };
+  actions.append(
+    rowButton('ACEITAR ✓', 'flex:1;background:#1e7a46;color:#fff;', () => {
+      addFriend({ name: from.name, code: from.code });
+      onlineClient?.sendFriendResponse?.(from.id, true, onlinePlayerName, getMyFriendCode());
+      showMsg(`${from.name} agora é seu amigo! ⭐`, 2500);
+      close();
+    }),
+    rowButton('RECUSAR', 'flex:1;background:#762b32;color:#fff;', () => {
+      onlineClient?.sendFriendResponse?.(from.id, false, onlinePlayerName, getMyFriendCode());
+      close();
+    })
+  );
+  card.append(text, actions);
+  notifWrapEl.appendChild(card);
+  friendNotifs.set(from.id, card);
+  setTimeout(() => { if (friendNotifs.get(from.id) === card) close(); }, 30000);
 }
 
 // ---------- Chat rápido: frases prontas, feed e balão sobre o jogador ----------
@@ -1431,6 +1607,22 @@ async function startOnline({ action, code, host, name, settings: roomSettings, m
       showResults(m.winnerId, m.winnerTeam);
     });
     onlineClient.on('match-reset', (m) => resetOnlineAfterMatch(m.spawns));
+    onlineClient.on('friend-request', (m) => {
+      if (m.from?.id === onlineId) return;
+      pushFriendNotification(m.from);
+    });
+    onlineClient.on('friend-accept', (m) => {
+      if (addFriend({ name: m.from?.name, code: m.from?.code })) {
+        showMsg(`${m.from?.name || 'Jogador'} aceitou! Vocês agora são amigos ⭐`, 3000);
+      }
+      pendingFriendIds.delete(m.from?.id);
+      buildPlayersPanel();
+    });
+    onlineClient.on('friend-reject', (m) => {
+      showMsg(`${m.from?.name || 'Jogador'} recusou o pedido de amizade.`, 2500);
+      pendingFriendIds.delete(m.from?.id);
+      buildPlayersPanel();
+    });
     onlineClient.on('emote', (m) => {
       const a = remotePlayers.map.get(m.id);
       if (a) { a.emote = m.emote; a.emoteT = 0; }

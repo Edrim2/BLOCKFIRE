@@ -123,6 +123,20 @@ export class OnlineClient {
     return this.request({ type: 'create', name, settings, mode }, 'created');
   }
 
+  // Amizade: pedido para um jogador ou resposta (aceitar/recusar).
+  sendFriendRequest(targetId, name, code) {
+    this.send({ type: 'friend-request', target: targetId, name, code });
+  }
+
+  sendFriendResponse(targetId, accepted, name, code) {
+    this.send({
+      type: accepted ? 'friend-accept' : 'friend-reject',
+      target: targetId,
+      name,
+      code
+    });
+  }
+
   // Emote físico (acenar/dançar/pular): o servidor repassa para a sala.
   sendEmote(emote) {
     if (['wave', 'dance', 'jump'].includes(emote)) {

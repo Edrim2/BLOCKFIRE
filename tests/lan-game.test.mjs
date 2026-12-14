@@ -346,3 +346,42 @@ test('fim de partida por abates, revanche volta ao lobby e chat rápido', async 
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('amizade: pedido vai só para o alvo e a resposta volta ao remetente', async () => {
+  const server = http.createServer((req, res) => { res.end('ok'); });
+  const game = startLanGame(server, { respawnMs: 250, bots: false });
+  await new Promise((resolve) => server.listen(0, resolve));
+  const url = `ws://127.0.0.1:${server.address().port}/ws`;
+  const clients = [];
+  try {
+    const host = await open(url);
+    clients.push(host);
+    const pCreated = nextType(host, 'created');
+    host.send(JSON.stringify({ type: 'create', name: 'Host' }));
+    const created = await pCreated;
+    const guest = await open(url);
+    clients.push(guest);
+    const pJoined = nextType(guest, 'joined');
+    guest.send(JSON.stringify({ type: 'join', code: created.code, name: 'Convidado' }));
+    const joined = await pJoined;
+
+    // Host pede amizade ao convidado (com código pessoal)
+    const pReq = nextType(guest, 'friend-request');
+    host.send(JSON.stringify({ type: 'friend-request', target: joined.id, name: 'Host', code: 'BF-ABCD23' }));
+    const req = await pReq;
+    assert.deepEqual(req.from, { id: created.id, name: 'Host', code: 'BF-ABCD23' });
+
+    // Convidado aceita: resposta chega ao host
+    const pAcc = nextType(host, 'friend-accept');
+    guest.send(JSON.stringify({ type: 'friend-accept', target: created.id, name: 'Convidado', code: 'BF-KK2345' }));
+    const acc = await pAcc;
+    assert.equal(acc.from.name, 'Convidado');
+    assert.equal(acc.from.code, 'BF-KK2345');
+  } finally {
+    for (const c of clients) {
+      try { c.terminate(); } catch {}
+    }
+    await game.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
