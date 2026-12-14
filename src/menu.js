@@ -3,10 +3,13 @@
 // Mata-mata online (Wi-Fi/LAN) abre a tela de sala quando o servidor está no ar.
 
 import {
-  SKINS, WEAPON_SKINS, ATTACHMENTS, addXP, equipSkin, equipWeaponSkin, equippedAttachments,
-  equippedSkin, equippedWeaponSkin, getProgress, toggleAttachment
+  SKINS, WEAPON_SKINS, ATTACHMENTS, addXP, canPrestige, equipSkin, equipWeaponSkin, equippedAttachments,
+  equippedSkin, equippedWeaponSkin, getProgress, prestigeUp, toggleAttachment
 } from './progression.js';
 import { claimMission, claimableCount, getMissions } from './missions.js';
+import {
+  ACHIEVEMENTS, getAchievements as getAchievementsList, syncAchievements, unlockedCount
+} from './achievements.js';
 
 const STATS_KEY = 'blockfire-stats';
 const NAME_KEY = 'blockfire-name';
@@ -140,11 +143,13 @@ const showView = (view, root) => {
   const onlineView = root.querySelector('#bf-online-view');
   const skinsView = root.querySelector('#bf-skins-view');
   const missionsView = root.querySelector('#bf-missions-view');
+  const achView = root.querySelector('#bf-ach-view');
   if (home) home.classList.toggle('on', view === 'home');
   if (modes) modes.classList.toggle('on', view === 'modes');
   if (onlineView) onlineView.classList.toggle('on', view === 'online');
   if (skinsView) skinsView.classList.toggle('on', view === 'skins');
   if (missionsView) missionsView.classList.toggle('on', view === 'missions');
+  if (achView) achView.classList.toggle('on', view === 'ach');
 };
 
 export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeaponSkinChange, onAttachmentsChange }) {
@@ -172,6 +177,8 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
             <div class="bf-xpbar"><i id="bf-xpfill" style="width:0%"></i></div>
             <button class="bf-skins-open" id="bf-skins-btn" type="button">PERSONAGEM / SKINS</button>
             <button class="bf-skins-open" id="bf-missions-btn" type="button" style="background:#1e7a46;margin-top:6px;">🎯 MISSÕES</button>
+            <button class="bf-skins-open" id="bf-ach-btn" type="button" style="background:#8a6d1c;margin-top:6px;">🏆 CONQUISTAS</button>
+            <button class="bf-skins-open" id="bf-prestige-btn" type="button" style="background:#5b2ee5;margin-top:6px;display:none;">🌟 PRESTÍGIO</button>
           </div>
         </div>
         <div class="bf-card">
@@ -288,6 +295,14 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
             <button class="bf-net-btn alt" id="bf-wan-join-btn" style="background:#1d4ed8">ENTRAR PELA INTERNET</button>
           </div>
 
+          <div class="bf-net-label">MEUS AMIGOS (salvos neste aparelho)</div>
+          <div style="display:flex;gap:6px;">
+            <input class="bf-net-input" id="bf-friend-name" maxlength="14" placeholder="Nome do amigo"
+              autocomplete="off" style="flex:1;text-transform:none;">
+            <button class="bf-net-btn alt" id="bf-friend-add" type="button" style="padding:10px 12px;">SALVAR CÓDIGO DA TELA</button>
+          </div>
+          <div id="bf-friends-list"></div>
+
           <div class="bf-net-status" id="bf-online-status"></div>
           <button class="bf-back" id="bf-online-back">VOLTAR</button>
         </div>
@@ -309,6 +324,15 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
           e a recarga mais rápida. Desbloqueie subindo de nível.</p>
           <div class="bf-skins-grid" id="bf-att-grid"></div>
           <button class="bf-back" id="bf-skins-back">VOLTAR</button>
+        </div>
+      </div>
+
+      <div class="bf-view" id="bf-ach-view">
+        <div class="bf-skins-panel">
+          <h3>🏆 CONQUISTAS</h3>
+          <p>Troféus permanentes da sua jornada. Cada um paga <b>+25 XP</b> na hora em que desbloqueia.</p>
+          <div id="bf-ach-list"></div>
+          <button class="bf-back" id="bf-ach-back">VOLTAR</button>
         </div>
       </div>
 
@@ -354,8 +378,14 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
     root.querySelector('#bf-games').textContent = s.games;
     // Nível/XP e avatar do perfil vestindo a skin equipada
     const p = getProgress();
+    const stars = p.prestige > 0
+      ? ` ${'★'.repeat(Math.min(5, p.prestige))}${p.prestige > 5 ? `+${p.prestige}` : ''}`
+      : '';
     root.querySelector('#bf-level').textContent =
-      `Nível ${p.level} · ${p.title}` + (p.level >= 20 ? ' (máx)' : ` · ${p.xpIntoLevel}/${p.xpForNext} XP`);
+      `Nível ${p.level} · ${p.title}${stars}` + (p.level >= 20 ? ' (máx)' : ` · ${p.xpIntoLevel}/${p.xpForNext} XP`);
+    root.querySelector('#bf-ach-btn').textContent =
+      `🏆 CONQUISTAS (${unlockedCount()}/${ACHIEVEMENTS.length})`;
+    root.querySelector('#bf-prestige-btn').style.display = canPrestige() ? 'block' : 'none';
     root.querySelector('#bf-xpfill').style.width = `${Math.round(p.xpPct * 100)}%`;
     const pendentes = claimableCount();
     root.querySelector('#bf-missions-btn').textContent =
@@ -372,7 +402,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
     const p = getProgress();
     skinsGrid.replaceChildren();
     for (const skin of SKINS) {
-      const unlocked = p.level >= skin.level;
+      const unlocked = p.bestLevel >= skin.level;
       const equipped = p.skin === skin.id;
       const card = document.createElement('button');
       card.type = 'button';
@@ -411,7 +441,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
     const wsGrid = root.querySelector('#bf-ws-grid');
     wsGrid.replaceChildren();
     for (const skin of WEAPON_SKINS) {
-      const unlocked = p.level >= skin.level;
+      const unlocked = p.bestLevel >= skin.level;
       const equipped = p.weaponSkin === skin.id;
       const card = document.createElement('button');
       card.type = 'button';
@@ -545,6 +575,54 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
   });
   root.querySelector('#bf-missions-back').addEventListener('click', () => showView('home', root));
 
+  // Conquistas: lista de troféus com progresso (desbloqueio paga +25 XP)
+  const buildAchievements = () => {
+    const list = root.querySelector('#bf-ach-list');
+    list.replaceChildren();
+    for (const a of getAchievementsList()) {
+      const row = document.createElement('div');
+      row.style.cssText =
+        'background:#0b1218cc;border:1px solid ' + (a.unlocked ? '#ffc94d' : '#ffffff26') +
+        ';border-radius:10px;padding:10px 12px;margin-bottom:8px;' + (a.unlocked ? '' : 'opacity:.75;');
+      const top = document.createElement('div');
+      top.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:center;';
+      const name = document.createElement('span');
+      name.style.font = '800 14px system-ui,Arial,sans-serif';
+      name.textContent = `${a.icon} ${a.name}`;
+      const state = document.createElement('span');
+      state.style.cssText = 'font:700 12px system-ui;white-space:nowrap;';
+      state.textContent = a.unlocked ? 'DESBLOQUEADO ✓' : `${a.progress}/${a.goal}`;
+      top.append(name, state);
+      const locked = document.createElement('div');
+      locked.style.cssText = 'font:600 12px system-ui;opacity:.8;margin-top:3px;';
+      locked.textContent = a.desc;
+      row.append(top, locked);
+      list.appendChild(row);
+    }
+  };
+
+  root.querySelector('#bf-ach-btn').addEventListener('click', () => {
+    buildAchievements();
+    showView('ach', root);
+  });
+  root.querySelector('#bf-ach-back').addEventListener('click', () => showView('home', root));
+
+  // Prestígio: nível máximo -> volta ao 1 com estrela permanente (desbloqueios ficam)
+  root.querySelector('#bf-prestige-btn').addEventListener('click', () => {
+    const ok = confirm(
+      'Dar PRESTÍGIO? 🌟\n\nSeu nível volta para 1, mas você ganha uma estrela ' +
+      'permanente no perfil/lobby e mantém TODOS os desbloqueios (skins, pinturas e acessórios).'
+    );
+    if (!ok) return;
+    if (prestigeUp()) {
+      const news = syncAchievements();
+      if (news.length) addXP(news.length * 25);
+      refreshStats();
+      buildSkinCards();
+      onProgressChange?.();
+    }
+  });
+
   root.querySelector('#bf-skins-btn').addEventListener('click', () => {
     buildSkinCards();
     showView('skins', root);
@@ -596,7 +674,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
   root.querySelector('#bf-back').addEventListener('click', () => showView('home', root));
   root.querySelector('#bf-cfg').addEventListener('click', () => onSettings?.());
   root.querySelector('#bf-guns').addEventListener('click', () => {
-    alert('PISTOLA: semiautomática, 12 balas, 40 de dano.\nRIFLE: automática (segure ATIRAR), 30 balas, 25 de dano.\nESPINGARDA: 6 projéteis, alcance curto, 22 de dano cada.\nTiro na cabeça dá dano dobrado.');
+    alert('PISTOLA: semiautomática, 12 balas, 40 de dano.\nRIFLE: automática (segure ATIRAR), 30 balas, 25 de dano.\nESPINGARDA: 6 projéteis, alcance curto, 22 de dano cada.\nLMG: metralhadora leve, 75 balas, recarga longa.\nTiro na cabeça dá dano dobrado.');
   });
 
   for (const btn of modes.querySelectorAll('[data-mode]')) {
@@ -721,6 +799,93 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
   });
   root.querySelector('#bf-online-back').addEventListener('click', () => showView('modes', root));
 
+  // Amigos salvos neste aparelho: salvar o código da tela e entrar com 1 toque
+  const FRIENDS_KEY = 'blockfire-friends-v1';
+  const loadFriends = () => {
+    try {
+      const list = JSON.parse(localStorage.getItem(FRIENDS_KEY) || '[]');
+      return Array.isArray(list) ? list.filter((f) => f && f.code) : [];
+    } catch {
+      return [];
+    }
+  };
+  const saveFriends = (list) => {
+    try {
+      localStorage.setItem(FRIENDS_KEY, JSON.stringify(list.slice(0, 12)));
+    } catch { /* sem armazenamento */ }
+  };
+  const buildFriends = () => {
+    const listEl = root.querySelector('#bf-friends-list');
+    listEl.replaceChildren();
+    const friends = loadFriends();
+    if (!friends.length) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'font-size:12px;opacity:.75;padding:4px 2px;';
+      empty.textContent = 'Nenhum amigo salvo ainda. Digite um código acima e toque em SALVAR.';
+      listEl.appendChild(empty);
+      return;
+    }
+    friends.forEach((friend, idx) => {
+      const row = document.createElement('div');
+      row.style.cssText =
+        'display:flex;justify-content:space-between;align-items:center;gap:8px;' +
+        'background:#0b1218cc;border:1px solid #ffffff26;border-radius:10px;padding:8px 12px;margin-bottom:6px;';
+      const label = document.createElement('span');
+      label.style.cssText = 'font:800 13px system-ui,Arial,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+      label.textContent = `${friend.name || 'Amigo'} · ${friend.code} · ${friend.mode === 'wan' ? 'internet' : 'mesmo Wi-Fi'}`;
+      const joinBtn = document.createElement('button');
+      joinBtn.className = 'bf-net-btn alt';
+      joinBtn.style.cssText = 'padding:8px 12px;font-size:12px;';
+      joinBtn.textContent = 'ENTRAR';
+      joinBtn.addEventListener('click', () => {
+        const playerName = nameInput.value.trim() || 'JOGADOR';
+        if (friend.mode === 'wan') {
+          wanCodeInput.value = friend.code;
+          setOnlineStatus('Entrando na sala do amigo pela internet…');
+          onOnline?.({ action: 'join-wan', code: friend.code, name: playerName });
+        } else {
+          joinCodeInput.value = friend.code;
+          if (friend.host) hostAddrInput.value = friend.host;
+          if (faltaHost()) return;
+          setOnlineStatus('Entrando na sala do amigo…');
+          onOnline?.({ action: 'join', code: friend.code, name: playerName, host: friend.host || '' });
+        }
+      });
+      const delBtn = document.createElement('button');
+      delBtn.textContent = '✕';
+      delBtn.style.cssText =
+        'border:0;border-radius:8px;padding:8px 10px;background:#762b32;color:#fff;font:800 12px system-ui;cursor:pointer;';
+      delBtn.addEventListener('click', () => {
+        const list = loadFriends();
+        list.splice(idx, 1);
+        saveFriends(list);
+        buildFriends();
+      });
+      row.append(label, joinBtn, delBtn);
+      listEl.appendChild(row);
+    });
+  };
+  root.querySelector('#bf-friend-add').addEventListener('click', () => {
+    const isWanPanel = wanPanel.style.display !== 'none';
+    const code = (isWanPanel ? wanCodeInput.value : joinCodeInput.value).trim().toUpperCase();
+    if (!code) {
+      setOnlineStatus('Digite primeiro um código de sala no campo acima e toque em SALVAR.');
+      return;
+    }
+    const friendName = root.querySelector('#bf-friend-name').value.trim() || 'Amigo';
+    const list = loadFriends();
+    list.unshift({
+      name: friendName.slice(0, 14),
+      code,
+      mode: isWanPanel ? 'wan' : 'lan',
+      host: hostAddrInput.value.trim()
+    });
+    saveFriends(list);
+    buildFriends();
+    setOnlineStatus(`Amigo "${friendName}" salvo (${code}). Na próxima, é só tocar em ENTRAR.`);
+  });
+  buildFriends();
+
   refreshStats();
 
   return {
@@ -730,6 +895,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
       refreshStats();
       buildSkinCards();
       buildMissions();
+      buildAchievements();
     },
     show() {
       const savedName = readName();

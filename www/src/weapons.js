@@ -321,6 +321,14 @@ const PRESETS = [
     name: 'SMOKE', utilityType: 'smoke', damage: 0, radius: 4.5, throwable: true,
     auto: false, fireRate: 1.0, pellets: 1, spread: 0, range: 20, mag: 1, reload: 0, reserve: 0,
     recoil: 0, pull: 0, barrel: 0.2, body: 0x737b83, fuse: 1.1, speed: 15, sound: grenadeThrowSound
+  },
+  {
+    // LMG no fim da lista (índice 9): não desloca os utilitários (6/7/8)
+    name: 'LMG', damage: 17, auto: true, fireRate: 0.09,
+    pellets: 1, spread: 0.018, moveSpread: 0.05, range: 95, mag: 75, reload: 4.4, reserve: 2,
+    recoil: 0.085, pull: 0.03, barrel: 1.0, body: 0x4a3a2a, slotLabel: '7',
+    pattern: RECOIL_AK,
+    sound: rifleSound
   }
 ];
 
@@ -567,7 +575,7 @@ window.addEventListener('pointercancel', e => {
       el.type = 'button';
       el.className = 'slot';
       el.dataset.weaponIndex = String(i);
-      el.innerHTML = `${i + 1}<small>${PRESETS[i]?.name || 'ARMA'}</small>`;
+      el.innerHTML = `${PRESETS[i]?.slotLabel || i + 1}<small>${PRESETS[i]?.name || 'ARMA'}</small>`;
       el.dataset.slot = String(i);
       el.dataset.weaponIndex = String(i);
       el.style.cssText =
@@ -593,7 +601,9 @@ window.addEventListener('pointercancel', e => {
 
   refreshHotbar() {
     document.querySelectorAll('.slot').forEach((el, i) => {
-      const available = this.allowed === null ? i < 6 : this.allowed.has(i);
+      const available = this.allowed === null
+        ? (i < 6 || (PRESETS[i] && !PRESETS[i].utilityType))
+        : this.allowed.has(i);
       el.style.display = available ? '' : 'none';
       el.setAttribute('aria-hidden', available ? 'false' : 'true');
       el.classList.toggle('on', i === this.index && available);
@@ -1542,6 +1552,21 @@ this.model.add(
     break;
   }
 
+
+  case 'LMG': {
+    // Corpo pesado, caixa de munição embaixo e cano longo com bipé
+    part(body, 0, 0, -0.30, 0.22, 0.20, 0.62);
+    part(body, 0, -0.20, -0.10, 0.24, 0.20, 0.34); // caixa de munição
+    part(dark, 0, -0.015, 0.42, 0.18, 0.18, 0.30); // coronha
+    part(dark, 0, 0.13, -0.30, 0.14, 0.05, 0.44);  // trilho superior
+    tube(metal, 0, 0.02, -0.95, 0.038, 0.66);
+    tube(dark, 0, 0.02, -1.30, 0.058, 0.14);
+    part(dark, -0.09, -0.16, -1.05, 0.035, 0.30, 0.035); // perna do bipé
+    part(dark, 0.09, -0.16, -1.05, 0.035, 0.30, 0.035);
+    part(0xffc94d, 0, -0.20, -0.10, 0.26, 0.05, 0.36); // faixa da caixa
+    this.muzzle.position.set(0, 0.02, -1.38);
+    break;
+  }
 
   default: {
 

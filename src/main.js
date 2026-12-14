@@ -22,6 +22,7 @@ import { assertDevAccess } from './devgate.js';
 import { createDevPanel } from './devpanel.js';
 import { setMusicEnabled, setMusicVolume, startMusicOnFirstGesture } from './music.js';
 import { recordMetric } from './missions.js';
+import { recordAchievementMetric, syncAchievements as syncAchievementState } from './achievements.js';
 
 // Build DEV: pede a senha do desenvolvedor antes de tudo (na versão
 // normal retorna na hora; senha errada fecha o app — ver devgate.js).
@@ -102,6 +103,15 @@ function applySettings(s) {
 
   // Batata ignora a escala escolhida: resolução mínima fixa
   renderer.setPixelRatio(isBatata ? 0.6 : Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
+
+  // Mira customizável (cor/tamanho nas configurações)
+  const crossEl = document.querySelector('#crosshair');
+  if (crossEl) {
+    const CROSS_COLORS = { branco: '#ffffff', vermelho: '#ff4747', verde: '#7bff62', ciano: '#37e0ff', amarelo: '#ffd94d' };
+    const CROSS_SIZES = { pequeno: '22px', normal: '28px', grande: '38px' };
+    crossEl.style.color = CROSS_COLORS[s.cross] || '#ffffff';
+    crossEl.style.fontSize = CROSS_SIZES[s.crossSize] || '28px';
+  }
 }
 
 const world = createWorld(THREE, scene);
@@ -987,16 +997,27 @@ let lastInfHp = 100;
 // Feedback mobile: vibração curtinha (hit, dano, level up). Sem suporte, ignora.
 const buzz = (pattern) => { try { navigator.vibrate?.(pattern); } catch { /* sem vibração */ } };
 
+// Conquistas desbloqueadas pagam +25 XP cada e avisam na tela
+function handleAchievements(news) {
+  if (!news?.length) return;
+  addXP(news.length * ACHIEVEMENT_XP_VALUE);
+  showMsg(`🏆 Conquista: ${news[0].name}! (+${news.length * ACHIEVEMENT_XP_VALUE} XP)`, 4000);
+  buzz([30, 50, 30]);
+}
+const ACHIEVEMENT_XP_VALUE = 25;
+
 // Missões: soma progresso e avisa quando completa (resgate é no menu)
 function recordMission(metric, amount = 1) {
   const done = recordMetric(metric, amount);
   if (done.length) {
     showMsg(`🎯 Missão completa: ${done[0].name}! Pegue a recompensa no menu.`, 3500);
   }
+  handleAchievements(recordAchievementMetric(metric, amount));
 }
 
 function awardXP(amount) {
   const r = addXP(amount);
+  handleAchievements(syncAchievementState());
   if (r.leveledUp) {
     const novas = [...r.unlockedSkins, ...(r.unlockedWeaponSkins || []), ...(r.unlockedAttachments || [])]
       .map((s) => s.name).join(', ');
@@ -1511,6 +1532,7 @@ function loop(now) {
       const gained = state.kills - lastKillCount;
       awardXP(gained * 10);
       recordMission('kills', gained);
+      if (mode === 'zombies') handleAchievements(recordAchievementMetric('zombieKills', gained));
       lastKillCount = state.kills;
     }
     updateChatBubbles();

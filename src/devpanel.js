@@ -18,6 +18,7 @@ import {
   equippedSkin,
   equippedWeaponSkin,
   getProgress,
+  prestigeUp,
   resetProgressForTest,
   xpForLevel,
   MAX_LEVEL
@@ -167,6 +168,7 @@ export function createDevPanel(hooks = {}) {
     });
     addBtn(g1, 'NÍVEL 10', () => { debugSetXp(xpForLevel(10)); changed(); });
     addBtn(g1, 'DESBLOQUEAR TUDO', () => { debugSetXp(xpForLevel(MAX_LEVEL)); changed(); });
+    addBtn(g1, '🌟 PRESTÍGIO', () => { if (prestigeUp()) changed(); });
     addBtn(g1, 'ZERAR PROGRESSO', () => { resetProgressForTest(); changed(); }, true);
 
     // Skins de personagem: equipa qualquer uma, com ou sem nível

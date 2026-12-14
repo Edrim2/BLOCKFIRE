@@ -12,7 +12,9 @@ const DEFAULTS = {
   view: 160,
   natal: 'sim',
   music: 'sim',
-  fps: 'nao'
+  fps: 'nao',
+  cross: 'branco',
+  crossSize: 'normal'
 };
 
 // Trocar o tema de Natal exige recarregar (o mundo é montado na abertura).
@@ -117,7 +119,7 @@ export function createSettings({
   };
 
   // Botão de verificar atualização (mostra status na própria linha).
-  const GAME_VERSION = '1.5.0';
+  const GAME_VERSION = '1.6.0';
   let updateDownloadUrl = null;
   const updateStatus = el('div', 'margin-top:6px;font-size:12px;opacity:.85;min-height:16px;', `Versão atual: ${GAME_VERSION}`);
   const updateBtn = el(
@@ -299,6 +301,20 @@ export function createSettings({
   select('fps', 'Mostrar FPS', [
     ['nao', 'Não'],
     ['sim', 'Sim']
+  ]);
+
+  select('cross', 'Cor da mira', [
+    ['branco', 'Branca'],
+    ['vermelho', 'Vermelha'],
+    ['verde', 'Verde'],
+    ['ciano', 'Ciano'],
+    ['amarelo', 'Amarela']
+  ]);
+
+  select('crossSize', 'Tamanho da mira', [
+    ['pequeno', 'Pequena'],
+    ['normal', 'Normal'],
+    ['grande', 'Grande']
   ]);
 
   // Editar HUD.

@@ -91,15 +91,22 @@ function writeRaw(value) {
 function loadData() {
   try {
     const parsed = JSON.parse(readRaw() || '{}');
+    const xp = Math.max(0, Math.floor(Number(parsed.xp) || 0));
     return {
-      xp: Math.max(0, Math.floor(Number(parsed.xp) || 0)),
+      xp,
       skin: SKINS.some((s) => s.id === parsed.skin) ? parsed.skin : 'padrao',
       weaponSkin: WEAPON_SKINS.some((s) => s.id === parsed.weaponSkin) ? parsed.weaponSkin : 'arma-padrao',
       attachments: (Array.isArray(parsed.attachments) ? parsed.attachments : [])
-        .filter((id) => ATTACHMENTS.some((a) => a.id === id))
+        .filter((id) => ATTACHMENTS.some((a) => a.id === id)),
+      prestige: Math.max(0, Math.floor(Number(parsed.prestige) || 0)),
+      // Maior nível já alcançado: desbloqueios NÃO voltam ao dar prestígio
+      bestLevel: Math.max(
+        Math.min(MAX_LEVEL, Math.floor(Number(parsed.bestLevel) || 0)),
+        levelFromXp(xp)
+      )
     };
   } catch {
-    return { xp: 0, skin: 'padrao', weaponSkin: 'arma-padrao', attachments: [] };
+    return { xp: 0, skin: 'padrao', weaponSkin: 'arma-padrao', attachments: [], prestige: 0, bestLevel: 1 };
   }
 }
 
@@ -128,8 +135,8 @@ export function skinById(id) {
 export function isSkinUnlocked(id, xp) {
   const skin = skinById(id);
   if (!skin) return false;
-  const total = xp === undefined ? loadData().xp : xp;
-  return levelFromXp(total) >= skin.level;
+  const unlockedAt = xp === undefined ? loadData().bestLevel : levelFromXp(xp);
+  return unlockedAt >= skin.level;
 }
 
 // Skins que um salto de nível (de -> para) acabou de liberar.
@@ -165,6 +172,8 @@ export function getProgress() {
     skin: data.skin,
     weaponSkin: data.weaponSkin,
     attachments: [...data.attachments],
+    prestige: data.prestige,
+    bestLevel: data.bestLevel,
     xpIntoLevel: intoLevel,
     xpForNext: span,
     xpPct: level >= MAX_LEVEL ? 1 : Math.min(1, intoLevel / span)
@@ -178,6 +187,8 @@ export function addXP(amount) {
   data.xp += Math.max(0, Math.round(Number(amount) || 0));
   persist(data);
   const after = levelFromXp(data.xp);
+  if (after > data.bestLevel) data.bestLevel = after;
+  persist(data);
   return {
     ...getProgress(),
     leveledUp: after > before,
@@ -195,7 +206,7 @@ export function equipSkin(id) {
   const skin = skinById(id);
   if (!skin) return false;
   const data = loadData();
-  if (levelFromXp(data.xp) < skin.level) return false;
+  if (data.bestLevel < skin.level) return false;
   data.skin = skin.id;
   persist(data);
   return true;
@@ -210,7 +221,7 @@ export function equipWeaponSkin(id) {
   const skin = weaponSkinById(id);
   if (!skin) return false;
   const data = loadData();
-  if (levelFromXp(data.xp) < skin.level) return false;
+  if (data.bestLevel < skin.level) return false;
   data.weaponSkin = skin.id;
   persist(data);
   return true;
@@ -246,12 +257,28 @@ export function toggleAttachment(id) {
   if (!att) return false;
   const data = loadData();
   const has = data.attachments.includes(id);
-  if (!has && levelFromXp(data.xp) < att.level) return false;
+  if (!has && data.bestLevel < att.level) return false;
   data.attachments = has
     ? data.attachments.filter((x) => x !== id)
     : [...data.attachments, id];
   persist(data);
   return !has;
+}
+
+// Prestígio: no nível máximo, zera o XP e ganha uma estrela permanente.
+// Desbloqueios NÃO voltam (bestLevel é preservado).
+export function canPrestige() {
+  return levelFromXp(loadData().xp) >= MAX_LEVEL;
+}
+
+export function prestigeUp() {
+  const data = loadData();
+  if (levelFromXp(data.xp) < MAX_LEVEL) return false;
+  data.prestige += 1;
+  data.xp = 0;
+  data.bestLevel = MAX_LEVEL;
+  persist(data);
+  return true;
 }
 
 // --- Ferramentas do painel DEV (só a build de desenvolvedor chama) ---

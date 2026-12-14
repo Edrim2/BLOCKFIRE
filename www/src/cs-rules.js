@@ -48,6 +48,7 @@ export const SHOP_ITEMS = [
   { id: 'shotgun',  name: 'ESPINGARDA',  price: 1200, kind: 'weapon', idx: 2 },
   { id: 'rifle',    name: 'RIFLE',       price: 2700, kind: 'weapon', idx: 1 },
   { id: 'sniper',   name: 'SNIPER',      price: 4750, kind: 'weapon', idx: 5 },
+  { id: 'lmg',      name: 'LMG',         price: 3900, kind: 'weapon', idx: 9 },
   { id: 'kevlar',   name: 'COLETE',      price: 650,  kind: 'armor' },
   { id: 'helmet',   name: 'CAPACETE',    price: 350,  kind: 'helmet' },
   { id: 'kit',      name: 'KIT DESARME', price: 400,  kind: 'kit' },
