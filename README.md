@@ -1,6 +1,6 @@
 # BLOCKFIRE · Edição de Natal 🎄
 
-**Versão atual: 2.4.0**
+**Versão atual: 2.5.0**
 
 FPS 3D low-poly (estilo blocos) feito em JavaScript + [Three.js](https://threejs.org/),
 para **navegador, Android (APK) e Windows (EXE)**.
@@ -275,7 +275,15 @@ internet funcionando em todos os aparelhos.
 - **amigos salvos neste aparelho**: salve nome/código/modo (e IP, na LAN) e entre na sala
   do amigo com um toque;
 - **reconexão automática**: se a conexão cair no meio da partida, o jogo tenta voltar
-  para a mesma sala algumas vezes antes de encerrar.
+  para a mesma sala algumas vezes antes de encerrar;
+- **parede de gelo visível para todos**: a parede criada por um jogador aparece nos
+  outros aparelhos da sala (validada perto de quem criou, com tamanho e recarga limitados);
+- **dominação online**: na sala em modo dom, os pontos A/B/C da cidade ficam no
+  servidor/host, cada ponto segurado soma ao time e vence quem chegar a 100 pontos
+  (o placar grande da tela mostra A × B e os pontos aparecem no minimapa);
+- **anti-cheat básico no modo internet**: o host valida os tiros/acertos repassados
+  (origem perto do autor, alcance de 180 m, dano 1–100 e limite de taxa), como o
+  servidor LAN já fazia.
 
 ## Progressão, missões, conquistas e passe
 
@@ -383,6 +391,8 @@ Em **CONFIG** (na tela inicial ou durante a partida):
   Ao trocar, o jogo recarrega sozinho para remontar o mundo;
 - **Música**: loop ambiente sintetizado (C–G–Am–F), sem arquivos externos, com liga/desliga;
 - **Mira**: cor e tamanho do ponto central;
+- **Tremor da câmera**: desligável (acessibilidade, para quem sente enjoo);
+- **Mão dos controles** (canhoto) e **giroscópio** opcional com sensibilidade própria;
 - **Editor de HUD**: arrasta e redimensiona ATIRAR, PULAR, RECARREGAR, analógico,
   munição/slots e vida — além dos botões de **VEÍCULO** e **ATAQUE AÉREO** durante a GUERRA;
 - **Verificar atualização**: consulta o `update.json` do repositório e, havendo versão
@@ -557,9 +567,9 @@ de segurança do Chromium novo).
 - **Online pela internet:** não há servidor central nem matchmaking público; salas são
   encontradas pelo código compartilhado host↔convidados via PeerJS/WebRTC. Redes com
   CGNAT simétrico ou políticas muito restritas podem falhar na conexão direta.
-- **Confiança no modo internet:** diferentemente da LAN autoritativa, a vida/spawn de cada
-  jogador é cuidada pelo próprio aparelho e repassada pelo host — é um modo para amigos,
-  não um ambiente competitivo anti-cheat.
+- **Confiança no modo internet:** o host agora valida alcance, dano e taxa dos tiros, mas a
+  vida/spawn de cada jogador continua cuidada pelo próprio aparelho e repassada pelo host —
+  é um modo para amigos, não um ambiente competitivo anti-cheat completo.
 - **NEXORA no Android:** o painel existe, mas o plugin/servidor nativo da IA local ainda
   não está incluído no APK; sem llama.cpp acessível, ele mostra indisponível.
 - **Salvamento local:** progresso/skins/missões ficam no aparelho (e no arquivo de

@@ -12,6 +12,11 @@
 // o servidor LAN manda, para o main.js tratar os dois modos igual.
 
 import { assignTeam, canDamage, sanitizeTeamMode, teamScores } from '../team-rules.js';
+import {
+  ONLINE_DOM_POINTS, ONLINE_DOM_TICK_S, addDomScores, clampNetDamage, computePointOwners,
+  domWinner, hitWithinLimits, shotWithinLimits, withinRate,
+  NET_MAX_HITS_PER_SECOND, NET_MIN_SHOT_MS
+} from '../dom-online.js';
 
 export const WAN_SPAWNS = [
   { x: -120, z: -120, yaw: 0.8 },
@@ -302,6 +307,30 @@ export class WanClient {
   // Host repassa a mensagem de um convidado: aplica na tela dele e
   // encaminha — tiros/posições para todos, dano só para o alvo.
   _onHostRelay(conn, senderId, msg) {
+    // Parede de gelo: valida perto do autor, tamanho e recarga (4 s no host)
+    if (msg.kind === 'ice') {
+      const sender = this.players.get(senderId);
+      const now = Date.now();
+      if (!sender || now - (sender.lastIceAt || 0) < 4000) return;
+      const x = Number(msg.x);
+      const z = Number(msg.z);
+      const px = senderId === this.id ? this._selfX : sender.x;
+      const pz = senderId === this.id ? this._selfZ : sender.z;
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+      if (Math.hypot(x - px, z - pz) > 12) return;
+      sender.lastIceAt = now;
+      const relay = {
+        kind: 'ice', from: senderId,
+        x: Math.max(-210, Math.min(210, x)),
+        z: Math.max(-210, Math.min(210, z)),
+        sx: Math.max(0.2, Math.min(6, Number(msg.sx) || 0.4)),
+        sz: Math.max(0.2, Math.min(6, Number(msg.sz) || 4.6))
+      };
+      this._receiveRemote(relay);
+      this._hostBroadcast(relay, conn.peer);
+      return;
+    }
+
     // Amizade: vai só para o alvo (nunca em broadcast para a sala toda).
     if (msg.kind === 'friend-request' || msg.kind === 'friend-accept' || msg.kind === 'friend-reject') {
       const sender = this.players.get(senderId);
@@ -319,18 +348,41 @@ export class WanClient {
       }
       return;
     }
+    const sender = this.players.get(senderId);
+    if (!sender) return;
+    const posOf = (id) => (id === this.id
+      ? { x: this._selfX, z: this._selfZ }
+      : { x: Number(this.players.get(id)?.x) || 0, z: Number(this.players.get(id)?.z) || 0 });
+
+    // Anti-cheat: o host valida o tiro (origem perto do autor, alcance e taxa)
+    if (msg.kind === 'shot') {
+      const now = Date.now();
+      const rate = withinRate(sender.shotTimes, now, 25, NET_MIN_SHOT_MS);
+      if (!rate.ok) return;
+      sender.shotTimes = rate.times;
+      if (!shotWithinLimits(msg.shotFrom, msg.end, posOf(senderId))) return;
+    }
+
     if (msg.kind === 'hit') {
-      const sender = this.players.get(senderId);
       const targetPlayer = this.players.get(msg.targetId);
       // Sem fogo amigo quando a sala é por equipes.
-      if (!canDamage(sender?.team, targetPlayer?.team, this.roomMode)) return;
+      if (!canDamage(sender.team, targetPlayer?.team, this.roomMode)) return;
+      // Anti-cheat: dano limitado, alvo existe e está no alcance, taxa limitada
+      const damage = clampNetDamage(msg.damage);
+      if (!damage) return;
+      const now = Date.now();
+      const rate = withinRate(sender.hitTimes, now, NET_MAX_HITS_PER_SECOND);
+      if (!rate.ok) return;
+      sender.hitTimes = rate.times;
+      if (!hitWithinLimits(posOf(senderId), posOf(msg.targetId))) return;
+      const clean = { ...msg, from: senderId, damage };
       if (msg.targetId === this.id) {
-        this._receiveRemote({ ...msg, from: senderId });
-      } else if (this.players.get(msg.targetId)?.bot) {
-        this._applyBotHit(msg.targetId, msg.damage, senderId);
+        this._receiveRemote(clean);
+      } else if (targetPlayer?.bot) {
+        this._applyBotHit(msg.targetId, damage, senderId);
       } else {
         const target = this._connForPlayer(msg.targetId);
-        try { target?.send({ ...msg, from: senderId }); } catch { /* caiu */ }
+        try { target?.send(clean); } catch { /* caiu */ }
       }
       return;
     }
@@ -446,6 +498,11 @@ export class WanClient {
       this.emit(msg.kind, {
         from: { id: from, name: msg.fromName || 'Jogador', code: msg.fromCode || '' }
       });
+    } else if (msg.kind === 'dom') {
+      this._domScores = msg.scores || this._domScores;
+      this.emit('dom', { points: msg.points || [], scores: msg.scores || null });
+    } else if (msg.kind === 'ice') {
+      this.emit('ice', { id: from, x: msg.x, z: msg.z, sx: msg.sx, sz: msg.sz });
     } else if (msg.kind === 'chat') {
       this.emit('chat', { id: from, text: msg.text });
     } else if (msg.kind === 'emote') {
@@ -546,16 +603,20 @@ export class WanClient {
   }
 
   // Fim da partida: por abates (acima) ou por tempo (no tick do host).
-  _endMatch(winnerId) {
+  _endMatch(winnerId, forcedTeam = null) {
     if (this._matchEnded) return;
     this._matchEnded = true;
-    // Em equipes o vencedor é o time com mais abates no placar final.
-    let winnerTeam = null;
-    if (this.roomMode !== 'ffa') {
+    // Em equipes o vencedor é o time com mais abates no placar final;
+    // na dominação vale o time com mais pontos.
+    let winnerTeam = forcedTeam;
+    if (!winnerTeam && this.roomMode !== 'ffa') {
       const teams = teamScores(this._scoreboard());
       winnerTeam = teams.A.kills === teams.B.kills ? null : teams.A.kills > teams.B.kills ? 'A' : 'B';
     }
-    this.emit('match-end', { winnerId: winnerId ?? null, winnerTeam, players: this._scoreboard() });
+    this.emit('match-end', {
+      winnerId: winnerId ?? null, winnerTeam,
+      domScores: this._domScores || null, players: this._scoreboard()
+    });
     if (this.isHost) {
       this._broadcast({ kind: 'match-end', from: this.id, winnerId: winnerId ?? null, winnerTeam });
     }
@@ -630,6 +691,34 @@ export class WanClient {
   _botTick() {
     if (!this.isHost || this._closing) return;
     const now = Date.now();
+    // Dominação: a cada segundo conta quem segura A/B/C e soma pontos ao time
+    if (this.roomMode === 'dom' && this._matchStarted && !this._matchEnded) {
+      this._domAcc = (this._domAcc || 0) + 0.1;
+      if (this._domAcc >= ONLINE_DOM_TICK_S) {
+        this._domAcc -= ONLINE_DOM_TICK_S;
+        const list = [...this.players.values()]
+          .filter((p) => p.alive)
+          .map((p) => ({
+            team: p.team,
+            x: p.id === this.id ? this._selfX : Number(p.x),
+            z: p.id === this.id ? this._selfZ : Number(p.z),
+            alive: true
+          }));
+        const owners = computePointOwners(list);
+        this._domScores = this._domScores || { A: 0, B: 0 };
+        addDomScores(this._domScores, owners);
+        const payload = {
+          kind: 'dom',
+          points: owners.map((o) => ({ id: o.id, owner: o.owner, x: o.x, z: o.z })),
+          scores: this._domScores
+        };
+        this._receiveRemote(payload);
+        this._hostBroadcast(payload);
+        const winnerTeam = domWinner(this._domScores);
+        if (winnerTeam) this._endMatch(null, winnerTeam);
+      }
+    }
+
     // Tempo esgotado: termina com o líder de abates (empate se dois dividem o topo)
     if (this._matchStarted && !this._matchEnded && now - this._startedAt >= this.matchMs) {
       let winnerId = null;
@@ -829,6 +918,11 @@ export class WanClient {
       name,
       code
     });
+  }
+
+  // Parede de gelo criada: os outros jogadores veem a mesma parede.
+  sendIce(x, z, sx, sz) {
+    this._broadcast({ kind: 'ice', from: this.id, x, z, sx, sz });
   }
 
   // Emote físico (acenar/dançar/pular): os outros animam o avatar local deles.

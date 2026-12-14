@@ -1,5 +1,5 @@
 {
-  "version": "2.4.0",
-  "changelog": "Extensão de compatibilidade: Modo Leve para aparelhos antigos (1 GB de RAM / Android 8) e build Legacy do Windows para o Windows 7",
-  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.4.0/BLOCKFIRE-v2.4.0.apk"
+  "version": "2.5.0",
+  "changelog": "Gelo visível para os outros jogadores no online, Dominação online com pontos A/B/C e placar por time, anti-cheat básico no modo internet e opção de desligar o tremor da câmera",
+  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.5.0/BLOCKFIRE-v2.5.0.apk"
 }

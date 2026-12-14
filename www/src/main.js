@@ -231,6 +231,10 @@ weapon.onHitRemote = (id, head, damage) => {
 weapon.onShotEnd = (info) => {
   if (mode === 'online' && onlineAlive) onlineClient?.sendShot(info.from, info.end);
 };
+// Gelo no online: a parede criada aqui aparece nos outros aparelhos
+weapon.onIceWall = ({ x, z, sx, sz }) => {
+  if (mode === 'online') onlineClient?.sendIce?.(x, z, sx, sz);
+};
 
 let lastJingleAt = 0;
 function jingleThrottled() {
@@ -693,6 +697,7 @@ let lobbyHostAddr = '';
 let lobbySettings = null;
 let onlineTeam = null;
 let onlineRoomMode = 'ffa';
+let onlineDom = null; // { points:[{id,owner,x,z}], scores:{A,B} } na dominação online
 let onlinePlayerName = 'JOGADOR';
 let reconnecting = false;
 let reconnectEl = null;
@@ -1295,6 +1300,12 @@ function drawMinimap() {
       dot(v.x, v.z, v.team === 'us' ? '#37b6ff' : '#ff5252', 4);
     }
   }
+  if (mode === 'online' && onlineDom?.points?.length) {
+    // Pontos da dominação: azul do time A, vermelho do B, cinza neutro
+    for (const p of onlineDom.points) {
+      dot(p.x, p.z, p.owner === 'A' ? '#37b6ff' : p.owner === 'B' ? '#ff5252' : '#9fb0c0', 5);
+    }
+  }
   // Jogador: bolinha branca com risquinho para onde está olhando
   const [px, py] = toMap(camera.position.x, camera.position.z);
   const fx = -Math.sin(controls.yaw);
@@ -1620,6 +1631,14 @@ async function startOnline({ action, code, host, name, settings: roomSettings, m
       showResults(m.winnerId, m.winnerTeam);
     });
     onlineClient.on('match-reset', (m) => resetOnlineAfterMatch(m.spawns));
+    onlineDom = null;
+    onlineClient.on('dom', (m) => {
+      onlineDom = { points: m.points || [], scores: m.scores || null };
+      setBoardLabel('PONTOS A × B');
+    });
+    onlineClient.on('ice', (m) => {
+      if (m.id !== onlineId) weapon.spawnRemoteIceWall?.(m);
+    });
     onlineClient.on('friend-request', (m) => {
       if (m.from?.id === onlineId) return;
       pushFriendNotification(m.from);
@@ -1846,9 +1865,15 @@ function updateHud() {
 
   // Azul: seus abates (ou acertos no treino). Vermelho: inimigos vivos.
   if (mode === 'online') {
-    const me = onlineScores.find(p => p.id === onlineId);
-    scoreDisplay.textContent = me ? me.kills : state.kills;
-    redScore.textContent = me ? me.deaths : 0;
+    if (onlineDom?.scores) {
+      // Dominação: o placar grande mostra os pontos dos times
+      scoreDisplay.textContent = onlineDom.scores.A;
+      redScore.textContent = onlineDom.scores.B;
+    } else {
+      const me = onlineScores.find(p => p.id === onlineId);
+      scoreDisplay.textContent = me ? me.kills : state.kills;
+      redScore.textContent = me ? me.deaths : 0;
+    }
   } else if (mode === 'cs') {
     const sc = csMode.getScore();
     scoreDisplay.textContent = sc.T;
@@ -2117,6 +2142,8 @@ camOffset.y = Math.sin(bobPhase) * 0.04 * bobBlend;
 
   if (state.hp < lastHp) shake = Math.max(shake, 0.15);
   lastHp = state.hp;
+  // Acessibilidade: quem sente enjoo pode desligar o tremor da câmera
+  if (settings.semShake === 'sim') shake = 0;
   if (shake > 0) {
     camOffset.x += (Math.random() - 0.5) * shake;
     camOffset.y += (Math.random() - 0.5) * shake;

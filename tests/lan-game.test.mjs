@@ -385,3 +385,54 @@ test('amizade: pedido vai só para o alvo e a resposta volta ao remetente', asyn
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('gelo do online: parede criada por um jogador aparece para os outros', async () => {
+  const server = http.createServer((req, res) => { res.end('ok'); });
+  const game = startLanGame(server, { respawnMs: 250, bots: false });
+  await new Promise((resolve) => server.listen(0, resolve));
+  const url = `ws://127.0.0.1:${server.address().port}/ws`;
+  const clients = [];
+  try {
+    const host = await open(url);
+    clients.push(host);
+    const pCreated = nextType(host, 'created');
+    host.send(JSON.stringify({ type: 'create', name: 'Host' }));
+    const created = await pCreated;
+    const guest = await open(url);
+    clients.push(guest);
+    const pJoined = nextType(guest, 'joined');
+    guest.send(JSON.stringify({ type: 'join', code: created.code, name: 'Convidado' }));
+    const joined = await pJoined;
+
+    // Gelo é ação de partida: o host começa a sala antes
+    const pStart = nextType(guest, 'match-start');
+    host.send(JSON.stringify({ type: 'start' }));
+    await pStart;
+
+    // Parede perto do convidado chega ao host com tamanho limitado
+    const pIce = nextType(host, 'ice');
+    guest.send(JSON.stringify({
+      type: 'ice', x: joined.spawn.x + 3, z: joined.spawn.z, sx: 0.4, sz: 99
+    }));
+    const ice = await pIce;
+    assert.equal(ice.id, joined.id);
+    assert.equal(ice.sz, 6); // 99 é limitado ao tamanho máximo
+
+    // Parede longe demais (ou repetida em 4 s) é ignorada
+    let iceVeio = false;
+    const onMsg = (raw) => {
+      try { if (JSON.parse(raw.toString()).type === 'ice') iceVeio = true; } catch {}
+    };
+    host.on('message', onMsg);
+    guest.send(JSON.stringify({ type: 'ice', x: joined.spawn.x + 150, z: joined.spawn.z, sx: 0.4, sz: 4.6 }));
+    await new Promise((r) => setTimeout(r, 150));
+    host.off('message', onMsg);
+    assert.equal(iceVeio, false);
+  } finally {
+    for (const c of clients) {
+      try { c.terminate(); } catch {}
+    }
+    await game.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

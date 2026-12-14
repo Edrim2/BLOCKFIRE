@@ -2022,8 +2022,19 @@ placeIceWall() {
   const sx = alongX ? T : W;
   const sz = alongX ? W : T;
 
+  this.spawnIceWall(cx, cz, sx, sz);
+  // Online: mostra a mesma parede para os outros jogadores
+  this.onIceWall?.({ x: cx, z: cz, sx, sz });
+}
+
+// Cria a parede de gelo (visual + colisor). Usada pelo jogador local e para
+// as paredes dos outros jogadores no online (spawnRemoteIceWall).
+spawnIceWall(cx, cz, sx, sz, remote = false) {
+  const THREE = this.THREE;
+  const H = 2.6;
+
   const material = new THREE.MeshLambertMaterial({
-    color: 0xaee8ff,
+    color: remote ? 0xbfefff : 0xaee8ff,
     transparent: true,
     opacity: 0,
     depthWrite: false
@@ -2061,8 +2072,25 @@ placeIceWall() {
     cx,
     cz,
     sx,
-    sz
+    sz,
+    remote
   });
+}
+
+// Parede de gelo de outro jogador (online): mesmos limites do servidor
+spawnRemoteIceWall(info) {
+  if (!info) return;
+  const num = (v, min, max, def) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return def;
+    return Math.max(min, Math.min(max, n));
+  };
+  const x = num(info.x, -220, 220, null);
+  const z = num(info.z, -220, 220, null);
+  if (x === null || z === null) return;
+  const sx = num(info.sx, 0.2, 6, 0.4);
+  const sz = num(info.sz, 0.2, 6, 4.6);
+  this.spawnIceWall(x, z, sx, sz, true);
 }
 
 updateIce(dt) {

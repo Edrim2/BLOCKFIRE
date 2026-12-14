@@ -14,6 +14,9 @@
 import { WebSocketServer } from 'ws';
 import { ACCESSORIES, SKIN_IDS } from '../src/progression.js';
 import { TEAM_SPAWN_SIDES, assignTeam, canDamage, sanitizeTeamMode, teamScores } from '../src/team-rules.js';
+import {
+  ONLINE_DOM_POINTS, ONLINE_DOM_TICK_S, addDomScores, computePointOwners, domWinner
+} from '../src/dom-online.js';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -274,6 +277,30 @@ export function startLanGame(server, opts = {}) {
   const botTimer = setInterval(() => {
     const now = Date.now();
     for (const room of rooms.values()) {
+      // Dominação: a cada segundo conta quem segura A/B/C e soma pontos ao time
+      if (room.mode === 'dom' && room.started && !room.ended) {
+        room.domAcc = (room.domAcc || 0) + 0.1;
+        if (room.domAcc >= ONLINE_DOM_TICK_S) {
+          room.domAcc -= ONLINE_DOM_TICK_S;
+          const players = [...room.players.values()]
+            .filter((p) => p.alive)
+            .map((p) => ({ team: p.team, x: p.x, z: p.z, alive: true }));
+          const owners = computePointOwners(players);
+          room.domScores = room.domScores || { A: 0, B: 0 };
+          addDomScores(room.domScores, owners);
+          broadcast(room, {
+            type: 'dom',
+            points: owners.map((o) => ({ id: o.id, owner: o.owner, x: o.x, z: o.z })),
+            scores: room.domScores
+          });
+          const winnerTeam = domWinner(room.domScores);
+          if (winnerTeam) {
+            endMatch(room, null, winnerTeam);
+            continue;
+          }
+        }
+      }
+
       // Tempo esgotado: termina com o líder de abates (empate se dois dividem o topo)
       if (room.started && !room.ended && now - room.startedAt >= (room.settings?.matchMs ?? matchMs)) {
         let winnerId = null;
@@ -331,17 +358,19 @@ export function startLanGame(server, opts = {}) {
   botTimer.unref?.();
 
   // Fim da partida: avisa todo mundo com o placar final (sem renascer mais)
-  function endMatch(room, winnerId) {
+  function endMatch(room, winnerId, forcedTeam = null) {
     if (room.ended) return;
     room.ended = true;
-    // Em equipes o vencedor é o time com mais abates no placar final.
-    let winnerTeam = null;
-    if (room.mode !== 'ffa') {
+    // Em equipes o vencedor é o time com mais abates no placar final;
+    // na dominação vale o time com mais pontos.
+    let winnerTeam = forcedTeam;
+    if (!winnerTeam && room.mode !== 'ffa') {
       const teams = teamScores(scoreboard(room));
       winnerTeam = teams.A.kills === teams.B.kills ? null : teams.A.kills > teams.B.kills ? 'A' : 'B';
     }
     broadcast(room, {
       type: 'match-end', winnerId: winnerId ?? null, winnerTeam,
+      domScores: room.domScores || null,
       players: scoreboard(room)
     });
   }
@@ -398,7 +427,8 @@ export function startLanGame(server, opts = {}) {
     broadcast(room, { type: 'scoreboard', players: scoreboard(room) });
 
     // Objetivo da partida: chegou ao limite de abates, a partida acaba
-    if (attacker.kills >= (room.settings?.matchKills ?? matchKills)) {
+    // (na dominação o fim é pelos pontos, não pelos abates)
+    if (room.mode !== 'dom' && attacker.kills >= (room.settings?.matchKills ?? matchKills)) {
       endMatch(room, attacker.id);
       return;
     }
@@ -551,6 +581,20 @@ export function startLanGame(server, opts = {}) {
         const from = vec3(msg.from, [player.x, player.y + 1.6, player.z]);
         const end = vec3(msg.end, from);
         broadcast(room, { type: 'shot', id: player.id, from, end, weapon: player.weapon }, player.id);
+        return;
+      }
+
+      // Parede de gelo: valida perto do jogador, tamanho e recarga (12 s)
+      if (msg.type === 'ice') {
+        const now = Date.now();
+        if (now - (player.lastIceAt || 0) < 4000) return;
+        player.lastIceAt = now;
+        const x = finiteClamp(msg.x, -MAX_XZ, MAX_XZ, player.x);
+        const z = finiteClamp(msg.z, -MAX_XZ, MAX_XZ, player.z);
+        if (Math.hypot(x - player.x, z - player.z) > 12) return;
+        const sx = Math.max(0.2, Math.min(6, Number(msg.sx) || 0.4));
+        const sz = Math.max(0.2, Math.min(6, Number(msg.sz) || 4.6));
+        broadcast(room, { type: 'ice', id: player.id, x, z, sx, sz }, player.id);
         return;
       }
 

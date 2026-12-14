@@ -123,6 +123,11 @@ export class OnlineClient {
     return this.request({ type: 'create', name, settings, mode }, 'created');
   }
 
+  // Parede de gelo criada: os outros jogadores veem a mesma parede.
+  sendIce(x, z, sx, sz) {
+    this.send({ type: 'ice', x, z, sx, sz });
+  }
+
   // Amizade: pedido para um jogador ou resposta (aceitar/recusar).
   sendFriendRequest(targetId, name, code) {
     this.send({ type: 'friend-request', target: targetId, name, code });
