@@ -1,6 +1,6 @@
 {
   "name": "blockfire",
-  "version": "2.5.1",
+  "version": "2.5.2",
   "private": true,
   "description": "FPS 3D low-poly para navegador, Android e Windows",
   "main": "electron/main.cjs",

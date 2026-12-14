@@ -98,7 +98,7 @@ const CSS = `
 .bf-play strong{font-size:clamp(34px,7vw,64px);}
 .bf-guns{background:linear-gradient(135deg,#c2662a,#7a3d18);}
 .bf-cfg{background:linear-gradient(135deg,#4b5c69,#2a3640);}
-.bf-map{background:linear-gradient(135deg,#3f6fa8,#24466e);grid-column:2 / span 2;cursor:default;}
+.bf-map{background:linear-gradient(135deg,#3f6fa8,#24466e);}
 .bf-tile:active{transform:scale(.98);}
 .bf-sec{font-size:13px;letter-spacing:2px;opacity:.7;margin:0 0 10px;}
 .bf-dif-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;font:700 12px system-ui,Arial,sans-serif;letter-spacing:1px;}
@@ -201,10 +201,11 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
           <button class="bf-tile bf-play" id="bf-play"><strong>JOGAR</strong><small>Escolher modo de jogo</small></button>
           <button class="bf-tile bf-guns" id="bf-guns"><strong>ARMAS</strong><small>Pistola · Rifle · Espingarda</small></button>
           <button class="bf-tile bf-cfg" id="bf-cfg"><strong>CONFIG</strong><small>Sensibilidade, gráficos, visão</small></button>
-          <div class="bf-tile bf-map">
+          <button class="bf-tile bf-guns" id="bf-mod-arma"><strong>MODIFICAR ARMA</strong><small>Pintura · acessórios · arsenal</small></button>
+          <button class="bf-tile bf-map" id="bf-mapa-btn">
             <strong>MAPA</strong>
             <small>400 × 400 · prédios com interior · favela · posto de gasolina</small>
-          </div>
+          </button>
         </div>
       </div>
 
@@ -836,6 +837,22 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
   });
   root.querySelector('#bf-back').addEventListener('click', () => showView('home', root));
   root.querySelector('#bf-cfg').addEventListener('click', () => onSettings?.());
+
+  // MODIFICAR ARMA: abre a personalização (pintura/acessórios) já rolada
+  // até a parte da arma, na tela PERSONAGEM / SKINS.
+  root.querySelector('#bf-mod-arma').addEventListener('click', () => {
+    showView('skins', root);
+    try {
+      buildSkinCards();
+      onSkinPreview?.(true, equippedSkin().id);
+    } catch (err) {
+      console.warn('Tela de skins:', err);
+    }
+    root.querySelector('#bf-ws-grid')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  });
+  root.querySelector('#bf-mapa-btn').addEventListener('click', () => {
+    alert('MAPA DA CIDADE\\n400 × 400 com ruas em grade, prédios com interior (porta, móveis), favela e posto de gasolina.\\nNos modos online e por equipes o minimapa mostra pontos coloridos e a zona.');
+  });
   root.querySelector('#bf-guns').addEventListener('click', () => {
     alert('PISTOLA: semiautomática, 12 balas, 40 de dano.\nRIFLE: automática (segure ATIRAR), 30 balas, 25 de dano.\nESPINGARDA: 6 projéteis, alcance curto, 22 de dano cada.\nLMG: metralhadora leve, 75 balas, recarga longa.\nTiro na cabeça dá dano dobrado.');
   });
