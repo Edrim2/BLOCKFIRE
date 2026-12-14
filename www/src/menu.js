@@ -178,6 +178,7 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
           <div class="bf-stat"><span>Abates totais</span><b id="bf-kills">0</b></div>
           <div class="bf-stat"><span>Melhor partida</span><b id="bf-best">0</b></div>
           <div class="bf-stat"><span>Partidas</span><b id="bf-games">0</b></div>
+          <button class="bf-skins-open" id="bf-quick" type="button" style="background:#1e7a46;margin-top:10px;">▶ JOGAR RÁPIDO</button>
         </div>
       </div>
 
@@ -582,6 +583,16 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
 
   // Botões da tela inicial / modos
   root.querySelector('#bf-play').addEventListener('click', () => showView('modes', root));
+
+  // JOGAR RÁPIDO: volta direto pro último modo jogado (online abre a escolha)
+  root.querySelector('#bf-quick').addEventListener('click', () => {
+    let last = 'sobrevivencia';
+    try {
+      last = localStorage.getItem('blockfire-last-mode') || last;
+    } catch { /* sem armazenamento: sobrevivência */ }
+    if (last === 'online') showView('modes', root);
+    else onPlay(last, { ...diff });
+  });
   root.querySelector('#bf-back').addEventListener('click', () => showView('home', root));
   root.querySelector('#bf-cfg').addEventListener('click', () => onSettings?.());
   root.querySelector('#bf-guns').addEventListener('click', () => {

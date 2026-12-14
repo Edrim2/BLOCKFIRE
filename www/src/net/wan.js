@@ -310,6 +310,12 @@ export class WanClient {
   // ---- CONVIDADO: conecta no id do host e se apresenta ----
   async _startGuest() {
     if (!this.code) throw new Error('Digite o código da sala para entrar pela internet.');
+    await this._guestConnect();
+  }
+
+  // (Re)conecta como convidado: peer novo, hello com o MESMO id de antes
+  // (o host reconhece e mantém o jogador/placar dele na sala).
+  async _guestConnect() {
     this.peer = this._newPeer(randomId('bfguest'));
     await this._waitOpen(this.peer, 15000);
     const conn = this.peer.connect(hostPeerIdFor(this.code), { reliable: true });
@@ -659,6 +665,30 @@ export class WanClient {
       this._receiveRemote(msg);
       this._hostBroadcast(msg);
     }, 3000);
+  }
+
+  // Reconexão após queda de rede:
+  // - convidado: peer novo e hello de novo (mesmo id/código)
+  // - host: peer novo com o MESMO código da sala (a sala continua de pé;
+  //   os convidados reconectam sozinhos contra o mesmo id)
+  async reconnect() {
+    try { this.peer?.destroy(); } catch { /* ignora */ }
+    this._closing = false;
+    if (this.isHost) {
+      this.hostConnByPeer.clear();
+      this.peer = this._newPeer(hostPeerIdFor(this.code));
+      await this._waitOpen(this.peer, 15000);
+      this.peer.on('connection', (conn) => this._onGuestConnection(conn));
+      return {
+        ...this._joined,
+        players: [...this.players.values()]
+          .filter((p) => p.id !== this.id)
+          .map((p) => ({ id: p.id, name: p.name, alive: p.alive, skin: p.skin })),
+        scoreboard: this._scoreboard()
+      };
+    }
+    await this._guestConnect();
+    return this._joined;
   }
 
   async createRoom(name) {

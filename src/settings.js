@@ -10,7 +10,9 @@ const DEFAULTS = {
   quality: 'alto',
   scale: 75,
   view: 160,
-  natal: 'sim'
+  natal: 'sim',
+  music: 'sim',
+  fps: 'nao'
 };
 
 // Trocar o tema de Natal exige recarregar (o mundo é montado na abertura).
@@ -115,7 +117,7 @@ export function createSettings({
   };
 
   // Botão de verificar atualização (mostra status na própria linha).
-  const GAME_VERSION = '1.4.1';
+  const GAME_VERSION = '1.5.0';
   let updateDownloadUrl = null;
   const updateStatus = el('div', 'margin-top:6px;font-size:12px;opacity:.85;min-height:16px;', `Versão atual: ${GAME_VERSION}`);
   const updateBtn = el(
@@ -258,7 +260,9 @@ export function createSettings({
   select('quality', 'Gráficos', [
     ['baixo', 'Baixo'],
     ['medio', 'Médio'],
-    ['alto', 'Alto']
+    ['alto', 'Alto'],
+    ['auto', 'Automático (por FPS)'],
+    ['batata', '🥔 Modo Batata']
   ]);
 
   select('scale', 'Resolução', [
@@ -286,6 +290,16 @@ export function createSettings({
     'font-size:12px;opacity:.75;margin:-6px 0 12px;',
     'Desligar troca o mapa para o dia comum (céu, chão e árvores). O jogo recarrega sozinho para aplicar.'
   ));
+
+  select('music', 'Música', [
+    ['sim', 'Ligada'],
+    ['nao', 'Desligada']
+  ]);
+
+  select('fps', 'Mostrar FPS', [
+    ['nao', 'Não'],
+    ['sim', 'Sim']
+  ]);
 
   // Editar HUD.
   const hudBtn = el(

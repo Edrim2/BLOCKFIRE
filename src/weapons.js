@@ -408,6 +408,7 @@ this.shotgunReloading = false;
 
     // Armas liberadas: null = todas (outros modos); no CS só as compradas
     this.allowed = null;
+    this.potatoMode = false;
 
     // Efeito de partícula da skin (lava, neve, brasas...): tema da pintura
     // da arma tem prioridade; sem pintura, vale o tema da skin do personagem
@@ -866,7 +867,16 @@ _ensureSkinFx() {
   this._fxSpeeds = speeds;
 }
 
+setPotatoMode(on) {
+  this.potatoMode = !!on;
+  if (this._fxPoints) this._fxPoints.visible = !this.potatoMode;
+}
+
 _updateSkinFx(dt) {
+  if (this.potatoMode) {
+    if (this._fxPoints) this._fxPoints.visible = false;
+    return;
+  }
   this._ensureSkinFx();
   const points = this._fxPoints;
   if (!points || !this._fxTheme) return;
@@ -2332,6 +2342,7 @@ updateIce(dt) {
   }
 
   spawnParticles(point, color, count, speed, life) {
+    if (this.potatoMode) return; // Modo Batata: sem partículas
     const mat = this.particleMat(color);
 
     for (let i = 0; i < count; i++) {

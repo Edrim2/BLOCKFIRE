@@ -20,6 +20,7 @@ import { applyHudLayout, createHudEditor } from './hud-editor.js';
 import { createNexoraAssistant } from './nexora/assistant.js';
 import { assertDevAccess } from './devgate.js';
 import { createDevPanel } from './devpanel.js';
+import { setMusicEnabled, setMusicVolume, startMusicOnFirstGesture } from './music.js';
 import { recordMetric } from './missions.js';
 
 // Build DEV: pede a senha do desenvolvedor antes de tudo (na versão
@@ -66,17 +67,30 @@ const state = { hp: 100, kills: 0 };
 const QUALITY = {
   baixo: { cap: 1 },
   medio: { cap: 1.25 },
-  alto: { cap: 1.5 }
+  alto: { cap: 1.5 },
+  auto: { cap: 1.5 },
+  batata: { cap: 0.6 }
 };
+
+// Automático: sobe/descendo a resolução conforme o FPS medido
+const AUTO_CAPS = [1.5, 1.25, 1, 0.8, 0.65];
+let autoTier = 0;
 
 const settings = loadSettings();
 
 function applySettings(s) {
-  const q = QUALITY[s.quality] || QUALITY.alto;
-  const view = s.view || 200;
+  const isBatata = s.quality === 'batata';
+  const q = s.quality === 'auto'
+    ? { cap: AUTO_CAPS[autoTier] }
+    : (QUALITY[s.quality] || QUALITY.alto);
+  // Modo Batata: visão curta de propósito (menos geometria na tela)
+  const view = isBatata ? Math.min(s.view || 200, 120) : (s.view || 200);
 
   controls.sensitivity = s.sens;
   setVolume(s.volume / 100);
+  setMusicEnabled(s.music !== 'nao');
+  setMusicVolume(s.volume / 100);
+  weapon.setPotatoMode?.(isBatata);
 
   camera.far = view;
   camera.updateProjectionMatrix();
@@ -86,7 +100,8 @@ function applySettings(s) {
   // O céu acompanha a distância de visão para não ficar cortado
   world.sky.scale.setScalar((view * 0.95) / 190);
 
-  renderer.setPixelRatio(Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
+  // Batata ignora a escala escolhida: resolução mínima fixa
+  renderer.setPixelRatio(isBatata ? 0.6 : Math.min(devicePixelRatio, q.cap) * (s.scale / 100));
 }
 
 const world = createWorld(THREE, scene);
@@ -258,6 +273,7 @@ weapon.onExplode = (x, z, radius, damage) => {
 };
 
 applySettings(settings);
+startMusicOnFirstGesture();
 
 // Recuo e hit marker: a arma avisa o modo CS/HUD
 // weapon.onRecoil = (pitch, yaw) => controls.recoil(pitch, yaw);
@@ -431,8 +447,43 @@ let matchStart = 0;
 mainMenu.hide();
 showLogin(() => mainMenu.show());
 
+// Tutorial de primeira partida: dicas rápidas na tela até tocar em ENTENDI
+let tutorialEl = null;
+let tutorialTextEl = null;
+function maybeShowTutorial() {
+  try {
+    if (localStorage.getItem('blockfire-tutorial-done')) return;
+  } catch { return; }
+  if (!tutorialEl) {
+    tutorialEl = document.createElement('div');
+    tutorialEl.style.cssText =
+      'position:fixed;left:50%;bottom:196px;transform:translateX(-50%);z-index:35;' +
+      'background:rgba(11,18,24,.88);border:1px solid #ffc94d;border-radius:12px;padding:12px 16px;' +
+      'color:#fff;font:600 13px system-ui,Arial,sans-serif;text-align:center;max-width:92vw;';
+    tutorialTextEl = document.createElement('div');
+    const btn = document.createElement('button');
+    btn.textContent = 'ENTENDI!';
+    btn.style.cssText =
+      'display:block;margin:8px auto 0;border:0;border-radius:8px;padding:8px 18px;background:#1e7a46;' +
+      'color:#fff;font:900 13px system-ui,Arial,sans-serif;cursor:pointer;';
+    btn.addEventListener('click', () => {
+      try { localStorage.setItem('blockfire-tutorial-done', '1'); } catch { /* ignora */ }
+      tutorialEl.style.display = 'none';
+    });
+    tutorialEl.append(tutorialTextEl, btn);
+    document.body.appendChild(tutorialEl);
+  }
+  tutorialTextEl.textContent = controls.isTouch
+    ? '🕹️ Esquerda: mover · arrasta na tela pra mirar · 🔴 ATIRAR · 🟦 PULAR'
+    : 'WASD mover · mouse mirar · botão esquerdo atirar · espaço pular · Shift correr · C agachar/deslizar';
+  tutorialEl.style.display = 'block';
+}
+
 function startGame(chosen, diff) {
   mode = chosen || 'sobrevivencia';
+  try {
+    localStorage.setItem('blockfire-last-mode', mode);
+  } catch { /* sem armazenamento */ }
   stopMenuSnow();
   setBoardLabel('ABATES');
   const statusLine = document.querySelector('#status-line');
@@ -486,6 +537,7 @@ function startGame(chosen, diff) {
   message.textContent = '';
   mainMenu.hide();
   controls.activate();
+  maybeShowTutorial();
 }
 
 // ---------- Online (Wi-Fi): mata-mata sala criada pelo servidor LAN ----------
@@ -514,6 +566,9 @@ let lobbyWaitEl = null;
 let lobbyCode = '';
 let lobbyIsHost = false;
 let lobbyHostAddr = '';
+let onlinePlayerName = 'JOGADOR';
+let reconnecting = false;
+let reconnectEl = null;
 
 function ensureLobby() {
   if (lobbyEl) return lobbyEl;
@@ -850,6 +905,10 @@ function updateChatBubbles() {
 
 // ---------- Minimapa (canto, sem girar: norte para cima) ----------
 const minimapEl = document.querySelector('#minimap');
+const fpsEl = document.querySelector('#fps-counter');
+let fpsFrames = 0;
+let fpsAcc = 0;
+let fpsValue = 0;
 const minimapCtx = minimapEl?.getContext('2d');
 let minimapT = 0;
 
@@ -976,6 +1035,59 @@ function onlineEndScreen(text) {
   message.onclick = () => location.reload();
 }
 
+// Reconexão automática: se a conexão cair no meio da partida, tenta voltar
+// para a mesma sala por até 5 vezes antes de desistir e mostrar o fim de jogo.
+async function tryReconnectOnline() {
+  if (reconnecting || mode !== 'online' || !onlineClient) return;
+  reconnecting = true;
+  if (!reconnectEl) {
+    reconnectEl = document.createElement('div');
+    reconnectEl.style.cssText =
+      'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:46;' +
+      'background:rgba(11,18,24,.9);border:1px solid #ffc94d;border-radius:10px;padding:10px 18px;' +
+      'color:#ffd98a;font:800 14px system-ui,Arial,sans-serif;';
+    document.body.appendChild(reconnectEl);
+  }
+  const banner = (text) => {
+    reconnectEl.textContent = text;
+    reconnectEl.style.display = 'block';
+  };
+  banner('📶 Conexão caiu — tentando reconectar…');
+  try {
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      if (attempt > 1) banner(`📶 Reconectando… (tentativa ${attempt}/5)`);
+      await new Promise((r) => setTimeout(r, 1500));
+      if (mode !== 'online') return;
+      try {
+        const joined = await onlineClient.reconnect(lobbyCode, onlinePlayerName);
+        onlineId = joined.id;
+        onlineScores = joined.scoreboard || onlineScores;
+        remotePlayers.clear();
+        for (const p of joined.players || []) {
+          if (p.id !== onlineId) remotePlayers.add(p);
+        }
+        state.hp = 100;
+        onlineAlive = true;
+        player.frozen = false;
+        if (joined.spawn) onlineTeleport(joined.spawn);
+        started = true;
+        paused = false;
+        controls.activate();
+        reconnectEl.style.display = 'none';
+        showMsg('Reconectado! Boa caçada de volta 🎮', 3000);
+        return;
+      } catch {
+        // tenta de novo no próximo loop
+      }
+    }
+    reconnectEl.style.display = 'none';
+    onlineClient?.close();
+    onlineEndScreen('Não consegui reconectar à sala. Toque para voltar ao menu.');
+  } finally {
+    reconnecting = false;
+  }
+}
+
 async function startOnline({ action, code, host, name }) {
   mode = 'online';
   stopMenuSnow();
@@ -996,6 +1108,7 @@ async function startOnline({ action, code, host, name }) {
     const isWan = action === 'create-wan' || action === 'join-wan';
     lastWasWan = isWan;
     lobbyHostAddr = host || '';
+    onlinePlayerName = name || 'JOGADOR';
     ensureChatUI();
     mainMenu.setOnlineStatus(isWan
       ? 'Conectando pela internet (o host coordena a sala)…'
@@ -1075,7 +1188,7 @@ async function startOnline({ action, code, host, name }) {
     onlineClient.on('close', () => {
       if (mode !== 'online') return;
       if (started) {
-        onlineEndScreen('Conexão perdida com a sala. Toque para voltar ao menu.');
+        tryReconnectOnline();
       } else if (lobbyEl && lobbyEl.style.display !== 'none') {
         // Caiu no lobby (host/servidor saiu antes de começar): volta ao menu
         hideLobby();
@@ -1091,6 +1204,7 @@ async function startOnline({ action, code, host, name }) {
       : await onlineClient.joinRoom(code, name);
 
     onlineId = joined.id;
+    lobbyCode = joined.code;
     onlineScores = joined.scoreboard || [];
     for (const p of joined.players || []) {
       if (p.id !== onlineId) remotePlayers.add(p);
@@ -1286,8 +1400,32 @@ const lastBase = camera.position.clone();
 function loop(now) {
   requestAnimationFrame(loop);
 
-  const dt = Math.min((now - last) / 1000, 0.04) * devTimeScale;
+  const rawDt = Math.min((now - last) / 1000, 0.04);
+  const dt = rawDt * devTimeScale;
   last = now;
+
+  // FPS + qualidade automática (sobe/descendo a resolução conforme o aparelho)
+  fpsFrames++;
+  fpsAcc += rawDt;
+  if (fpsAcc >= 0.5) {
+    fpsValue = Math.round(fpsFrames / Math.max(fpsAcc, 1e-4));
+    fpsFrames = 0;
+    fpsAcc = 0;
+    const showFps = settings.fps === 'sim' || settings.quality === 'auto' || settings.quality === 'batata';
+    if (fpsEl) {
+      fpsEl.style.display = started && showFps ? 'block' : 'none';
+      if (showFps) fpsEl.textContent = `${fpsValue} FPS`;
+    }
+    if (settings.quality === 'auto' && started) {
+      if (fpsValue < 45 && autoTier < AUTO_CAPS.length - 1) {
+        autoTier++;
+        applySettings(settings);
+      } else if (fpsValue > 58 && autoTier > 0) {
+        autoTier--;
+        applySettings(settings);
+      }
+    }
+  }
 
   // Tira o balanço do quadro anterior antes de atualizar a posição real
   camera.position.sub(camOffset);
@@ -1299,7 +1437,7 @@ function loop(now) {
   // Online: morto não anda nem atira, só espera o servidor renascer
   const onlineDown = mode === 'online' && !onlineAlive;
 
-  if (natalOn) snowfall.update(dt, camera);
+  if (natalOn && settings.quality !== 'batata') snowfall.update(dt, camera);
 
   if (minimapEl) minimapEl.style.display = started ? 'block' : 'none';
 
@@ -1378,7 +1516,7 @@ function loop(now) {
     updateChatBubbles();
     // Minimapa: redesenha umas 10 vezes por segundo
     minimapT += dt;
-    if (minimapT >= 0.1) {
+    if (minimapT >= (settings.quality === 'batata' ? 0.3 : 0.1)) {
       minimapT = 0;
       drawMinimap();
     }

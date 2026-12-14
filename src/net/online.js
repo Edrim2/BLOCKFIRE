@@ -127,6 +127,15 @@ export class OnlineClient {
     return this.request({ type: 'join', code, name }, 'joined');
   }
 
+  // Reconexão após queda: fecha o socket velho, conecta de novo e entra
+  // na mesma sala (o servidor cria um jogador novo; o placar volta ao zero
+  // para este aparelho, mas a partida continua para todo mundo).
+  async reconnect(code, name) {
+    this.close();
+    await this.connect(6000);
+    return this.joinRoom(code, name);
+  }
+
   // Host pede o começo da partida (o servidor avisa todo mundo).
   startMatch() {
     this.send({ type: 'start' });
