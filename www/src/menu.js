@@ -638,13 +638,18 @@ export function createMenu({ onPlay, onSettings, onOnline, onSkinChange, onWeapo
   });
 
   root.querySelector('#bf-skins-btn').addEventListener('click', () => {
-    buildSkinCards();
-    onSkinPreview?.(true, equippedSkin().id);
+    // Abre a tela PRIMEIRO: se a prévia 3D falhar, a tela ainda abre
     showView('skins', root);
+    try {
+      buildSkinCards();
+      onSkinPreview?.(true, equippedSkin().id);
+    } catch (err) {
+      console.warn('Tela de skins:', err);
+    }
   });
   root.querySelector('#bf-skins-back').addEventListener('click', () => {
-    onSkinPreview?.(false);
     showView('home', root);
+    try { onSkinPreview?.(false); } catch { /* ignora */ }
   });
 
   const refreshDiff = () => {

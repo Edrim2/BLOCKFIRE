@@ -1,5 +1,5 @@
 {
-  "version": "1.6.1",
-  "changelog": "Tela Personagem/Skins virou vestiário 3D: boneco girando no centro vestindo a skin selecionada (com efeito de partícula), cartões embaixo",
-  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v1.6.1/BLOCKFIRE-v1.6.1.apk"
+  "version": "1.6.2",
+  "changelog": "Correção: botão Personagem/Skins da tela inicial agora abre mesmo se a prévia 3D falhar (a tela abria depois da prévia e travava)",
+  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v1.6.2/BLOCKFIRE-v1.6.2.apk"
 }

@@ -377,7 +377,9 @@ const mainMenu = createMenu({
   onSkinChange: (skin) => { weapon.setSkinAccent?.(skin.trim); weapon.setCharacterFx?.(skin.fx); },
   onWeaponSkinChange: (skin) => weapon.setWeaponSkin?.(skin.color, skin.id),
   onAttachmentsChange: () => applyAttachments(),
-  onSkinPreview: (open, skinId) => setSkinPreview(open, skinId)
+  onSkinPreview: (open, skinId) => {
+    try { setSkinPreview(open, skinId); } catch (err) { console.warn('Prévia de skin:', err); }
+  }
 });
 
 // Missões: dano/cabeça/utilitários direto da arma (vale em todo modo)
