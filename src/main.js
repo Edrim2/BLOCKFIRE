@@ -568,25 +568,6 @@ function startGame(chosen, diff) {
   lastKillCount = state.kills;
   lastZonePhase = 0;
   lastBrPhase = 0;
-  // Arena opcional (mapas de CS nos outros modos); padrão é a cidade
-  const ARENA_MODES = ['sobrevivencia', 'zombies', 'sniper', 'domination', 'teamdm'];
-  let arenaPoints = null;
-  if (ARENA_MODES.includes(mode) && diff?.arena && diff.arena !== 'cidade') {
-    csMode.buildArena(diff.arena);
-    arenaPoints = csMode.getArenaPoints();
-    if (arenaPoints) {
-      const t = arenaPoints.tSpawn;
-      onlineTeleport({ x: t.x, z: t.z, yaw: Math.atan2(t.x, t.z) });
-      if (enemiesSpawned) {
-        for (const e of enemies.list) scene.remove(e.group);
-        enemies.list.length = 0;
-        enemies.hitboxes.length = 0;
-        enemiesSpawned = false;
-      }
-    }
-  } else if (mode !== 'cs') {
-    csMode.clearArena();
-  }
   enemies.noRevive = mode === 'squad' || mode === 'br';
   if (mode !== 'squad') {
     // No CS a dificuldade escolhida no menu também vale para os CT (e no BR)
@@ -608,6 +589,28 @@ function startGame(chosen, diff) {
     player.allowSprint = true;
     player.allowParkour = true;
     if (dashBtn) dashBtn.textContent = 'DASH';
+  }
+  // Arena opcional (mapas de CS nos outros modos); padrão é a cidade.
+  // DEPOIS do csMode.exit(): o exit apaga o mapa do CS e zeraria a arena.
+  const ARENA_MODES = ['sobrevivencia', 'zombies', 'sniper', 'domination', 'teamdm'];
+  let arenaPoints = null;
+  if (mode !== 'cs') {
+    if (ARENA_MODES.includes(mode) && diff?.arena && diff.arena !== 'cidade') {
+      csMode.buildArena(diff.arena);
+      arenaPoints = csMode.getArenaPoints();
+      if (arenaPoints) {
+        const t = arenaPoints.tSpawn;
+        onlineTeleport({ x: t.x, z: t.z, yaw: Math.atan2(t.x, t.z) });
+        if (enemiesSpawned) {
+          for (const e of enemies.list) scene.remove(e.group);
+          enemies.list.length = 0;
+          enemies.hitboxes.length = 0;
+          enemiesSpawned = false;
+        }
+      }
+    } else {
+      csMode.clearArena();
+    }
   }
   if (mode === 'domination' || mode === 'teamdm') {
     const domPoints = arenaPoints ? [
@@ -2151,6 +2154,10 @@ camOffset.y = Math.sin(bobPhase) * 0.04 * bobBlend;
     if (shake < 0.002) shake = 0;
   }
   camera.position.add(camOffset);
+
+  // O céu acompanha o jogador: nas arenas (CS/Squad/Guerra/Dominação) ele
+  // fica a centenas de metros da cidade e antes sumia, deixando o fundo liso.
+  world.sky.position.set(camera.position.x, 0, camera.position.z);
 
   updateHud();
   updateDownedHud();
