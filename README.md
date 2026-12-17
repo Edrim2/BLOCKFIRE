@@ -45,6 +45,30 @@ chmod +x BLOCKFIRE-*.AppImage
 ```
 Também há pacote `.deb` (instala com `sudo dpkg -i BLOCKFIRE-*.deb`).
 
+## Linux ARM64
+
+Se você usa o BLOCKFIRE em um celular com **Linux via Termux** (ou outro dispositivo ARM64), use a versão **ARM64**:
+
+1. Baixe `BLOCKFIRE-v2.5.5-arm64.AppImage` na [release mais recente](https://github.com/Edrim2/BLOCKFIRE/releases/latest).
+2. No terminal do Linux dentro do Termux:
+   ```bash
+   chmod +x BLOCKFIRE-v2.5.5-arm64.AppImage
+   ./BLOCKFIRE-v2.5.5-arm64.AppImage
+   ```
+
+Se o AppImage não abrir no Termux (precisa de servidor X11/Termux:X11 e libs do sistema), jogue pelo **navegador** no próprio Linux do Termux:
+
+```bash
+sudo apt update && sudo apt install -y nodejs git
+git clone https://github.com/Edrim2/BLOCKFIRE.git
+cd BLOCKFIRE
+npm install
+npm run serve
+```
+
+Abra então **http://127.0.0.1:8080** no navegador daquele Linux — é o mesmo jogo da versão desktop, sem precisar de arquivo ARM64 baixado.
+
+
 ## Índice
 
 - [Como rodar](#como-rodar)
