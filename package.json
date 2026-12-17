@@ -61,11 +61,7 @@
       "category": "Game",
       "icon": "assets/branding/icone-512.png",
       "maintainer": "Edrim2 <Edrim2@users.noreply.github.com>",
-      "synopsis": "FPS 3D low-poly em blocos",
-      "desktop": {
-        "Name": "BLOCKFIRE",
-        "Comment": "FPS 3D low-poly em blocos"
-      }
+      "synopsis": "FPS 3D low-poly em blocos"
     }
   }
 }
