@@ -3,6 +3,11 @@
   "version": "2.5.5",
   "private": true,
   "description": "FPS 3D low-poly para navegador, Android e Windows",
+  "author": {
+    "name": "Edrim2",
+    "email": "Edrim2@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/Edrim2/BLOCKFIRE",
   "main": "electron/main.cjs",
   "scripts": {
     "build": "node scripts/copy-web.mjs",
@@ -54,7 +59,13 @@
         "deb"
       ],
       "category": "Game",
-      "icon": "assets/branding/icone-512.png"
+      "icon": "assets/branding/icone-512.png",
+      "maintainer": "Edrim2 <Edrim2@users.noreply.github.com>",
+      "synopsis": "FPS 3D low-poly em blocos",
+      "desktop": {
+        "Name": "BLOCKFIRE",
+        "Comment": "FPS 3D low-poly em blocos"
+      }
     }
   }
 }
