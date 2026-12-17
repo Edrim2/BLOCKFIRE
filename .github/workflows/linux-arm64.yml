@@ -27,7 +27,7 @@ jobs:
         run: npm ci
 
       - name: Build Linux packages (ARM64)
-        run: npm run build && electron-builder --linux --arm64 --publish never
+        run: npm run build && npx electron-builder --linux --arm64 --publish never
 
       - name: Upload Linux ARM64 packages
         uses: actions/upload-artifact@v4
