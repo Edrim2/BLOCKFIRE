@@ -1,6 +1,6 @@
 {
   "name": "blockfire",
-  "version": "2.5.4",
+  "version": "2.5.5",
   "private": true,
   "description": "FPS 3D low-poly para navegador, Android e Windows",
   "main": "electron/main.cjs",
@@ -9,6 +9,7 @@
     "build:dev": "node scripts/copy-web.mjs && node scripts/make-dev.mjs",
     "start": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:linux": "npm run build && electron-builder --linux --publish never",
     "test": "node --test tests/*.test.mjs",
     "check": "node --test tests/*.test.mjs && node scripts/copy-web.mjs",
     "nexora": "node tools/nexora-dev.mjs",
@@ -46,6 +47,14 @@
       "target": [
         "portable"
       ]
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Game",
+      "icon": "assets/branding/icone-512.png"
     }
   }
 }
