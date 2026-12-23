@@ -599,7 +599,7 @@ export function startLanGame(server, opts = {}) {
       }
 
       if (msg.type === 'emote') {
-        const emote = ['wave', 'dance', 'jump'].includes(msg.emote) ? msg.emote : null;
+        const emote = ['wave', 'dance', 'jump', 'thumb', 'point', 'sit'].includes(msg.emote) ? msg.emote : null;
         if (emote) broadcast(room, { type: 'emote', id: player.id, emote });
         return;
       }

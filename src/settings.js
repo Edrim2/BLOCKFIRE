@@ -18,7 +18,8 @@ const DEFAULTS = {
   mao: 'destro',
   gyro: 'nao',
   gyroSens: 1,
-  semShake: 'nao'
+  semShake: 'nao',
+  hudSize: 'normal'
 };
 
 // Trocar o tema de Natal exige recarregar (o mundo é montado na abertura).
@@ -124,7 +125,7 @@ export function createSettings({
   };
 
   // Botão de verificar atualização (mostra status na própria linha).
-  const GAME_VERSION = '2.5.5';
+  const GAME_VERSION = '2.6.0';
   let updateDownloadUrl = null;
   const updateStatus = el('div', 'margin-top:6px;font-size:12px;opacity:.85;min-height:16px;', `Versão atual: ${GAME_VERSION}`);
   const updateBtn = el(
@@ -327,6 +328,12 @@ export function createSettings({
   select('semShake', 'Tremor da câmera (acessibilidade)', [
     ['nao', 'Ligado'],
     ['sim', 'Desligado (sem tremor)']
+  ]);
+
+  select('hudSize', 'Tamanho do texto do HUD (acessibilidade)', [
+    ['pequeno', 'Pequeno'],
+    ['normal', 'Normal'],
+    ['grande', 'Grande']
   ]);
 
   select('mao', 'Mão dos controles', [

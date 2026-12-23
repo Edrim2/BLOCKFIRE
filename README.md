@@ -4,7 +4,7 @@
   <img src="assets/branding/icone-192.png" width="120" alt="BLOCKFIRE" style="border-radius:24px">
 </p>
 
-**Versão atual: 2.5.5** · [Baixe e jogue](#baixe-e-jogue) · [Novidades](CHANGELOG.md)
+**Versão atual: 2.6.0** · [Baixe e jogue](#baixe-e-jogue) · [Novidades](CHANGELOG.md)
 
 FPS 3D low-poly (estilo blocos) feito em JavaScript + [Three.js](https://threejs.org/),
 para **navegador, Android (APK) e Windows (EXE)**.

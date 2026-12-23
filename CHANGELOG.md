@@ -3,6 +3,9 @@
 Resumo das versões publicadas nas [releases](https://github.com/Edrim2/BLOCKFIRE/releases).
 Cada versão sai em duas variantes: **normal** (jogador) e **DEV** (pede senha e traz o painel de desenvolvimento).
 
+## 2.6.0
+- **2.6.0** — Mais emotes no online (**👍 Joia**, **👉 Apontar**, **🪑 Sentar**) e **tamanho do texto do HUD** nas configurações (Pequeno/Normal/Grande) para acessibilidade.
+
 ## 2.5.x
 - **2.5.5** — **Versão Linux**: pacotes **AppImage** (recomendado) e **.deb** para Kubuntu/Ubuntu/Linux, com workflow de build e instruções no README.
 - **2.5.4** — Online mais robusto: convidado entra na partida mesmo se o aviso de início se perder (botão manual no lobby + auto-entrada) e os avatares começam na posição certa. Teste automatizado do fluxo de conexão pela internet.

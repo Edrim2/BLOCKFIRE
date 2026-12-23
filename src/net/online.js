@@ -142,9 +142,9 @@ export class OnlineClient {
     });
   }
 
-  // Emote físico (acenar/dançar/pular): o servidor repassa para a sala.
+  // Emote físico (acenar/dançar/pular/joia/apontar/sentar): o servidor repassa.
   sendEmote(emote) {
-    if (['wave', 'dance', 'jump'].includes(emote)) {
+    if (['wave', 'dance', 'jump', 'thumb', 'point', 'sit'].includes(emote)) {
       this.send({ type: 'emote', emote });
     }
   }

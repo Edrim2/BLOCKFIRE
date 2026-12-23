@@ -8,7 +8,8 @@
   <link rel="stylesheet" href="./style.css">
   <style>
     /* HUD: placar no topo, vida à direita, munição e slots embaixo */
-    #hud { font-family: system-ui, Arial, sans-serif; }
+    /* --hud: escala do texto do HUD (acessibilidade: CONFIG → tamanho do texto) */
+    #hud { font-family: system-ui, Arial, sans-serif; --hud: 1; }
     .topbar, .stats { display: none; }
 
     #board {
@@ -17,28 +18,28 @@
     }
     .box {
       min-width: 56px; padding: 4px 10px; border-radius: 4px; text-align: center;
-      font-weight: 900; font-size: 20px; color: #fff; box-shadow: 0 2px 6px #0006;
+      font-weight: 900; font-size: calc(20px * var(--hud)); color: #fff; box-shadow: 0 2px 6px #0006;
     }
     #score-red { background: #c1272d; }
     #score { background: #1e7a46; }
     #timer {
-      min-width: 70px; text-align: center; font-weight: 700; font-size: 16px;
+      min-width: 70px; text-align: center; font-weight: 700; font-size: calc(16px * var(--hud));
       color: #fff; background: #0b1218cc; padding: 4px 8px; border-radius: 4px;
     }
     #board-label { position: absolute; top: 52px; left: 50%; transform: translateX(-50%);
-      font-size: 11px; letter-spacing: 2px; opacity: .8; color: #fff; }
+      font-size: calc(11px * var(--hud)); letter-spacing: 2px; opacity: .8; color: #fff; }
 
     #vitals {
       position: absolute; top: 10px; right: 12px; width: 180px;
       background: #0b1218cc; border-radius: 6px; padding: 6px 8px; color: #fff;
-      font-size: 12px; letter-spacing: 1px; pointer-events: none;
+      font-size: calc(12px * var(--hud)); letter-spacing: 1px; pointer-events: none;
     }
     #vitals .row { display: flex; justify-content: space-between; align-items: center; }
-    #vitals b { font-size: 16px; color: #b7ff8a; }
+    #vitals b { font-size: calc(16px * var(--hud)); color: #b7ff8a; }
     #hp-bar { height: 8px; background: #ffffff22; border-radius: 4px; overflow: hidden; margin-top: 6px; }
     #hp-fill { height: 100%; width: 100%; background: #7bd88f; transition: width .15s, background .15s; }
 
-    #status-line { position: absolute; top: 14px; left: 14px; font-weight: 900; letter-spacing: 3px; font-size: 16px; color: #ffd98a; }
+    #status-line { position: absolute; top: 14px; left: 14px; font-weight: 900; letter-spacing: 3px; font-size: calc(16px * var(--hud)); color: #ffd98a; }
 
     #weapon { display: none; }
 
@@ -47,17 +48,17 @@
       display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
     }
     #ammo {
-      font-size: 26px; font-weight: 900; color: #fff; text-shadow: 0 2px 4px #000a;
+      font-size: calc(26px * var(--hud)); font-weight: 900; color: #fff; text-shadow: 0 2px 4px #000a;
     }
     #slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
     width: min(94vw, 590px); }
     .slot {
       pointer-events: auto; width: 62px; height: 46px; border-radius: 6px;
       background: #1e2a33cc; border: 2px solid #ffffff44; color: #fff;
-      font: 800 13px system-ui, Arial, sans-serif; display: flex; flex-direction: column;
+      font: 800 13px system-ui, Arial, sans-serif; font-size: calc(13px * var(--hud)); display: flex; flex-direction: column;
       align-items: center; justify-content: center; cursor: pointer;
     }
-    .slot small { font-size: 10px; opacity: .6; }
+    .slot small { font-size: calc(10px * var(--hud)); opacity: .6; }
     .slot.on { border-color: #ffd34d; background: #ffd34d33; }
 
     #mobile-controls { position: fixed; inset: 0; pointer-events: none; }
@@ -84,7 +85,7 @@
     }
     #money {
       position: absolute; top: 86px; left: 50%; transform: translateX(-50%); padding: 3px 10px;
-      border-radius: 4px; background: #0b1218cc; color: #b7ff8a; font-weight: 800; font-size: 14px;
+      border-radius: 4px; background: #0b1218cc; color: #b7ff8a; font-weight: 800; font-size: calc(14px * var(--hud));
       pointer-events: none; display: none;
     }
   </style>

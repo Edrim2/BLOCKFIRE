@@ -1,5 +1,5 @@
 {
-  "version": "2.5.5",
-  "changelog": "Versão Linux oficial: AppImage e .deb para Kubuntu/Ubuntu (e outras distros). Download na release.",
-  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.5.5/BLOCKFIRE-v2.5.5.apk"
+  "version": "2.6.0",
+  "changelog": "Novos emotes no online (👍 Joia, 👉 Apontar, 🪑 Sentar) e tamanho do texto do HUD nas configurações (Pequeno/Normal/Grande) para acessibilidade",
+  "url": "https://github.com/Edrim2/BLOCKFIRE/releases/download/v2.6.0/BLOCKFIRE-v2.6.0.apk"
 }

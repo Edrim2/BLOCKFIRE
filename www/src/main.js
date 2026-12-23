@@ -126,6 +126,9 @@ function applySettings(s) {
 
   // Acessibilidade: canhoto troca os lados; giroscópio opcional para mirar
   document.body.classList.toggle('bf-lefty', s.mao === 'canhoto');
+  // Tamanho do texto do HUD (pequeno/normal/grande)
+  document.body.classList.toggle('bf-hud-pequeno', s.hudSize === 'pequeno');
+  document.body.classList.toggle('bf-hud-grande', s.hudSize === 'grande');
   controls.enableGyro?.(s.gyro === 'sim');
   controls.setGyroSensitivity?.(s.gyroSens || 1);
 
@@ -1153,12 +1156,15 @@ function ensureChatUI() {
   chatMenuEl.appendChild(chatForm);
 
   const emoteRow = document.createElement('div');
-  emoteRow.style.cssText = 'display:flex;gap:6px;';
-  for (const [label, emote] of [['👋 Acenar', 'wave'], ['💃 Dançar', 'dance'], ['⬆️ Pular', 'jump']]) {
+  emoteRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+  for (const [label, emote] of [
+    ['👋 Acenar', 'wave'], ['💃 Dançar', 'dance'], ['⬆️ Pular', 'jump'],
+    ['👍 Joia', 'thumb'], ['👉 Apontar', 'point'], ['🪑 Sentar', 'sit']
+  ]) {
     const b = document.createElement('button');
     b.textContent = label;
     b.style.cssText =
-      'flex:1;border:0;border-radius:8px;padding:9px 6px;background:#5b2ee5;color:#fff;' +
+      'flex:1 1 30%;border:0;border-radius:8px;padding:9px 6px;background:#5b2ee5;color:#fff;' +
       'font:800 12px system-ui,Arial,sans-serif;cursor:pointer;';
     b.addEventListener('click', () => {
       onlineClient?.sendEmote?.(emote);
@@ -1678,7 +1684,7 @@ async function startOnline({ action, code, host, name, settings: roomSettings, m
     onlineClient.on('emote', (m) => {
       const a = remotePlayers.map.get(m.id);
       if (a) { a.emote = m.emote; a.emoteT = 0; }
-      const emoji = { wave: '👋', dance: '💃', jump: '⬆️' }[m.emote];
+      const emoji = { wave: '👋', dance: '💃', jump: '⬆️', thumb: '👍', point: '👉', sit: '🪑' }[m.emote];
       if (emoji && m.id !== onlineId) showChatBubble(m.id, emoji);
     });
     onlineClient.on('chat', (m) => {

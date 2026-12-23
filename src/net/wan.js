@@ -942,9 +942,9 @@ export class WanClient {
     this._broadcast({ kind: 'ice', from: this.id, x, z, sx, sz });
   }
 
-  // Emote físico (acenar/dançar/pular): os outros animam o avatar local deles.
+  // Emote físico (acenar/dançar/pular/joia/apontar/sentar): os outros animam.
   sendEmote(emote) {
-    if (!['wave', 'dance', 'jump'].includes(emote)) return;
+    if (!['wave', 'dance', 'jump', 'thumb', 'point', 'sit'].includes(emote)) return;
     this.emit('emote', { id: this.id, emote });
     this._broadcast({ kind: 'emote', from: this.id, emote });
   }

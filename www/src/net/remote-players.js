@@ -476,7 +476,7 @@ export class RemotePlayers {
       a.group.position.set(a.x, a.y, a.z);
       a.group.rotation.y = a.yaw;
 
-      // Emote físico (acenar/dançar/pular) sobre a pose normal
+      // Emote físico (acenar/dançar/pular/joia/apontar/sentar) sobre a pose normal
       if (a.emote) {
         a.emoteT = (a.emoteT || 0) + dt;
         const t = a.emoteT;
@@ -488,10 +488,25 @@ export class RemotePlayers {
           a.group.position.y += Math.abs(Math.sin(t * 7)) * 0.1;
         } else if (a.emote === 'jump' && t < 0.7) {
           a.group.position.y += Math.sin(Math.PI * Math.min(t / 0.7, 1)) * 0.65;
+        } else if (a.emote === 'thumb' && t < 1.4) {
+          // Braço erguido segurando a "joia"
+          a.arm.rotation.x = -2.1 + Math.sin(t * 9) * 0.12;
+        } else if (a.emote === 'point' && t < 1.4) {
+          // Braço na horizontal apontando para frente
+          a.arm.rotation.x = -1.55 + Math.sin(t * 13) * 0.08;
+        } else if (a.emote === 'sit' && t < 2.6) {
+          // Sentado: corpo desce e as pernas vão para frente
+          const k = Math.min(1, t / 0.25, (2.6 - t) / 0.25);
+          a.body.position.y -= 0.42 * k;
+          a.legL.rotation.x = -1.45 * k;
+          a.legR.rotation.x = -1.45 * k;
         }
         const done = (a.emote === 'wave' && t >= 1.6)
           || (a.emote === 'dance' && t >= 2.4)
-          || (a.emote === 'jump' && t >= 0.7);
+          || (a.emote === 'jump' && t >= 0.7)
+          || (a.emote === 'thumb' && t >= 1.4)
+          || (a.emote === 'point' && t >= 1.4)
+          || (a.emote === 'sit' && t >= 2.6);
         if (done) {
           a.emote = null;
           a.emoteT = 0;
